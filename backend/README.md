@@ -1,6 +1,6 @@
 # MarineGo Backend
 
-Python FastAPI service for MarineGo.
+Python FastAPI service for MarineGo. See [docs/decisions/backend-framework.md](../docs/decisions/backend-framework.md) for why FastAPI replaces the Node.js backend proposed in CPIT498.
 
 ## Requirements
 
@@ -39,7 +39,9 @@ uvicorn app.main:app --reload
 | `GET /health` | Service is running | `200 {"status": "ok"}` |
 | `GET /health/db` | PostgreSQL connection works | `200 {"status": "ok", "database": "connected"}`, otherwise `503` |
 
-Interactive API docs are served at `http://127.0.0.1:8000/docs`.
+Interactive API docs are served at `http://127.0.0.1:8000/docs` and the OpenAPI specification at `/openapi.json`.
+
+Errors are always JSON with a `detail` message. Validation errors (`422`) also list each invalid `field` and `message`, without repeating the submitted values. Routers whose endpoints accept input pass `responses=VALIDATION_ERROR_RESPONSES` from `app/errors.py`, so OpenAPI documents this format instead of FastAPI's default. Unexpected errors return `500 {"detail": "Internal server error"}`; the traceback appears only in the server log.
 
 ## Test
 
@@ -47,7 +49,7 @@ Interactive API docs are served at `http://127.0.0.1:8000/docs`.
 pytest
 ```
 
-API tests replace the database dependency with a stub. Schema and migration tests run against the PostgreSQL server in `DATABASE_URL`. Each test creates its own temporary schema and drops it afterwards, so existing data is not touched. If PostgreSQL is unreachable, these tests are skipped.
+API tests replace the database dependency with a stub, except one `/health/db` test that uses the real database. Schema and migration tests run against the PostgreSQL server in `DATABASE_URL`. Each test creates its own temporary schema and drops it afterwards, so existing data is not touched. If PostgreSQL is unreachable, these tests are skipped.
 
 ## Structure
 
@@ -55,8 +57,9 @@ API tests replace the database dependency with a stub. Schema and migration test
 backend/
 ├── app/
 │   ├── main.py        # Application factory and router registration
-│   ├── config.py      # Settings loaded and validated from environment / .env
+│   ├── config.py      # Settings loaded and validated from environment / backend/.env
 │   ├── database.py    # PostgreSQL connectivity check
+│   ├── errors.py      # JSON error handlers
 │   ├── migrations.py  # Migration runner and seed loader (python -m app.migrations)
 │   └── routers/
 │       └── health.py  # Health endpoints
