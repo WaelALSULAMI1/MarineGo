@@ -46,4 +46,4 @@ The payment-protection flow is a **prototype only**. Document review does not im
 ## Contributors
 
 - Wael Al-sulami
-- Mohammed Bahsen
+- Mohammed Ba-hassn
