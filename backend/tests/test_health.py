@@ -47,3 +47,27 @@ def test_database_health_when_unavailable() -> None:
 
     assert response.status_code == 503
     assert response.json() == {"status": "error", "database": "unavailable"}
+
+
+def test_database_health_with_real_postgresql(database_url: str) -> None:
+    with TestClient(create_app()) as test_client:
+        response = test_client.get("/health/db")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "database": "connected"}
+
+
+def test_openapi_documents_health_endpoints(client: TestClient) -> None:
+    response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert set(paths) >= {"/health", "/health/db"}
+    assert {"200", "503"} <= set(paths["/health/db"]["get"]["responses"])
+
+
+def test_swagger_ui_is_served(client: TestClient) -> None:
+    response = client.get("/docs")
+
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
