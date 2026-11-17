@@ -1,22 +1,51 @@
 # Database
 
-PostgreSQL is the project database. Database schema, migrations, and safe demonstration data belong here.
+PostgreSQL 16 or later. This folder holds the database bootstrap script, versioned schema migrations and demo seed data. See [schema.md](schema.md) for the table design, booking rules and differences from the CPIT498 ERD.
 
-Full schema implementation is tracked separately in [Issue #2](https://github.com/WaelALSULAMI1/MarineGo/issues/2). Do not store real passenger identification details in the repository.
+Do not store real passenger identification details in the repository.
 
-## Local setup
+```text
+database/
+├── create_database.sql   # One-time bootstrap: role and database (needs a superuser)
+├── migrations/           # Versioned schema changes, applied in order
+├── seeds/demo_seed.sql   # Fictional demo data, safe to load repeatedly
+└── schema.md             # Schema documentation
+```
 
-1. Install PostgreSQL 16 or later and make sure `psql` is on your `PATH`.
-2. Create the application role and database, choosing your own password:
+## 1. Bootstrap (once per machine)
 
-   ```powershell
-   psql -U postgres -v db_password='your-password' -f create_database.sql
-   ```
+Skip this step if the `marinego` role and database already exist. The script fails on existing objects rather than changing them.
 
-3. Set the matching `DATABASE_URL` in `backend/.env`:
+```powershell
+psql -U postgres -v db_password='your-password' -f create_database.sql
+```
 
-   ```text
-   DATABASE_URL=postgresql://marinego:your-password@localhost:5432/marinego
-   ```
+Then set the matching `DATABASE_URL` in `backend/.env`:
 
-4. Start the backend and check `GET /health/db` returns `200`.
+```text
+DATABASE_URL=postgresql://marinego:your-password@localhost:5432/marinego
+```
+
+## 2. Migrate and seed
+
+Run from `backend/` with the virtual environment active:
+
+```powershell
+python -m app.migrations status    # list pending migrations
+python -m app.migrations upgrade   # apply pending migrations
+python -m app.migrations seed      # load demo data (requires an up-to-date schema)
+```
+
+`upgrade` applies all pending migrations in one transaction, so a failure leaves the database unchanged. Applied versions and checksums are recorded in `schema_migrations`. A migration that was edited after being applied is reported as an error.
+
+## Adding a migration
+
+1. Create `migrations/NNNN_short_description.sql` with the next four-digit number.
+2. Write plain SQL without `BEGIN`/`COMMIT`; the runner wraps it in a transaction.
+3. Never edit a migration that has been applied; add a new one instead.
+
+Migrations are forward-only. Statements that cannot run inside a transaction, such as `CREATE INDEX CONCURRENTLY`, are not supported.
+
+## Demo data
+
+The seed creates one administrator, two boat owners, three customers, three listings, four bookings covering every booking type and status, and related passengers, documents, weather checks, mock payments, a review and notifications. All names are invented. Emails use the reserved `example.com` domain, passenger IDs use a `DEMO` prefix, and Firebase UIDs are placeholders. The seed does nothing if the demo administrator already exists.
