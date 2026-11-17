@@ -1,0 +1,85 @@
+# MarineGo Database Schema
+
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql).
+
+## Entities and relationships
+
+| ERD entity | Table | Relationships |
+|---|---|---|
+| USER | `users` | Parent of every role table and of bookings, passenger submissions, reviews and notifications |
+| BOAT_OWNER | `boat_owners` | One per `users` row with role `boat_owner`; owns many `trip_listings` |
+| ADMINISTRATOR | `administrators` | One per `users` row with role `administrator`; reviews many `documents` |
+| TRIP_LISTING | `trip_listings` | Belongs to one boat owner; has many `documents` and `bookings` |
+| BOOKING | `bookings` | Made by one user for one listing; has passengers, weather checks, one mock payment and reviews |
+| PASSENGER_INFO | `passenger_info` | Belongs to one booking; records which user submitted it |
+| DOCUMENT | `documents` | Belongs to one listing; optionally reviewed by one administrator |
+| WEATHER_RECOMMENDATION | `weather_recommendations` | Belongs to one booking |
+| PAYMENT_PROTECTION | `payment_protections` | At most one per booking |
+| RATING_REVIEW | `rating_reviews` | Written by one user about one booking; one review per user per booking |
+| NOTIFICATION | `notifications` | Belongs to one user |
+
+All primary keys are `bigint` identity columns. Every foreign key column is indexed. Bookings, listings and users are never removed by cascades, so booking history is preserved; cancelling a booking is a status change. Passenger details, weather checks and documents are deleted together with their parent row, and notifications with their user.
+
+## Booking rules
+
+**Booking types**
+
+- `shared`: the customer reserves `seat_count` seats on a departure that other customers can also book.
+- `full_charter`: the customer reserves the whole boat for a departure. No other booking can exist for that departure.
+
+**Booking statuses**: `pending` → `confirmed` → `completed`, or `cancelled` from `pending` or `confirmed`. Every status except `cancelled` holds seats.
+
+**Capacity**: for each listing and `departure_at`, the sum of `seat_count` over non-cancelled bookings must not exceed `trip_listings.capacity`.
+
+### Enforced by the database
+
+| Rule | Mechanism |
+|---|---|
+| Seats on a departure never exceed listing capacity | `bookings_enforce_capacity` trigger |
+| A full charter is exclusive for its departure, in both directions | `bookings_enforce_capacity` trigger |
+| New bookings only for `approved` listings | `bookings_enforce_capacity` trigger (on insert) |
+| Concurrent bookings cannot oversell | The trigger locks the listing row (`FOR NO KEY UPDATE`), so bookings for the same listing are checked one at a time; covered by a two-session test |
+| Re-activating a cancelled booking re-checks capacity | Trigger also runs on status, seat, departure, type and listing updates |
+| Passenger records never exceed `seat_count`; no duplicate ID within a booking | `passenger_info_enforce_limit` trigger, unique `(booking_id, national_id)` |
+| Only participants of a `completed` booking can review it, once each | `rating_reviews_enforce_verified` trigger, unique `(booking_id, user_id)` |
+| Role tables match the user's role | Composite foreign key `(user_id, role)` |
+| Approved or rejected documents record the reviewing admin and time | `documents_review_recorded` check |
+| Mock payment can only be released while held; one per booking | Check constraint, unique `booking_id` |
+
+Violations raise SQLSTATE `23514` (`check_violation`) with a descriptive message, so the API layer can map them to a `409`/`422` response.
+
+### Left to the backend booking logic
+
+- Departure must be in the future, and booking-status transitions must follow the order above.
+- Shared trips: each passenger submits their own details. Full charters: the booking user submits for the group. The table records `submitted_by_user_id`, but who may submit is an authorisation decision.
+- A booking may only be confirmed once passenger details exist for every seat.
+- Lowering a listing's `capacity`, or a booking's `seat_count`, below what is already booked or submitted.
+- Mock payment release only after the boat owner confirms trip completion.
+- Cancellation and refund policy.
+
+## Deviations from the CPIT498 ERD
+
+| ERD | Schema | Reason |
+|---|---|---|
+| Entity names `USER`, `ADMINISTRATOR`, … | Plural snake_case tables (`users`, `administrators`, …) | `user` is a reserved word in PostgreSQL; snake_case follows PostgreSQL conventions |
+| `int` keys | `bigint` identity keys | Avoids future key exhaustion at no practical cost |
+| `double` price, amount | `numeric(10, 2)` | Exact arithmetic for money |
+| — | `users.firebase_uid` | Links accounts to Firebase Authentication. No password data is stored. |
+| — | `role` column on `boat_owners` and `administrators` | Enables the composite foreign key that keeps role tables consistent with `users.role` |
+| `BOOKING.bookingDate` | `bookings.departure_at` (date and time) and `bookings.created_at` | "bookingDate" was ambiguous. Capacity must be counted per departure, and the weather feature recommends a time of day. |
+| — | `bookings.seat_count` | Capacity cannot be enforced without knowing how many seats a booking takes |
+| `NOTIFICATION.type`, `sentDate` | `notification_type`, `sent_at` | Clearer names; the timestamp keeps the time of day |
+| `RATING_REVIEW.reviewDate` | `created_at` | Consistent timestamp naming |
+| `windSpeed`, `waveHeight`, `visibility` | `wind_speed_kmh`, `wave_height_m`, `visibility_m` | Units in names, matching Open-Meteo output units |
+| WEATHER_RECOMMENDATION 0..1 per booking (class diagram) | Many per booking | Conditions change; keeping each check gives history. The latest row is the current recommendation. |
+| — | `documents.reviewed_at`, `documents.uploaded_at` | Audit trail for the administrator review |
+| — | `created_at` on main tables | Basic auditing |
+
+Allowed values for each status and type column are listed in the migration's `CHECK` constraints.
+
+## Open questions for later issues
+
+- **Pricing:** the ERD has one `price` per listing. The demo data treats it as per seat for shared trips and the boat price for full charters. Confirm this, or add a separate charter price, before the booking issue.
+- **Document files:** the ERD has no file reference. Add a storage key when the upload feature and its storage service are chosen.
+- **Passenger identity data:** `national_id` and `date_of_birth` are personal data. Before real use, decide on access control, retention period and column-level encryption.
+- The ERD's rain forecast and the boat/captain details mentioned in the report are not stored. Add them when those features are implemented.

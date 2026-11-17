@@ -19,6 +19,15 @@ Copy-Item .env.example .env
 
 Edit `.env` and set `DATABASE_URL` to your local PostgreSQL credentials. `.env` is ignored by Git.
 
+Create the schema and optional demo data:
+
+```powershell
+python -m app.migrations upgrade
+python -m app.migrations seed
+```
+
+See [database/README.md](../database/README.md) for details.
+
 ## Run
 
 ```powershell
@@ -38,7 +47,7 @@ Interactive API docs are served at `http://127.0.0.1:8000/docs`.
 pytest
 ```
 
-Tests replace the database dependency with a stub, so they run without PostgreSQL.
+API tests replace the database dependency with a stub. Schema and migration tests run against the PostgreSQL server in `DATABASE_URL`. Each test creates its own temporary schema and drops it afterwards, so existing data is not touched. If PostgreSQL is unreachable, these tests are skipped.
 
 ## Structure
 
@@ -48,6 +57,7 @@ backend/
 │   ├── main.py        # Application factory and router registration
 │   ├── config.py      # Settings loaded and validated from environment / .env
 │   ├── database.py    # PostgreSQL connectivity check
+│   ├── migrations.py  # Migration runner and seed loader (python -m app.migrations)
 │   └── routers/
 │       └── health.py  # Health endpoints
 └── tests/

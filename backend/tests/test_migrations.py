@@ -1,0 +1,83 @@
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from app.migrations import (
+    Migration,
+    MigrationError,
+    apply_migrations,
+    discover_migrations,
+    load_seed,
+    pending_migrations,
+)
+from tests.conftest import ConnectionFactory
+
+
+def write(directory: Path, name: str, content: str = "SELECT 1;") -> None:
+    (directory / name).write_bytes(content.encode("utf-8"))
+
+
+def test_discover_orders_by_version(tmp_path: Path) -> None:
+    write(tmp_path, "0002_second.sql")
+    write(tmp_path, "0001_first.sql")
+
+    assert [m.version for m in discover_migrations(tmp_path)] == ["0001", "0002"]
+
+
+@pytest.mark.parametrize("names", [["0001_first.sql", "0001_again.sql"], ["1_bad_name.sql"]])
+def test_discover_rejects_invalid_sets(tmp_path: Path, names: list[str]) -> None:
+    for name in names:
+        write(tmp_path, name)
+
+    with pytest.raises(MigrationError):
+        discover_migrations(tmp_path)
+
+
+def test_checksum_ignores_line_endings(tmp_path: Path) -> None:
+    write(tmp_path, "0001_crlf.sql", "SELECT 1;\r\nSELECT 2;\r\n")
+
+    assert discover_migrations(tmp_path)[0] == Migration("0001", "crlf", "SELECT 1;\nSELECT 2;\n")
+
+
+def test_upgrade_applies_once(connect: ConnectionFactory) -> None:
+    migrations = discover_migrations()
+    with connect() as connection:
+        assert pending_migrations(connection, migrations) == migrations
+
+        assert apply_migrations(connection, migrations) == migrations
+        assert apply_migrations(connection, migrations) == []
+        assert pending_migrations(connection, migrations) == []
+
+
+def test_modified_applied_migration_is_rejected(db: psycopg.Connection) -> None:
+    original = discover_migrations()[0]
+    tampered = Migration(original.version, original.name, original.sql + "\n-- edited")
+
+    with pytest.raises(MigrationError, match="modified"):
+        apply_migrations(db, [tampered])
+
+
+def test_failed_migration_rolls_back(connect: ConnectionFactory) -> None:
+    broken = [Migration("0001", "ok", "CREATE TABLE kept (id int);"), Migration("0002", "bad", "SELEC 1;")]
+    with connect() as connection:
+        with pytest.raises(psycopg.errors.SyntaxError):
+            apply_migrations(connection, broken)
+
+        assert connection.execute("SELECT to_regclass('kept')").fetchone() == (None,)
+        assert connection.execute("SELECT to_regclass('schema_migrations')").fetchone() == (None,)
+
+
+def test_demo_seed_is_idempotent_and_fictional(db: psycopg.Connection) -> None:
+    tables = ["users", "trip_listings", "bookings", "passenger_info", "documents", "rating_reviews"]
+    count_query = " UNION ALL ".join(f"SELECT count(*) FROM {table}" for table in tables)
+
+    load_seed(db)
+    first_counts = [row[0] for row in db.execute(count_query).fetchall()]
+    load_seed(db)
+    second_counts = [row[0] for row in db.execute(count_query).fetchall()]
+
+    assert first_counts == second_counts
+    assert all(count > 0 for count in first_counts)
+    assert db.execute("SELECT bool_and(email LIKE '%@example.com') FROM users").fetchone() == (True,)
+    assert db.execute("SELECT bool_and(national_id LIKE 'DEMO%') FROM passenger_info").fetchone() == (True,)
