@@ -7,12 +7,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import psycopg
+from pydantic import ValidationError
 
 from app.config import get_settings
 
 DATABASE_DIR = Path(__file__).resolve().parents[2] / "database"
 MIGRATIONS_DIR = DATABASE_DIR / "migrations"
 DEMO_SEED_FILE = DATABASE_DIR / "seeds" / "demo_seed.sql"
+SHOWCASE_SEED_FILE = DATABASE_DIR / "seeds" / "showcase_trips.sql"
+SEED_FILES = (DEMO_SEED_FILE, SHOWCASE_SEED_FILE)
 
 MIGRATION_FILE_PATTERN = re.compile(r"^(\d{4})_([a-z0-9_]+)\.sql$")
 MIGRATION_LOCK_KEY = 499_002
@@ -122,11 +125,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "command",
         choices=("upgrade", "status", "seed"),
-        help="upgrade: apply pending migrations; status: list pending migrations; seed: load demo data",
+        help="upgrade: apply pending migrations; status: list pending migrations; "
+        "seed: load development demo and showcase data",
     )
     args = parser.parse_args(argv)
 
     try:
+        if args.command == "seed" and get_settings().app_env != "development":
+            raise MigrationError("Seed data is for development only; set APP_ENV=development")
         migrations = discover_migrations()
         with _connect() as connection:
             if args.command == "upgrade":
@@ -136,9 +142,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 if pending_migrations(connection, migrations):
                     raise MigrationError("Pending migrations found; run 'upgrade' before seeding")
-                load_seed(connection)
-                print("Demo seed data is loaded.")
-    except (MigrationError, psycopg.Error) as error:
+                for seed_file in SEED_FILES:
+                    load_seed(connection, seed_file)
+                print("Demo and showcase seed data are loaded.")
+    except (MigrationError, ValidationError, psycopg.Error) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     return 0

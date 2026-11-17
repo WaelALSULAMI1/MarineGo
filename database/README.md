@@ -8,7 +8,9 @@ Do not store real passenger identification details in the repository.
 database/
 ├── create_database.sql   # One-time bootstrap: role and database (needs a superuser)
 ├── migrations/           # Versioned schema changes, applied in order
-├── seeds/demo_seed.sql   # Fictional demo data, safe to load repeatedly
+├── seeds/                # Development-only data, safe to load repeatedly
+│   ├── demo_seed.sql       # Booking, payment and review fixtures
+│   └── showcase_trips.sql  # Six showcase trips shown by the app
 └── schema.md             # Schema documentation
 ```
 
@@ -33,8 +35,10 @@ Run from `backend/` with the virtual environment active:
 ```powershell
 python -m app.migrations status    # list pending migrations
 python -m app.migrations upgrade   # apply pending migrations
-python -m app.migrations seed      # load demo data (requires an up-to-date schema)
+python -m app.migrations seed      # load development data (requires an up-to-date schema)
 ```
+
+`seed` runs only when `APP_ENV=development` is set in `backend/.env` (or the environment). It is never run automatically, so production databases contain no demo or showcase data.
 
 `upgrade` applies all pending migrations in one transaction, so a failure leaves the database unchanged. Applied versions and checksums are recorded in `schema_migrations`. A migration that was edited after being applied is reported as an error.
 
@@ -48,4 +52,6 @@ Migrations are forward-only. Statements that cannot run inside a transaction, su
 
 ## Demo data
 
-The seed creates one administrator, two boat owners, three customers, three listings, four bookings covering every booking type and status, and related passengers, documents, weather checks, mock payments, a review and notifications. All names are invented. Emails use the reserved `example.com` domain, passenger IDs use a `DEMO` prefix, and Firebase UIDs are placeholders. The seed does nothing if the demo administrator already exists.
+The seed creates one administrator, two boat owners, three customers, three listings, four bookings covering every booking type and status, and related passengers, documents, weather checks, mock payments, a review and notifications. All names are invented. Emails use the reserved `example.com` domain, passenger IDs use a `DEMO` prefix, and Firebase UIDs are placeholders. The seed does nothing if the demo administrator already exists. Its listings have no schedule, so the app does not show them.
+
+The showcase seed creates two example operators (Horizon Sail and Coral Depths) and the six trips shown by the app, with photos, Arabic and English text, schedules and verified marina links. They are approved for display, marked `is_showcase`, and cannot be booked. The seed only inserts rows and does nothing if the showcase operators already exist, so it never changes listings created by other owners.

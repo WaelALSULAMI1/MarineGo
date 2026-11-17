@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from typing import Annotated
 
 import psycopg
@@ -22,3 +23,12 @@ class Database:
 
 def get_database(settings: Annotated[Settings, Depends(get_settings)]) -> Database:
     return Database(str(settings.database_url), settings.database_connect_timeout)
+
+
+def get_connection(settings: Annotated[Settings, Depends(get_settings)]) -> Iterator[psycopg.Connection]:
+    with psycopg.connect(
+        str(settings.database_url),
+        connect_timeout=settings.database_connect_timeout,
+        autocommit=True,
+    ) as connection:
+        yield connection
