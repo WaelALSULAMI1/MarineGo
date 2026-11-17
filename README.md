@@ -4,7 +4,7 @@
 
 ## Project status
 
-CPIT498 planning and system design are completed. CPIT499 implementation is starting. This repository is an initial scaffold; application code has not been implemented yet.
+CPIT498 planning and system design are completed. CPIT499 implementation is in progress. The development environment is set up: a Flutter application shell, a FastAPI service with health endpoints, and PostgreSQL connection configuration.
 
 ## Planned stack
 
@@ -19,9 +19,9 @@ CPIT498 planning and system design are completed. CPIT499 implementation is star
 
 ```text
 MarineGo/
-├── mobile/       # Flutter application (to be initialized)
-├── backend/      # Python FastAPI service (to be initialized)
-├── database/     # Schema and migrations
+├── mobile/       # Flutter application
+├── backend/      # Python FastAPI service
+├── database/     # Database setup, schema and migrations
 ├── docs/         # Project documentation
 └── .gitignore
 ```
@@ -30,8 +30,12 @@ MarineGo/
 
 1. Clone the repository: `git clone https://github.com/WaelALSULAMI1/MarineGo.git`.
 2. Open the folder in VS Code.
-3. Complete [Issue #1: Setup Project Structure](https://github.com/WaelALSULAMI1/MarineGo/issues/1) to initialize Flutter, FastAPI, and PostgreSQL.
-4. Add local environment settings using example files when provided; do not commit real secrets.
+3. Install the prerequisites: Python 3.12, Flutter SDK 3.50+, and PostgreSQL 16+.
+4. Set up each part by following its guide:
+   - [database/README.md](database/README.md): create the local database
+   - [backend/README.md](backend/README.md): configure `.env` and run the API
+   - [mobile/README.md](mobile/README.md): generate platform folders and run the app
+5. Copy example files such as `backend/.env.example` to `.env` for local settings; do not commit real secrets.
 
 See the [GitHub Issues](https://github.com/WaelALSULAMI1/MarineGo/issues) for the implementation roadmap.
 
