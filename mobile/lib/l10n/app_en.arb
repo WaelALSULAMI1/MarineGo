@@ -1,0 +1,94 @@
+{
+  "@@locale": "en",
+  "appTitle": "MarineGo",
+  "homeTagline": "Discover safe and trusted marine trips",
+  "searchHint": "Search trips or marinas...",
+  "categoryAll": "All",
+  "categoryLeisure": "Leisure",
+  "categoryFishing": "Fishing",
+  "categoryDiving": "Diving",
+  "categoryWaterSports": "Water sports",
+  "categorySeaTransport": "Sea transport",
+  "loadingTrips": "Loading trips...",
+  "tripsLoadFailed": "Could not load trips",
+  "tripsLoadFailedHint": "Check the connection to the server, then try again.",
+  "tripLoadFailed": "Could not load trip details",
+  "noTripsAvailable": "No trips are available right now",
+  "noTripsAvailableHint": "Trips will appear here once they are approved.",
+  "showcaseBadge": "Showcase",
+  "showcaseNotice": "These trips are showcase content for demonstration. They are not real offers and cannot be booked.",
+  "showcaseTripNotice": "This is a showcase trip for demonstration only and cannot be booked.",
+  "tripsFound": "{count, plural, =0{No trips} =1{1 trip} other{{count} trips}}",
+  "@tripsFound": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "noTripsFound": "No trips match your search.",
+  "clearFilters": "Clear filters",
+  "priceSar": "SAR {price}",
+  "@priceSar": {
+    "placeholders": {
+      "price": {"type": "String"}
+    }
+  },
+  "passengers": "{count, plural, =1{1 passenger} other{{count} passengers}}",
+  "@passengers": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "hours": "{count, plural, =1{1 hour} other{{count} hours}}",
+  "@hours": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "minutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@minutes": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "hoursAndMinutes": "{hours} {minutes}",
+  "@hoursAndMinutes": {
+    "placeholders": {
+      "hours": {"type": "String"},
+      "minutes": {"type": "String"}
+    }
+  },
+  "timeAm": "AM",
+  "timePm": "PM",
+  "timeRange": "{start} – {end}",
+  "@timeRange": {
+    "placeholders": {
+      "start": {"type": "String"},
+      "end": {"type": "String"}
+    }
+  },
+  "priceLabel": "Price",
+  "capacityLabel": "Capacity",
+  "startTimeLabel": "Departs",
+  "endTimeLabel": "Returns",
+  "durationLabel": "Duration",
+  "operatorLabel": "Operator",
+  "scheduleNote": "Typical schedule in Saudi Arabia time (UTC+3). Not live availability.",
+  "aboutTrip": "About this trip",
+  "weatherTitle": "Smart weather assistant",
+  "comingSoon": "Coming soon",
+  "weatherPlaceholder": "Marine weather recommendations will appear here before each trip. No live weather data is shown in this version.",
+  "bookingUnavailable": "Booking not available yet",
+  "bookingUnavailableHint": "Online booking and protected payment will be added in a later release.",
+  "locationTitle": "Marina location",
+  "openInGoogleMaps": "Open in Google Maps",
+  "locationLinkUnavailable": "Location link not available.",
+  "mapOpenFailed": "Could not open Google Maps.",
+  "serverChecking": "Checking server connection...",
+  "serverConnected": "Server connected",
+  "serverUnavailable": "Server unavailable",
+  "serverUnavailableHint": "Make sure the backend is running, then try again.",
+  "retry": "Retry",
+  "switchLanguage": "عربي",
+  "switchLanguageTooltip": "Switch to Arabic",
+  "imageUnavailable": "Image unavailable"
+}

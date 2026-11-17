@@ -1,6 +1,23 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql).
+
+## Listing details (migration 0002)
+
+The browse and trip details screens (Issue #4) need data the ERD did not include. Migration 0002 adds nullable columns, so existing rows are unchanged:
+
+| Column | Purpose |
+|---|---|
+| `trip_listings.title_en`, `description`, `description_en` | Trip text. `title` and `description` hold the owner's main text (Arabic for the showcase trips); the `_en` columns hold an optional English translation. |
+| `trip_listings.marina_location_en`, `marina_maps_url` | English marina label and the Google Maps short link opened by the app (`maps.app.goo.gl` links only). |
+| `trip_listings.start_time`, `end_time` | Usual departure and return time, Saudi Arabia local time (UTC+03:00, no daylight saving). Both or neither must be set, and the return must be later the same day. Duration is calculated from them and never stored. |
+| `trip_listings.cover_image` | File name of the listing photo. |
+| `trip_listings.is_showcase` | Marks development showcase content. The `bookings_reject_showcase` trigger rejects any booking for these listings. |
+| `boat_owners.business_name_en` | Optional English operator name. |
+
+**Visible to customers:** a listing is returned by `GET /trips` only when its status is `approved` and it has a schedule. Drafts, listings awaiting review and rejected listings are never shown. The Issue #2 demo listings have no schedule and stay hidden; they exist only as booking fixtures.
+
+Marina links and the places they resolve to are recorded in [docs/marina-locations.md](../docs/marina-locations.md).
 
 ## Entities and relationships
 
