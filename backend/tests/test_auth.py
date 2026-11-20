@@ -7,6 +7,7 @@ so signature, expiry, audience and issuer checks all run exactly as in productio
 
 import base64
 import json
+import re
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
@@ -231,6 +232,23 @@ def test_public_trip_browsing_needs_no_token(client: TestClient, db: psycopg.Con
     assert client.get(f"/trips/{trips.json()[0]['id']}").status_code == 200
 
 
+PUBLIC_PREFIXES = ("/health", "/trips")
+
+
+def test_every_route_outside_public_browsing_requires_a_token(client: TestClient) -> None:
+    """Guards against a future endpoint being added without authentication by mistake."""
+    protected = set()
+    for path, operations in client.app.openapi()["paths"].items():
+        for method in operations:
+            response = client.request(method, re.sub(r"\{[^}]+\}", "1", path), json={})
+            if path.startswith(PUBLIC_PREFIXES):
+                assert response.status_code != 401, f"{method} {path} should be public"
+            else:
+                assert response.status_code == 401, f"{method} {path} must require a token"
+                protected.add(path)
+    assert protected == {"/me", "/owner/summary", "/admin/summary"}
+
+
 # --- Profile registration and mapping ----------------------------------------------------------
 
 
@@ -316,7 +334,15 @@ def test_showcase_operator_keeps_its_listings_and_is_verified(client: TestClient
         pytest.param({"full_name": "   ", "role": "customer"}, id="blank-name"),
         pytest.param({"full_name": "A", "role": "customer"}, id="name-too-short"),
         pytest.param({"full_name": "A" * 151, "role": "customer"}, id="name-too-long"),
+        pytest.param({"full_name": "12345", "role": "customer"}, id="name-without-letters"),
+        pytest.param({"full_name": "!!!", "role": "customer"}, id="name-of-symbols"),
+        pytest.param({"full_name": "Sara2", "role": "customer"}, id="name-with-digit"),
+        pytest.param({"full_name": "sara@example.com", "role": "customer"}, id="name-is-an-email"),
+        pytest.param({"full_name": "Sara\x00Test", "role": "customer"}, id="name-with-control-character"),
+        pytest.param({"full_name": 12345, "role": "customer"}, id="name-not-a-string"),
         pytest.param({"full_name": "Test", "role": "boat_owner", "business_name": " "}, id="blank-business"),
+        pytest.param({"full_name": "Test", "role": "boat_owner", "business_name": "2026"}, id="business-no-letters"),
+        pytest.param({"full_name": "Test", "role": "boat_owner", "business_name": "Boats@Sea"}, id="business-symbols"),
         pytest.param({"role": "customer"}, id="missing-name"),
         pytest.param({"full_name": "Test"}, id="missing-role"),
     ],
@@ -328,6 +354,58 @@ def test_invalid_registration_is_rejected_and_nothing_is_stored(
 
     assert response.status_code == 422
     assert db.execute("SELECT count(*) FROM users").fetchone()[0] == 0
+
+
+def test_validation_error_names_the_field_without_echoing_identity(client: TestClient) -> None:
+    response = client.post("/me", headers=bearer(make_token()), json={"full_name": "12345", "role": "customer"})
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [{"field": "body.full_name", "message": "Value error, must contain letters"}]
+    assert CUSTOMER_UID not in response.text
+
+
+@pytest.mark.parametrize(
+    ("typed", "stored"),
+    [
+        pytest.param("  سارة   محمد ", "سارة محمد", id="arabic-with-extra-spaces"),
+        pytest.param("مُحَمَّد بن عبدالله", "مُحَمَّد بن عبدالله", id="arabic-with-diacritics"),
+        pytest.param("Mary-Jane O'Brien Jr.", "Mary-Jane O'Brien Jr.", id="english-with-punctuation"),
+        pytest.param("José Müller", "José Müller", id="accented-letters"),
+        pytest.param("Al", "Al", id="shortest-name"),
+        pytest.param("a" * 150, "a" * 150, id="longest-name"),
+    ],
+)
+def test_valid_names_are_stored_normalized(client: TestClient, db: psycopg.Connection, typed: str, stored: str) -> None:
+    response = register(client, CUSTOMER_UID, "customer.test@example.com", full_name=typed, role="customer")
+
+    assert response.status_code == 201
+    assert response.json()["full_name"] == stored
+    assert db.execute("SELECT full_name FROM users").fetchall() == [(stored,)]
+    assert client.get("/me", headers=bearer(make_token())).json()["full_name"] == stored
+
+
+def test_business_name_may_contain_digits_and_is_normalized(client: TestClient, db: psycopg.Connection) -> None:
+    response = register(
+        client, OWNER_UID, "owner.test@example.com",
+        full_name="Test Owner", role="boat_owner", business_name="  7 Seas  &  Reef (Jeddah) ",
+    )
+
+    assert response.status_code == 201
+    assert response.json()["business_name"] == "7 Seas & Reef (Jeddah)"
+    assert db.execute("SELECT business_name FROM boat_owners").fetchall() == [("7 Seas & Reef (Jeddah)",)]
+
+
+def test_retrying_after_a_saved_registration_returns_409_and_keeps_the_profile(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    # The app retries when it did not receive the first answer; the stored profile must not change.
+    register_customer(client)
+
+    retry = register(client, CUSTOMER_UID, "customer.test@example.com", full_name="Test Customer", role="customer")
+
+    assert retry.status_code == 409
+    assert db.execute("SELECT full_name, role FROM users").fetchall() == [("Test Customer", "customer")]
+    assert client.get("/me", headers=bearer(make_token())).json()["full_name"] == "Test Customer"
 
 
 def test_second_registration_for_same_account_returns_409(client: TestClient, db: psycopg.Connection) -> None:

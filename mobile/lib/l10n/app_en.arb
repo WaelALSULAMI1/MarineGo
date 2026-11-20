@@ -2,6 +2,12 @@
   "@@locale": "en",
   "appTitle": "MarineGo",
   "homeTagline": "Discover safe and trusted marine trips",
+  "welcomeGreeting": "Welcome, {name} 👋",
+  "@welcomeGreeting": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "searchHint": "Search trips or marinas...",
   "categoryAll": "All",
   "categoryLeisure": "Leisure",
@@ -119,8 +125,18 @@
   "profileSetupHint": "Choose how you will use MarineGo. Administrator accounts are assigned by the MarineGo team only.",
   "boatOwnerSetupHint": "A boat owner account can offer trips only after an administrator approves the listing documents.",
   "saveProfile": "Save profile",
+  "profileSaveFailedNotice": "Your account was created, but your details could not be saved yet. Check them and try again.",
   "signOut": "Sign out",
   "useAnotherAccount": "Use another account",
+  "refreshVerificationStatus": "I've verified my email – refresh status",
+  "resendVerificationEmail": "Resend verification email",
+  "verificationEmailSent": "A verification email was sent to {email}. Check your inbox and spam folder. You can request another one in a minute.",
+  "@verificationEmailSent": {
+    "placeholders": {
+      "email": {"type": "String"}
+    }
+  },
+  "emailStillNotVerified": "Still not verified. Open the link in the email we sent you, then refresh the status again.",
   "loadingAccount": "Loading your account...",
   "profileLoadFailed": "Could not load your profile",
   "authNotConfigured": "Sign-in is not available in this version",
@@ -147,6 +163,8 @@
   "sectionLoadFailed": "Could not load this section.",
   "errorRequired": "This field is required",
   "errorInvalidEmail": "Enter a valid email address, for example name@example.com",
+  "errorNameNeedsLetters": "The name must contain letters",
+  "errorInvalidName": "The name contains characters that are not allowed",
   "errorMinLength": "{count, plural, =1{Enter at least 1 character} other{Enter at least {count} characters}}",
   "@errorMinLength": {
     "placeholders": {

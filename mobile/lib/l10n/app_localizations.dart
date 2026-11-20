@@ -110,6 +110,12 @@ abstract class AppLocalizations {
   /// **'Discover safe and trusted marine trips'**
   String get homeTagline;
 
+  /// No description provided for @welcomeGreeting.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome, {name} 👋'**
+  String welcomeGreeting(String name);
+
   /// No description provided for @searchHint.
   ///
   /// In en, this message translates to:
@@ -560,6 +566,12 @@ abstract class AppLocalizations {
   /// **'Save profile'**
   String get saveProfile;
 
+  /// No description provided for @profileSaveFailedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account was created, but your details could not be saved yet. Check them and try again.'**
+  String get profileSaveFailedNotice;
+
   /// No description provided for @signOut.
   ///
   /// In en, this message translates to:
@@ -571,6 +583,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use another account'**
   String get useAnotherAccount;
+
+  /// No description provided for @refreshVerificationStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ve verified my email – refresh status'**
+  String get refreshVerificationStatus;
+
+  /// No description provided for @resendVerificationEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend verification email'**
+  String get resendVerificationEmail;
+
+  /// No description provided for @verificationEmailSent.
+  ///
+  /// In en, this message translates to:
+  /// **'A verification email was sent to {email}. Check your inbox and spam folder. You can request another one in a minute.'**
+  String verificationEmailSent(String email);
+
+  /// No description provided for @emailStillNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Still not verified. Open the link in the email we sent you, then refresh the status again.'**
+  String get emailStillNotVerified;
 
   /// No description provided for @loadingAccount.
   ///
@@ -727,6 +763,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a valid email address, for example name@example.com'**
   String get errorInvalidEmail;
+
+  /// No description provided for @errorNameNeedsLetters.
+  ///
+  /// In en, this message translates to:
+  /// **'The name must contain letters'**
+  String get errorNameNeedsLetters;
+
+  /// No description provided for @errorInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'The name contains characters that are not allowed'**
+  String get errorInvalidName;
 
   /// No description provided for @errorMinLength.
   ///

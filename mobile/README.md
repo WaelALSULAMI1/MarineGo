@@ -16,8 +16,10 @@ Start the backend first (see [backend/README.md](../backend/README.md)), then:
 ```powershell
 cd mobile
 flutter pub get
-flutter run -d chrome
+flutter run -d chrome --web-port=5000
 ```
+
+Always use the same port. The browser keeps the Firebase sign-in session per origin (host and port), so a run on a random port looks like a different website and the user appears signed out.
 
 The app calls `GET /health` on the backend and shows whether it is reachable. The backend address defaults to `http://localhost:8000` and can be changed at build time:
 
@@ -35,7 +37,7 @@ Without Firebase settings the app still runs and trips can be browsed; the accou
 **Local Firebase Auth Emulator** (no Firebase project needed). Start the emulator and configure the backend as described in [backend/README.md](../backend/README.md#authentication-and-roles), then:
 
 ```powershell
-flutter run -d chrome --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+flutter run -d chrome --web-port=5000 --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
 ```
 
 The app then uses the demo project `demo-marinego`. Accounts live only in the emulator and are lost when it stops.
@@ -60,8 +62,9 @@ flutter test
 - Browse screen: trips loaded from `GET /trips`, with search, category filters, a responsive grid (1, 2 or 3 columns) and backend connection status. It shows a loading indicator, an error with a retry button when the backend cannot be reached, and a "no trips" message when the database has none.
 - Trip details screen: loaded from `GET /trips/{id}`, showing price, capacity, departure and return times, duration, operator, description, the marina with its Google Maps link, and a weather assistant placeholder.
 - Arabic (default) and English with a language switch; layout direction follows the language. Interface text comes from the ARB files; trip text comes from the database in Arabic, with English shown when a translation exists.
-- Account screen (person icon in the browse screen's top bar): email/password sign-in and sign-up with Firebase Authentication, sessions that survive app restarts, and sign-out. After sign-up the user completes a profile as a customer or boat owner; the administrator role is never offered in the app. The signed-in screen shows the role, whether the email is verified, and a role-specific section: boat owners see their verification status and listing counts, administrators see items awaiting review. Trip browsing does not require an account.
-- Form checks before anything is sent: a valid email address (spaces around it are removed), a password of 8 to 128 characters with at least one letter and one number for new accounts, a matching confirmation, and a full name. Sign-in only checks that a password was entered. Firebase errors are shown as translated messages; a wrong password and an unknown email give the same message.
+- Account screen (person icon in the browse screen's top bar): email/password sign-in and sign-up with Firebase Authentication, sessions that survive app restarts, and sign-out. The sign-up form collects the full name, email, password and confirmation, the account type (customer or boat owner) and, for boat owners, the business name; the Firebase account is created first and the profile is then stored in PostgreSQL through `POST /me`. If that second step fails, a completion screen shows the typed details again with the reason, so they can be saved with one tap once the server is reachable. The administrator role is never offered in the app. The signed-in screen shows the role, whether the email is verified, and a role-specific section: boat owners see their verification status (new boat owners start unverified) and listing counts, administrators see items awaiting review. Trip browsing does not require an account.
+- Personalized greeting: once the profile is loaded from `GET /me`, the browse screen greets the user by first name ("أهلاً، محمد 👋" / "Welcome, Mohammed 👋"). It follows the selected language and disappears as soon as the user signs out.
+- Form checks before anything is sent: a valid email address (spaces around it are removed), a password of 8 to 128 characters with at least one letter and one number for new accounts, a matching confirmation, and names of 2 to 150 characters made of letters in any script (Arabic, English, accents and diacritics) with spaces, hyphens, apostrophes and periods; business names may also contain digits. Names are trimmed and repeated spaces are collapsed, and the backend applies the same rules again. Sign-in only checks that a password was entered. Firebase errors are shown as translated messages; a wrong password and an unknown email give the same message.
 
 The app contains no trip data of its own: if the backend is down, no trips are shown. During development, the database's six showcase trips (see [database/README.md](../database/README.md)) are marked "Showcase" and cannot be booked. Booking, payment, live weather, listing management and document review are not implemented yet; the booking button is disabled and those areas are labelled as coming in a later release. The role sections only change what is displayed; the backend checks the token and role on every request. Times are shown in Saudi Arabia local time.
 

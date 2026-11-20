@@ -9,6 +9,15 @@ import 'validators.dart';
 
 enum SessionStatus { notConfigured, loading, signedOut, needsProfile, profileUnavailable, signedIn }
 
+/// Sign-up details that could not be saved on the server yet. They are kept, with the reason,
+/// so the completion screen can show them again instead of asking the user to type them twice.
+class PendingProfile {
+  const PendingProfile(this.draft, this.failure);
+
+  final ProfileDraft draft;
+  final AuthFailure failure;
+}
+
 /// Keeps track of who is signed in and their MarineGo profile.
 ///
 /// The role shown here only decides what the app displays. The backend checks the
@@ -25,28 +34,37 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Minimum time between two verification emails requested from the app. Firebase applies its own
+  /// quota on top of this; the cooldown mainly prevents accidental repeated taps.
+  static const resendCooldown = Duration(minutes: 1);
+
   final AuthService? _authService;
   final ApiClient _apiClient;
   StreamSubscription<bool>? _subscription;
+  Timer? _resendTimer;
 
   SessionStatus _status = SessionStatus.loading;
   UserProfile? _profile;
+  PendingProfile? _pendingProfile;
   bool _firebaseSignedIn = false;
   bool _busy = false;
   bool _sessionExpired = false;
+  bool _canResendVerificationEmail = true;
 
   SessionStatus get status => _status;
   UserProfile? get profile => _profile;
+  PendingProfile? get pendingProfile => _pendingProfile;
   bool get isBusy => _busy;
   bool get sessionExpired => _sessionExpired;
+  bool get canResendVerificationEmail => _canResendVerificationEmail;
 
   Future<void> _onSignedInChanged(bool signedIn) async {
     _firebaseSignedIn = signedIn;
-    if (signedIn) {
+    if (!signedIn) {
+      _clearSession();
+    } else if (!_busy && _status != SessionStatus.signedIn) {
+      // A session restored at start-up. Sign-in and sign-up load or save the profile themselves.
       await loadProfile();
-    } else {
-      _profile = null;
-      _setStatus(SessionStatus.signedOut);
     }
   }
 
@@ -79,36 +97,65 @@ class AuthController extends ChangeNotifier {
 
   Future<AuthFailure?> signIn(String email, String password) {
     _sessionExpired = false;
-    return _run(() => _service.signIn(email: normalizeEmail(email), password: password));
+    return _run(() async {
+      await _service.signIn(email: normalizeEmail(email), password: password);
+      _firebaseSignedIn = true;
+      await loadProfile();
+    });
   }
 
-  Future<AuthFailure?> register(String email, String password) {
-    _sessionExpired = false;
-    return _run(() => _service.register(email: normalizeEmail(email), password: password));
-  }
-
-  Future<AuthFailure?> createProfile({
-    required String fullName,
-    required UserRole role,
-    String? businessName,
+  /// Creates the Firebase account, then stores the profile in PostgreSQL through `POST /me`.
+  Future<AuthFailure?> register({
+    required String email,
+    required String password,
+    required ProfileDraft profile,
   }) {
+    _sessionExpired = false;
+    return _run(() async {
+      await _service.register(email: normalizeEmail(email), password: password);
+      _firebaseSignedIn = true;
+      await _saveProfile(profile);
+    });
+  }
+
+  /// Stores the profile for an account that exists in Firebase but has no MarineGo profile yet.
+  Future<AuthFailure?> createProfile(ProfileDraft profile) => _run(() => _saveProfile(profile));
+
+  /// Asks Firebase for the latest account data and a fresh token, then reloads the profile so that
+  /// `email_verified` shows what Firebase confirms. The app never marks the email verified by itself.
+  Future<AuthFailure?> refreshEmailVerification() {
     return _run(() async {
       try {
-        _profile = await _apiClient.createProfile(
-          await _service.idToken(),
-          fullName: fullName.trim(),
-          role: role,
-          businessName: role == UserRole.boatOwner ? businessName?.trim() : null,
-        );
-        _status = SessionStatus.signedIn;
-      } on ApiException catch (error) {
-        throw AuthException(switch (error.statusCode) {
-          null => AuthFailure.network,
-          401 => AuthFailure.sessionExpired,
-          409 => AuthFailure.profileExists,
-          _ => AuthFailure.unavailable,
-        });
+        await _service.reloadUser();
+      } on AuthException catch (error) {
+        // A deleted account reports user-not-found (mapped to invalidCredentials) and a disabled one
+        // user-disabled. Either way the saved session is no longer valid, so the user is signed out.
+        if (error.failure == AuthFailure.invalidCredentials || error.failure == AuthFailure.accountDisabled) {
+          throw const AuthException(AuthFailure.sessionExpired);
+        }
+        rethrow;
       }
+      try {
+        _profile = await _apiClient.fetchProfile(await _service.idToken(forceRefresh: true));
+      } on ApiException catch (error) {
+        throw AuthException(_failureFor(error));
+      }
+      notifyListeners();
+    });
+  }
+
+  /// Sends the verification email again, at most once per [resendCooldown].
+  Future<AuthFailure?> resendVerificationEmail() {
+    if (!_canResendVerificationEmail) {
+      return Future.value(null);
+    }
+    return _run(() async {
+      await _service.sendEmailVerification();
+      _canResendVerificationEmail = false;
+      _resendTimer = Timer(resendCooldown, () {
+        _canResendVerificationEmail = true;
+        notifyListeners();
+      });
     });
   }
 
@@ -123,8 +170,34 @@ class AuthController extends ChangeNotifier {
       // The local session is cleared below either way.
     }
     _firebaseSignedIn = false;
-    _profile = null;
-    _setStatus(SessionStatus.signedOut);
+    _clearSession();
+  }
+
+  Future<void> _saveProfile(ProfileDraft draft) async {
+    final AuthFailure failure;
+    try {
+      _profile = await _apiClient.createProfile(await _service.idToken(), draft);
+      _pendingProfile = null;
+      _setStatus(SessionStatus.signedIn);
+      return;
+    } on ApiException catch (error) {
+      failure = _failureFor(error);
+    }
+    if (failure == AuthFailure.profileExists) {
+      // An earlier attempt may have been stored after the app stopped waiting for it.
+      await loadProfile();
+      if (_status == SessionStatus.signedIn) {
+        return;
+      }
+      if (!_firebaseSignedIn) {
+        throw const AuthException(AuthFailure.sessionExpired);
+      }
+    }
+    if (failure != AuthFailure.sessionExpired) {
+      _pendingProfile = PendingProfile(draft, failure);
+      _setStatus(SessionStatus.needsProfile);
+    }
+    throw AuthException(failure);
   }
 
   AuthService get _service {
@@ -133,6 +206,15 @@ class AuthController extends ChangeNotifier {
       throw const AuthException(AuthFailure.unavailable);
     }
     return service;
+  }
+
+  AuthFailure _failureFor(ApiException error) {
+    return switch (error.statusCode) {
+      null => AuthFailure.network,
+      401 => AuthFailure.sessionExpired,
+      409 => AuthFailure.profileExists,
+      _ => AuthFailure.unavailable,
+    };
   }
 
   Future<AuthFailure?> _run(Future<void> Function() action) async {
@@ -160,6 +242,14 @@ class AuthController extends ChangeNotifier {
     await signOut();
   }
 
+  void _clearSession() {
+    _profile = null;
+    _pendingProfile = null;
+    _resendTimer?.cancel();
+    _canResendVerificationEmail = true;
+    _setStatus(SessionStatus.signedOut);
+  }
+
   void _setStatus(SessionStatus status) {
     _status = status;
     notifyListeners();
@@ -168,6 +258,7 @@ class AuthController extends ChangeNotifier {
   @override
   void dispose() {
     _subscription?.cancel();
+    _resendTimer?.cancel();
     super.dispose();
   }
 }

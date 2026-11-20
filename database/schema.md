@@ -19,6 +19,12 @@ The browse and trip details screens (Issue #4) need data the ERD did not include
 
 Marina links and the places they resolve to are recorded in [docs/marina-locations.md](../docs/marina-locations.md).
 
+## Accounts and roles (Issue #5)
+
+No migration was needed. Each Firebase account maps to one `users` row through the unique `firebase_uid`; the email comes from the verified Firebase token. `users.role` decides access. A boat owner also has a `boat_owners` row (business name), and an administrator an `administrators` row; the composite foreign keys keep these consistent with `users.role`. No passwords are stored.
+
+A boat owner counts as a *verified operator* once an administrator has approved at least one of their listings (`trip_listings.status = 'approved'`), following the CPIT498 document review workflow. The administrator role is only granted with `python -m app.grant_admin` (see [backend/README.md](../backend/README.md#authentication-and-roles)).
+
 ## Entities and relationships
 
 | ERD entity | Table | Relationships |

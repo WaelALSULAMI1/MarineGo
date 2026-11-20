@@ -15,6 +15,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get homeTagline => 'اكتشف رحلات بحرية آمنة وموثوقة';
 
   @override
+  String welcomeGreeting(String name) {
+    return 'أهلاً، $name 👋';
+  }
+
+  @override
   String get searchHint => 'ابحث عن رحلة أو مرسى...';
 
   @override
@@ -297,10 +302,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get saveProfile => 'حفظ الملف الشخصي';
 
   @override
+  String get profileSaveFailedNotice =>
+      'تم إنشاء حسابك، لكن تعذّر حفظ بياناتك بعد. تحقق منها ثم أعد المحاولة.';
+
+  @override
   String get signOut => 'تسجيل الخروج';
 
   @override
   String get useAnotherAccount => 'استخدام حساب آخر';
+
+  @override
+  String get refreshVerificationStatus => 'تحققت من بريدي – تحديث الحالة';
+
+  @override
+  String get resendVerificationEmail => 'إعادة إرسال رسالة التحقق';
+
+  @override
+  String verificationEmailSent(String email) {
+    return 'أُرسلت رسالة التحقق إلى $email. تحقق من البريد الوارد ومجلد الرسائل غير المرغوب فيها. يمكنك طلب رسالة أخرى بعد دقيقة.';
+  }
+
+  @override
+  String get emailStillNotVerified =>
+      'لم يتم التحقق بعد. افتح الرابط في الرسالة التي أرسلناها إليك ثم حدّث الحالة مرة أخرى.';
 
   @override
   String get loadingAccount => 'جارٍ تحميل حسابك...';
@@ -387,6 +411,12 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get errorInvalidEmail =>
       'أدخل بريدًا إلكترونيًا صحيحًا، مثل name@example.com';
+
+  @override
+  String get errorNameNeedsLetters => 'يجب أن يحتوي الاسم على حروف';
+
+  @override
+  String get errorInvalidName => 'يحتوي الاسم على رموز غير مسموح بها';
 
   @override
   String errorMinLength(int count) {

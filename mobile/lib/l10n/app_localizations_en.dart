@@ -15,6 +15,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeTagline => 'Discover safe and trusted marine trips';
 
   @override
+  String welcomeGreeting(String name) {
+    return 'Welcome, $name 👋';
+  }
+
+  @override
   String get searchHint => 'Search trips or marinas...';
 
   @override
@@ -291,10 +296,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveProfile => 'Save profile';
 
   @override
+  String get profileSaveFailedNotice =>
+      'Your account was created, but your details could not be saved yet. Check them and try again.';
+
+  @override
   String get signOut => 'Sign out';
 
   @override
   String get useAnotherAccount => 'Use another account';
+
+  @override
+  String get refreshVerificationStatus =>
+      'I\'ve verified my email – refresh status';
+
+  @override
+  String get resendVerificationEmail => 'Resend verification email';
+
+  @override
+  String verificationEmailSent(String email) {
+    return 'A verification email was sent to $email. Check your inbox and spam folder. You can request another one in a minute.';
+  }
+
+  @override
+  String get emailStillNotVerified =>
+      'Still not verified. Open the link in the email we sent you, then refresh the status again.';
 
   @override
   String get loadingAccount => 'Loading your account...';
@@ -382,6 +407,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorInvalidEmail =>
       'Enter a valid email address, for example name@example.com';
+
+  @override
+  String get errorNameNeedsLetters => 'The name must contain letters';
+
+  @override
+  String get errorInvalidName =>
+      'The name contains characters that are not allowed';
 
   @override
   String errorMinLength(int count) {

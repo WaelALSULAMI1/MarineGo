@@ -7,6 +7,8 @@ String inputErrorText(InputError error, AppLocalizations l10n) {
   return switch (error) {
     InputError.required => l10n.errorRequired,
     InputError.invalidEmail => l10n.errorInvalidEmail,
+    InputError.nameNeedsLetters => l10n.errorNameNeedsLetters,
+    InputError.invalidName => l10n.errorInvalidName,
     InputError.passwordTooShort => l10n.errorMinLength(PasswordPolicy.minLength),
     InputError.passwordTooLong => l10n.errorMaxLength(PasswordPolicy.maxLength),
     InputError.passwordNeedsLetterAndNumber => l10n.errorPasswordNeedsLetterAndNumber,
