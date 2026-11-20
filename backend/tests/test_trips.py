@@ -200,6 +200,7 @@ def test_maps_url_must_be_a_google_maps_short_link(showcase: psycopg.Connection)
 
 
 def test_seed_command_refuses_outside_development(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("FIREBASE_AUTH_EMULATOR_HOST", raising=False)
     settings = Settings(_env_file=None, database_url="postgresql://test-only@localhost/none", app_env="production")
     monkeypatch.setattr("app.migrations.get_settings", lambda: settings)
 

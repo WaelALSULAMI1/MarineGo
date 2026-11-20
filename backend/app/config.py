@@ -1,8 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, PostgresDsn
+from pydantic import Field, PostgresDsn, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
@@ -14,6 +14,15 @@ class Settings(BaseSettings):
     database_url: PostgresDsn
     database_connect_timeout: int = Field(default=3, ge=1, le=30)
     app_env: Literal["development", "production"] = "production"
+    firebase_project_id: str | None = Field(default=None, pattern=r"^[a-z0-9-]{4,40}$")
+    firebase_auth_emulator_host: str | None = Field(default=None, pattern=r"^[A-Za-z0-9.-]+:\d{2,5}$")
+
+    @model_validator(mode="after")
+    def emulator_only_in_development(self) -> Self:
+        # The Admin SDK skips signature and expiry checks when the emulator is used.
+        if self.firebase_auth_emulator_host and self.app_env != "development":
+            raise ValueError("FIREBASE_AUTH_EMULATOR_HOST is only allowed when APP_ENV=development")
+        return self
 
 
 @lru_cache

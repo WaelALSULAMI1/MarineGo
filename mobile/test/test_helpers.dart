@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:marinego/app.dart';
 import 'package:marinego/l10n/app_localizations.dart';
 import 'package:marinego/services/api_client.dart';
+import 'package:marinego/services/auth_controller.dart';
+import 'package:marinego/services/auth_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 final arabic = lookupAppLocalizations(const Locale('ar'));
@@ -93,40 +96,197 @@ http.Response jsonResponse(Object body, [int statusCode = 200]) {
       headers: {'content-type': 'application/json'});
 }
 
+http.Response tripRoutes(
+  http.Request request, {
+  List<Map<String, dynamic>>? trips,
+  int tripsStatus = 200,
+  int healthStatus = 200,
+}) {
+  final listed = trips ?? sampleTrips;
+  final path = request.url.path;
+  if (path == '/health') {
+    return jsonResponse({'status': healthStatus == 200 ? 'ok' : 'error'}, healthStatus);
+  }
+  if (path == '/trips') {
+    return jsonResponse(tripsStatus == 200 ? listed : {'detail': 'Service temporarily unavailable'}, tripsStatus);
+  }
+  final id = int.tryParse(path.replaceFirst('/trips/', ''));
+  final match = listed.where((trip) => trip['id'] == id);
+  return match.isEmpty ? jsonResponse({'detail': 'Trip not found'}, 404) : jsonResponse(detailsJson(match.first));
+}
+
 ApiClient fakeApiClient({
   List<Map<String, dynamic>>? trips,
   int tripsStatus = 200,
   int healthStatus = 200,
   void Function(Uri url)? onRequest,
 }) {
-  final listed = trips ?? sampleTrips;
   return ApiClient(
     baseUrl: testBaseUrl,
     httpClient: MockClient((request) async {
       onRequest?.call(request.url);
-      final path = request.url.path;
-      if (path == '/health') {
-        return jsonResponse({'status': healthStatus == 200 ? 'ok' : 'error'}, healthStatus);
-      }
-      if (path == '/trips') {
-        return jsonResponse(tripsStatus == 200 ? listed : {'detail': 'Service temporarily unavailable'}, tripsStatus);
-      }
-      final id = int.tryParse(path.replaceFirst('/trips/', ''));
-      final match = listed.where((trip) => trip['id'] == id);
-      return match.isEmpty ? jsonResponse({'detail': 'Trip not found'}, 404) : jsonResponse(detailsJson(match.first));
+      return tripRoutes(request, trips: trips, tripsStatus: tripsStatus, healthStatus: healthStatus);
     }),
   );
+}
+
+const testIdToken = 'test-id-token';
+
+/// Stands in for Firebase Authentication: keeps accounts in memory and can be told to fail
+/// or to hold a request open, so the app's own session and form logic can be tested.
+class FakeAuthService implements AuthService {
+  FakeAuthService({bool signedIn = false, Map<String, String>? accounts})
+      : _signedIn = signedIn,
+        accounts = accounts ?? {};
+
+  final Map<String, String> accounts;
+  final _changes = StreamController<bool>.broadcast();
+  bool _signedIn;
+  AuthFailure? nextFailure;
+  Completer<void>? pending;
+  final signInAttempts = <(String, String)>[];
+  final registerAttempts = <(String, String)>[];
+
+  @override
+  Stream<bool> signedInChanges() async* {
+    yield _signedIn;
+    yield* _changes.stream;
+  }
+
+  @override
+  Future<void> signIn({required String email, required String password}) async {
+    signInAttempts.add((email, password));
+    await _respond();
+    if (accounts[email] != password) {
+      throw const AuthException(AuthFailure.invalidCredentials);
+    }
+    _setSignedIn(true);
+  }
+
+  @override
+  Future<void> register({required String email, required String password}) async {
+    registerAttempts.add((email, password));
+    await _respond();
+    if (accounts.containsKey(email)) {
+      throw const AuthException(AuthFailure.emailInUse);
+    }
+    accounts[email] = password;
+    _setSignedIn(true);
+  }
+
+  @override
+  Future<String> idToken() async {
+    if (!_signedIn) {
+      throw const AuthException(AuthFailure.sessionExpired);
+    }
+    return testIdToken;
+  }
+
+  @override
+  Future<void> signOut() async => _setSignedIn(false);
+
+  Future<void> _respond() async {
+    await pending?.future;
+    final failure = nextFailure;
+    if (failure != null) {
+      nextFailure = null;
+      throw AuthException(failure);
+    }
+  }
+
+  void _setSignedIn(bool value) {
+    _signedIn = value;
+    _changes.add(value);
+  }
+}
+
+Map<String, dynamic> profileJson({
+  String role = 'customer',
+  String fullName = 'Sara Test',
+  bool emailVerified = false,
+}) {
+  return {
+    'full_name': fullName,
+    'email': 'sara@example.com',
+    'role': role,
+    'email_verified': emailVerified,
+    'business_name': role == 'boat_owner' ? 'Red Sea Boats' : null,
+    'verified_operator': role == 'boat_owner' ? false : null,
+  };
+}
+
+/// Fake MarineGo API for account endpoints. Like the real server, it rejects requests
+/// without the bearer token and decides access from the stored role, not from the app.
+class FakeBackend {
+  FakeBackend({this.profile});
+
+  Map<String, dynamic>? profile;
+  int? profileStatus;
+  Completer<void>? responseGate;
+  final createdProfiles = <Map<String, dynamic>>[];
+
+  late final client = ApiClient(baseUrl: testBaseUrl, httpClient: MockClient(_handle));
+
+  Future<http.Response> _handle(http.Request request) async {
+    final path = request.url.path;
+    if (!['/me', '/owner/summary', '/admin/summary'].contains(path)) {
+      return tripRoutes(request);
+    }
+    await responseGate?.future;
+    if (request.headers['Authorization'] != 'Bearer $testIdToken') {
+      return jsonResponse({'detail': 'Invalid or missing authentication token'}, 401);
+    }
+    if (profileStatus != null) {
+      return jsonResponse({'detail': 'error'}, profileStatus!);
+    }
+    if (path == '/me' && request.method == 'POST') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      createdProfiles.add(body);
+      profile = {
+        ...profileJson(role: body['role'] as String, fullName: body['full_name'] as String),
+        'business_name': body['business_name'],
+      };
+      return jsonResponse(profile!, 201);
+    }
+    final current = profile;
+    if (current == null) {
+      return path == '/me'
+          ? jsonResponse({'detail': 'Profile not found'}, 404)
+          : jsonResponse({'detail': 'Complete your MarineGo profile first'}, 403);
+    }
+    return switch (path) {
+      '/me' => jsonResponse(current),
+      '/owner/summary' when current['role'] == 'boat_owner' => jsonResponse({
+          'business_name': current['business_name'],
+          'verified_operator': false,
+          'listing_counts': {'draft': 1, 'pending_review': 2, 'approved': 0, 'rejected': 0, 'archived': 0},
+        }),
+      '/admin/summary' when current['role'] == 'administrator' => jsonResponse({
+          'users_by_role': {'customer': 7, 'boat_owner': 3, 'administrator': 1},
+          'listings_pending_review': 4,
+          'documents_pending_review': 5,
+        }),
+      _ => jsonResponse({'detail': 'You do not have permission for this action'}, 403),
+    };
+  }
 }
 
 Future<void> pumpApp(
   WidgetTester tester, {
   Size size = const Size(400, 2400),
   ApiClient? apiClient,
+  AuthService? authService,
+  bool authConfigured = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MarineGoApp(apiClient: apiClient ?? fakeApiClient()));
+  final client = apiClient ?? fakeApiClient();
+  final auth = AuthController(
+    authService: authConfigured ? authService ?? FakeAuthService() : null,
+    apiClient: client,
+  );
+  await tester.pumpWidget(MarineGoApp(apiClient: client, auth: auth));
   await tester.pumpAndSettle();
 }
 

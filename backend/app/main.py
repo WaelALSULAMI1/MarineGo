@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.errors import register_exception_handlers
-from app.routers import health, trips
+from app.routers import admin, health, me, owner, trips
 
 LOCAL_DEVELOPMENT_ORIGINS = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
 
@@ -12,11 +12,15 @@ def create_app() -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origin_regex=LOCAL_DEVELOPMENT_ORIGINS,
-        allow_methods=["GET"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type"],
     )
     register_exception_handlers(application)
     application.include_router(health.router)
     application.include_router(trips.router)
+    application.include_router(me.router)
+    application.include_router(owner.router)
+    application.include_router(admin.router)
     return application
 
 

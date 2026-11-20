@@ -28,6 +28,26 @@ flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8000
 
 An Android emulator reaches the host computer through `10.0.2.2`. The backend allows browser requests only from `localhost` and `127.0.0.1` origins (local development).
 
+### Sign-in (Firebase Authentication)
+
+Without Firebase settings the app still runs and trips can be browsed; the account screen says sign-in is not available.
+
+**Local Firebase Auth Emulator** (no Firebase project needed). Start the emulator and configure the backend as described in [backend/README.md](../backend/README.md#authentication-and-roles), then:
+
+```powershell
+flutter run -d chrome --dart-define=FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+```
+
+The app then uses the demo project `demo-marinego`. Accounts live only in the emulator and are lost when it stops.
+
+**Real Firebase project.** Copy `firebase_config.example.json` to `firebase_config.json` (ignored by Git), fill in the values of the project's Web app from the Firebase console, then:
+
+```powershell
+flutter run -d chrome --dart-define-from-file=firebase_config.json
+```
+
+These client values identify the project but are not secret; access is controlled by Firebase Authentication and by the backend. Do not put service account keys or passwords in this file.
+
 ## Test
 
 ```powershell
@@ -40,8 +60,10 @@ flutter test
 - Browse screen: trips loaded from `GET /trips`, with search, category filters, a responsive grid (1, 2 or 3 columns) and backend connection status. It shows a loading indicator, an error with a retry button when the backend cannot be reached, and a "no trips" message when the database has none.
 - Trip details screen: loaded from `GET /trips/{id}`, showing price, capacity, departure and return times, duration, operator, description, the marina with its Google Maps link, and a weather assistant placeholder.
 - Arabic (default) and English with a language switch; layout direction follows the language. Interface text comes from the ARB files; trip text comes from the database in Arabic, with English shown when a translation exists.
+- Account screen (person icon in the browse screen's top bar): email/password sign-in and sign-up with Firebase Authentication, sessions that survive app restarts, and sign-out. After sign-up the user completes a profile as a customer or boat owner; the administrator role is never offered in the app. The signed-in screen shows the role, whether the email is verified, and a role-specific section: boat owners see their verification status and listing counts, administrators see items awaiting review. Trip browsing does not require an account.
+- Form checks before anything is sent: a valid email address (spaces around it are removed), a password of 8 to 128 characters with at least one letter and one number for new accounts, a matching confirmation, and a full name. Sign-in only checks that a password was entered. Firebase errors are shown as translated messages; a wrong password and an unknown email give the same message.
 
-The app contains no trip data of its own: if the backend is down, no trips are shown. During development, the database's six showcase trips (see [database/README.md](../database/README.md)) are marked "Showcase" and cannot be booked. Booking, payment, live weather, document verification and login are not implemented yet; the booking button is disabled and the weather card is labelled "coming soon". Times are shown in Saudi Arabia local time.
+The app contains no trip data of its own: if the backend is down, no trips are shown. During development, the database's six showcase trips (see [database/README.md](../database/README.md)) are marked "Showcase" and cannot be booked. Booking, payment, live weather, listing management and document review are not implemented yet; the booking button is disabled and those areas are labelled as coming in a later release. The role sections only change what is displayed; the backend checks the token and role on every request. Times are shown in Saudi Arabia local time.
 
 ## Structure
 
@@ -51,9 +73,13 @@ lib/
 ├── app.dart              # MaterialApp, theme and language state
 ├── l10n/                 # ARB translations, generated AppLocalizations and formatters
 ├── theme/app_theme.dart  # Colours, spacing and theme from the CPIT498 design
-├── models/trip.dart      # Trip, TripDetails and TripCategory parsed from API JSON
-├── services/api_client.dart  # /health, /trips and /trips/{id}
-├── screens/              # Home (browse) and trip details
+├── models/               # Trip and user profile data parsed from API JSON
+├── services/
+│   ├── api_client.dart       # Backend requests (trips, profile, role summaries)
+│   ├── auth_service.dart     # Firebase Authentication setup and error codes
+│   ├── auth_controller.dart  # Session state: signed out, profile setup, signed in
+│   └── validators.dart       # Email, password and name rules
+├── screens/              # Home (browse), trip details, account and sign-in/sign-up forms
 └── widgets/              # Reusable widgets
 assets/images/            # Trip photos (sources in docs/image-sources.md)
 ```
@@ -69,6 +95,7 @@ To add or change text, edit `lib/l10n/app_en.arb` and `lib/l10n/app_ar.arb`, the
 | intl | Message formatting and plurals for generated localizations | BSD-3-Clause |
 | http | HTTP client for the backend API | BSD-3-Clause |
 | url_launcher | Opens Google Maps links | BSD-3-Clause |
+| firebase_core, firebase_auth | Firebase Authentication (official FlutterFire plugins) | BSD-3-Clause |
 | flutter_lints (dev) | Recommended lint rules | BSD-3-Clause |
 
 Photos are from Unsplash under the Unsplash License; see [docs/image-sources.md](../docs/image-sources.md).

@@ -40,6 +40,10 @@ uvicorn app.main:app --reload
 | `GET /health/db` | PostgreSQL connection works | `200 {"status": "ok", "database": "connected"}`, otherwise `503` |
 | `GET /trips` | Approved, scheduled trip listings (summary) | `200` list, `[]` when there are none |
 | `GET /trips/{trip_id}` | One visible trip with description, operator name and Google Maps link | `200`; `404` if not visible; `422` for an invalid id |
+| `GET /me` | Signed-in user's profile and role | `200`; `404` until the profile is created |
+| `POST /me` | Create the profile once after sign-up: `full_name`, `role` (`customer` or `boat_owner`) and, for boat owners only, `business_name` | `201`; `409` if it already exists; `422` for invalid data |
+| `GET /owner/summary` | Boat owners only: verification status and listing counts by status | `200` |
+| `GET /admin/summary` | Administrators only: user counts by role and items awaiting review | `200` |
 
 The trips endpoints are read-only and return no personal data: no owner names, emails, Firebase IDs or passenger details, only the operator's business name. Prices are strings (`"150.00"`) to keep exact decimal values; times are Saudi Arabia local time (`"17:00:00"`) and `duration_minutes` is calculated from them. If PostgreSQL is unreachable they return `503 {"detail": "Service temporarily unavailable"}`.
 
@@ -47,7 +51,38 @@ Interactive API docs are served at `http://127.0.0.1:8000/docs` and the OpenAPI 
 
 Errors are always JSON with a `detail` message. Validation errors (`422`) also list each invalid `field` and `message`, without repeating the submitted values. Routers whose endpoints accept input pass `responses=VALIDATION_ERROR_RESPONSES` from `app/errors.py`, so OpenAPI documents this format instead of FastAPI's default. Unexpected errors return `500 {"detail": "Internal server error"}`; the traceback appears only in the server log.
 
-CORS allows `GET` requests from `http://localhost` and `http://127.0.0.1` on any port, so the Flutter web app can call the API during local development. Other origins are rejected. Production origins must be configured explicitly when the app is deployed.
+CORS allows `GET` and `POST` requests (with the `Authorization` and `Content-Type` headers) from `http://localhost` and `http://127.0.0.1` on any port, so the Flutter web app can call the API during local development. Other origins are rejected. Production origins must be configured explicitly when the app is deployed.
+
+## Authentication and roles
+
+Users sign up and sign in with Firebase Authentication (email and password) in the app. The app sends the Firebase ID token as `Authorization: Bearer <token>`; the API never receives passwords.
+
+- `app/auth.py` verifies the token with the Firebase Admin SDK (signature, expiry, project and issuer). A missing, malformed, expired or forged token returns `401`. Only `FIREBASE_PROJECT_ID` is needed: tokens are checked against Google's public certificates, so no service account key is stored. Until it is set, protected endpoints return `503`.
+- The user's identity comes only from the verified token (`uid`, `email`). Roles are stored in PostgreSQL (`users.role`, with `boat_owners` and `administrators`) and read on every request. Roles or other claims sent by the app, or placed inside the token, are ignored.
+- `require_role(...)` protects role endpoints. A signed-in user without the right role, or without a profile, gets `403`.
+- `POST /me` creates the profile once. Users can only choose `customer` or `boat_owner`; any other role or extra field is rejected with `422`. Boat owners start as **unverified operators**: `verified_operator` becomes `true` only after an administrator approves one of their listings.
+- Administrators are never self-assigned. A team member with database access promotes an existing customer account:
+
+  ```powershell
+  python -m app.grant_admin someone@example.com
+  ```
+
+  It refuses unknown emails, boat owner accounts and existing administrators.
+
+For local development without a Firebase project, use the Firebase Auth Emulator (needs the Firebase CLI and Java). From the repository root:
+
+```powershell
+firebase emulators:start --only auth --project demo-marinego
+```
+
+and in `backend/.env`:
+
+```text
+FIREBASE_PROJECT_ID=demo-marinego
+FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
+```
+
+The emulator issues unsigned tokens, so the setting is refused unless `APP_ENV=development`. Never set it on a shared or deployed server.
 
 ## Test
 
@@ -55,7 +90,7 @@ CORS allows `GET` requests from `http://localhost` and `http://127.0.0.1` on any
 pytest
 ```
 
-Health tests replace the database dependency with a stub, except one `/health/db` test that uses the real database. Trips API tests run against migrated temporary schemas. Schema and migration tests run against the PostgreSQL server in `DATABASE_URL`. Each test creates its own temporary schema and drops it afterwards, so existing data is not touched. If PostgreSQL is unreachable, these tests are skipped.
+Health tests replace the database dependency with a stub, except one `/health/db` test that uses the real database. Trips and account API tests run against migrated temporary schemas. Authentication tests sign real tokens with a key generated during the test and let the Firebase Admin SDK verify them; only the download of Google's certificates is replaced. `tests/test_auth_emulator.py` runs only when `FIREBASE_AUTH_EMULATOR_HOST` is set and the emulator is running. Schema and migration tests run against the PostgreSQL server in `DATABASE_URL`. Each test creates its own temporary schema and drops it afterwards, so existing data is not touched. If PostgreSQL is unreachable, these tests are skipped.
 
 ## Structure
 
@@ -68,9 +103,15 @@ backend/
 │   ├── errors.py      # JSON error handlers
 │   ├── migrations.py  # Migration runner and seed loader (python -m app.migrations)
 │   ├── trips.py       # Trip response models and read-only SQL queries
+│   ├── auth.py        # Firebase token verification and role checks
+│   ├── users.py       # Profile models and SQL for users, boat owners and administrators
+│   ├── grant_admin.py # Server-side command that grants the administrator role
 │   └── routers/
 │       ├── health.py  # Health endpoints
-│       └── trips.py   # Trip listing and details endpoints
+│       ├── trips.py   # Trip listing and details endpoints
+│       ├── me.py      # Signed-in user's profile
+│       ├── owner.py   # Boat owner endpoints
+│       └── admin.py   # Administrator endpoints
 └── tests/
 ```
 
@@ -82,6 +123,7 @@ backend/
 | uvicorn | ASGI server | BSD-3-Clause |
 | pydantic-settings | Typed configuration from environment variables | MIT |
 | psycopg (v3) | PostgreSQL driver | LGPL-3.0 |
+| firebase-admin | Verifies Firebase Authentication ID tokens | Apache-2.0 |
 | pytest (dev) | Test runner | MIT |
 | httpx (dev) | HTTP client used by FastAPI's `TestClient` | BSD-3-Clause |
 

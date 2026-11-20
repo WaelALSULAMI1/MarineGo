@@ -10,6 +10,8 @@ credentials.json
 service-account*.json
 google-services.json
 GoogleService-Info.plist
+firebase_config.json
+.firebase/
 
 # Python
 __pycache__/

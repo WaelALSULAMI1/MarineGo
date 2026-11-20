@@ -421,6 +421,390 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Image unavailable'**
   String get imageUnavailable;
+
+  /// No description provided for @account.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get account;
+
+  /// No description provided for @signIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signIn;
+
+  /// No description provided for @signInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to MarineGo'**
+  String get signInTitle;
+
+  /// No description provided for @createAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get createAccount;
+
+  /// No description provided for @createAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your MarineGo account'**
+  String get createAccountTitle;
+
+  /// No description provided for @noAccountPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'New to MarineGo? Create an account'**
+  String get noAccountPrompt;
+
+  /// No description provided for @haveAccountPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Already have an account? Sign in'**
+  String get haveAccountPrompt;
+
+  /// No description provided for @emailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get emailLabel;
+
+  /// No description provided for @passwordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get passwordLabel;
+
+  /// No description provided for @confirmPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm password'**
+  String get confirmPasswordLabel;
+
+  /// No description provided for @showPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get showPassword;
+
+  /// No description provided for @hidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get hidePassword;
+
+  /// No description provided for @passwordPolicyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {min} characters, including a letter and a number.'**
+  String passwordPolicyHint(int min);
+
+  /// No description provided for @fullNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get fullNameLabel;
+
+  /// No description provided for @businessNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Business name'**
+  String get businessNameLabel;
+
+  /// No description provided for @accountTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Account type'**
+  String get accountTypeLabel;
+
+  /// No description provided for @roleCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get roleCustomer;
+
+  /// No description provided for @roleBoatOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat owner'**
+  String get roleBoatOwner;
+
+  /// No description provided for @roleAdministrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator'**
+  String get roleAdministrator;
+
+  /// No description provided for @profileSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete your profile'**
+  String get profileSetupTitle;
+
+  /// No description provided for @profileSetupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how you will use MarineGo. Administrator accounts are assigned by the MarineGo team only.'**
+  String get profileSetupHint;
+
+  /// No description provided for @boatOwnerSetupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A boat owner account can offer trips only after an administrator approves the listing documents.'**
+  String get boatOwnerSetupHint;
+
+  /// No description provided for @saveProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Save profile'**
+  String get saveProfile;
+
+  /// No description provided for @signOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOut;
+
+  /// No description provided for @useAnotherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another account'**
+  String get useAnotherAccount;
+
+  /// No description provided for @loadingAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your account...'**
+  String get loadingAccount;
+
+  /// No description provided for @profileLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your profile'**
+  String get profileLoadFailed;
+
+  /// No description provided for @authNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in is not available in this version'**
+  String get authNotConfigured;
+
+  /// No description provided for @authNotConfiguredHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in has not been set up for this build. You can still browse trips.'**
+  String get authNotConfiguredHint;
+
+  /// No description provided for @sessionExpiredNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has expired. Please sign in again.'**
+  String get sessionExpiredNotice;
+
+  /// No description provided for @emailVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Email verified'**
+  String get emailVerified;
+
+  /// No description provided for @emailNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Email not verified yet. Check your inbox for the verification link.'**
+  String get emailNotVerified;
+
+  /// No description provided for @ownerAreaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat owner area'**
+  String get ownerAreaTitle;
+
+  /// No description provided for @operatorVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified operator: an administrator has approved at least one of your listings.'**
+  String get operatorVerified;
+
+  /// No description provided for @operatorNotVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Not verified yet: your trips appear to customers only after an administrator approves their documents.'**
+  String get operatorNotVerified;
+
+  /// No description provided for @listingsApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get listingsApproved;
+
+  /// No description provided for @listingsPendingReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending review'**
+  String get listingsPendingReview;
+
+  /// No description provided for @listingsDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts'**
+  String get listingsDraft;
+
+  /// No description provided for @listingsRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get listingsRejected;
+
+  /// No description provided for @ownerToolsComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating and managing listings will be added in a later release.'**
+  String get ownerToolsComingSoon;
+
+  /// No description provided for @adminAreaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Administration'**
+  String get adminAreaTitle;
+
+  /// No description provided for @adminCustomers.
+  ///
+  /// In en, this message translates to:
+  /// **'Customers'**
+  String get adminCustomers;
+
+  /// No description provided for @adminBoatOwners.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat owners'**
+  String get adminBoatOwners;
+
+  /// No description provided for @adminAdministrators.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators'**
+  String get adminAdministrators;
+
+  /// No description provided for @adminListingsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Listings awaiting review'**
+  String get adminListingsPending;
+
+  /// No description provided for @adminDocumentsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents awaiting review'**
+  String get adminDocumentsPending;
+
+  /// No description provided for @adminToolsComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Document review tools will be added in a later release.'**
+  String get adminToolsComingSoon;
+
+  /// No description provided for @customerAreaHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip booking will be available in a later release.'**
+  String get customerAreaHint;
+
+  /// No description provided for @sectionLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this section.'**
+  String get sectionLoadFailed;
+
+  /// No description provided for @errorRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This field is required'**
+  String get errorRequired;
+
+  /// No description provided for @errorInvalidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address, for example name@example.com'**
+  String get errorInvalidEmail;
+
+  /// No description provided for @errorMinLength.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Enter at least 1 character} other{Enter at least {count} characters}}'**
+  String errorMinLength(int count);
+
+  /// No description provided for @errorMaxLength.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Use at most 1 character} other{Use at most {count} characters}}'**
+  String errorMaxLength(int count);
+
+  /// No description provided for @errorPasswordNeedsLetterAndNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Include at least one letter and one number'**
+  String get errorPasswordNeedsLetterAndNumber;
+
+  /// No description provided for @errorPasswordMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords do not match'**
+  String get errorPasswordMismatch;
+
+  /// No description provided for @authErrorInvalidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'This email address is not valid.'**
+  String get authErrorInvalidEmail;
+
+  /// No description provided for @authErrorInvalidCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect email or password.'**
+  String get authErrorInvalidCredentials;
+
+  /// No description provided for @authErrorEmailInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'This email cannot be used to create a new account. If it is yours, try signing in.'**
+  String get authErrorEmailInUse;
+
+  /// No description provided for @authErrorWeakPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'This password is too weak. Choose a stronger one.'**
+  String get authErrorWeakPassword;
+
+  /// No description provided for @authErrorAccountDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'This account has been disabled. Contact MarineGo support.'**
+  String get authErrorAccountDisabled;
+
+  /// No description provided for @authErrorTooManyAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Wait a few minutes, then try again.'**
+  String get authErrorTooManyAttempts;
+
+  /// No description provided for @authErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. Check your internet connection and try again.'**
+  String get authErrorNetwork;
+
+  /// No description provided for @authErrorProfileExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A profile already exists for this account or email.'**
+  String get authErrorProfileExists;
+
+  /// No description provided for @authErrorUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again later.'**
+  String get authErrorUnavailable;
 }
 
 class _AppLocalizationsDelegate

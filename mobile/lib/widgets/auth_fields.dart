@@ -1,0 +1,129 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../l10n/app_localizations.dart';
+import '../l10n/auth_messages.dart';
+import '../services/validators.dart';
+import '../theme/app_theme.dart';
+
+class EmailField extends StatelessWidget {
+  const EmailField({super.key, required this.controller, required this.enabled, required this.autovalidateMode});
+
+  final TextEditingController controller;
+  final bool enabled;
+  final AutovalidateMode autovalidateMode;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return TextFormField(
+      controller: controller,
+      enabled: enabled,
+      autovalidateMode: autovalidateMode,
+      keyboardType: TextInputType.emailAddress,
+      autofillHints: const [AutofillHints.email],
+      autocorrect: false,
+      enableSuggestions: false,
+      textInputAction: TextInputAction.next,
+      textDirection: TextDirection.ltr,
+      decoration: InputDecoration(labelText: l10n.emailLabel, prefixIcon: const Icon(Icons.email_outlined)),
+      validator: localizedValidator(validateEmail, l10n),
+    );
+  }
+}
+
+class PasswordField extends StatefulWidget {
+  const PasswordField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.validator,
+    required this.enabled,
+    required this.autovalidateMode,
+    this.isNewPassword = false,
+    this.helperText,
+    this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final String? Function(String?) validator;
+  final bool enabled;
+  final AutovalidateMode autovalidateMode;
+  final bool isNewPassword;
+  final String? helperText;
+  final VoidCallback? onSubmitted;
+
+  @override
+  State<PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<PasswordField> {
+  bool _obscured = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return TextFormField(
+      controller: widget.controller,
+      enabled: widget.enabled,
+      autovalidateMode: widget.autovalidateMode,
+      obscureText: _obscured,
+      autocorrect: false,
+      enableSuggestions: false,
+      autofillHints: [widget.isNewPassword ? AutofillHints.newPassword : AutofillHints.password],
+      textInputAction: widget.onSubmitted == null ? TextInputAction.next : TextInputAction.done,
+      onFieldSubmitted: widget.onSubmitted == null ? null : (_) => widget.onSubmitted!(),
+      textDirection: TextDirection.ltr,
+      decoration: InputDecoration(
+        labelText: widget.label,
+        helperText: widget.helperText,
+        helperMaxLines: 2,
+        prefixIcon: const Icon(Icons.lock_outline),
+        suffixIcon: IconButton(
+          tooltip: _obscured ? l10n.showPassword : l10n.hidePassword,
+          icon: Icon(_obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+          onPressed: () => setState(() => _obscured = !_obscured),
+        ),
+      ),
+      validator: widget.validator,
+    );
+  }
+}
+
+class SubmitButton extends StatelessWidget {
+  const SubmitButton({super.key, required this.label, required this.busy, required this.onPressed});
+
+  final String label;
+  final bool busy;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return FilledButton(
+      onPressed: busy ? null : onPressed,
+      child: busy
+          ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+          : Text(label),
+    );
+  }
+}
+
+class FormErrorText extends StatelessWidget {
+  const FormErrorText({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline, color: AppColors.error),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(child: Text(message, style: const TextStyle(color: AppColors.error))),
+        ],
+      ),
+    );
+  }
+}

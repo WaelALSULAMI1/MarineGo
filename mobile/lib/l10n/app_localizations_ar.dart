@@ -222,4 +222,235 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get imageUnavailable => 'الصورة غير متاحة';
+
+  @override
+  String get account => 'الحساب';
+
+  @override
+  String get signIn => 'تسجيل الدخول';
+
+  @override
+  String get signInTitle => 'سجّل الدخول إلى MarineGo';
+
+  @override
+  String get createAccount => 'إنشاء حساب';
+
+  @override
+  String get createAccountTitle => 'أنشئ حسابك في MarineGo';
+
+  @override
+  String get noAccountPrompt => 'جديد في MarineGo؟ أنشئ حسابًا';
+
+  @override
+  String get haveAccountPrompt => 'لديك حساب؟ سجّل الدخول';
+
+  @override
+  String get emailLabel => 'البريد الإلكتروني';
+
+  @override
+  String get passwordLabel => 'كلمة المرور';
+
+  @override
+  String get confirmPasswordLabel => 'تأكيد كلمة المرور';
+
+  @override
+  String get showPassword => 'إظهار كلمة المرور';
+
+  @override
+  String get hidePassword => 'إخفاء كلمة المرور';
+
+  @override
+  String passwordPolicyHint(int min) {
+    return '$min أحرف على الأقل، وتتضمن حرفًا ورقمًا.';
+  }
+
+  @override
+  String get fullNameLabel => 'الاسم الكامل';
+
+  @override
+  String get businessNameLabel => 'اسم النشاط التجاري';
+
+  @override
+  String get accountTypeLabel => 'نوع الحساب';
+
+  @override
+  String get roleCustomer => 'عميل';
+
+  @override
+  String get roleBoatOwner => 'مالك قارب';
+
+  @override
+  String get roleAdministrator => 'مشرف';
+
+  @override
+  String get profileSetupTitle => 'أكمل ملفك الشخصي';
+
+  @override
+  String get profileSetupHint =>
+      'اختر طريقة استخدامك لـ MarineGo. حسابات المشرفين يعيّنها فريق MarineGo فقط.';
+
+  @override
+  String get boatOwnerSetupHint =>
+      'لا يمكن لحساب مالك القارب عرض رحلات إلا بعد اعتماد المشرف لوثائق الرحلة.';
+
+  @override
+  String get saveProfile => 'حفظ الملف الشخصي';
+
+  @override
+  String get signOut => 'تسجيل الخروج';
+
+  @override
+  String get useAnotherAccount => 'استخدام حساب آخر';
+
+  @override
+  String get loadingAccount => 'جارٍ تحميل حسابك...';
+
+  @override
+  String get profileLoadFailed => 'تعذّر تحميل ملفك الشخصي';
+
+  @override
+  String get authNotConfigured => 'تسجيل الدخول غير متاح في هذا الإصدار';
+
+  @override
+  String get authNotConfiguredHint =>
+      'لم يُفعَّل تسجيل الدخول في هذه النسخة. يمكنك مواصلة تصفح الرحلات.';
+
+  @override
+  String get sessionExpiredNotice =>
+      'انتهت صلاحية جلستك. يرجى تسجيل الدخول مرة أخرى.';
+
+  @override
+  String get emailVerified => 'البريد الإلكتروني موثّق';
+
+  @override
+  String get emailNotVerified =>
+      'لم يُوثَّق البريد الإلكتروني بعد. تحقق من بريدك للعثور على رابط التوثيق.';
+
+  @override
+  String get ownerAreaTitle => 'منطقة مالك القارب';
+
+  @override
+  String get operatorVerified =>
+      'مشغّل موثّق: اعتمد المشرف رحلة واحدة على الأقل من رحلاتك.';
+
+  @override
+  String get operatorNotVerified =>
+      'غير موثّق بعد: تظهر رحلاتك للعملاء فقط بعد اعتماد المشرف لوثائقها.';
+
+  @override
+  String get listingsApproved => 'معتمدة';
+
+  @override
+  String get listingsPendingReview => 'قيد المراجعة';
+
+  @override
+  String get listingsDraft => 'مسودات';
+
+  @override
+  String get listingsRejected => 'مرفوضة';
+
+  @override
+  String get ownerToolsComingSoon =>
+      'ستُضاف إضافة الرحلات وإدارتها في إصدار لاحق.';
+
+  @override
+  String get adminAreaTitle => 'الإدارة';
+
+  @override
+  String get adminCustomers => 'العملاء';
+
+  @override
+  String get adminBoatOwners => 'ملاك القوارب';
+
+  @override
+  String get adminAdministrators => 'المشرفون';
+
+  @override
+  String get adminListingsPending => 'رحلات بانتظار المراجعة';
+
+  @override
+  String get adminDocumentsPending => 'وثائق بانتظار المراجعة';
+
+  @override
+  String get adminToolsComingSoon =>
+      'ستُضاف أدوات مراجعة الوثائق في إصدار لاحق.';
+
+  @override
+  String get customerAreaHint => 'سيتوفر حجز الرحلات في إصدار لاحق.';
+
+  @override
+  String get sectionLoadFailed => 'تعذّر تحميل هذا القسم.';
+
+  @override
+  String get errorRequired => 'هذا الحقل مطلوب';
+
+  @override
+  String get errorInvalidEmail =>
+      'أدخل بريدًا إلكترونيًا صحيحًا، مثل name@example.com';
+
+  @override
+  String errorMinLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أدخل $count حرفًا على الأقل',
+      few: 'أدخل $count أحرف على الأقل',
+      two: 'أدخل حرفين على الأقل',
+      one: 'أدخل حرفًا واحدًا على الأقل',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String errorMaxLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'استخدم $count حرفًا كحد أقصى',
+      few: 'استخدم $count أحرف كحد أقصى',
+      two: 'استخدم حرفين كحد أقصى',
+      one: 'استخدم حرفًا واحدًا كحد أقصى',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get errorPasswordNeedsLetterAndNumber =>
+      'يجب أن تتضمن حرفًا واحدًا ورقمًا واحدًا على الأقل';
+
+  @override
+  String get errorPasswordMismatch => 'كلمتا المرور غير متطابقتين';
+
+  @override
+  String get authErrorInvalidEmail => 'عنوان البريد الإلكتروني غير صالح.';
+
+  @override
+  String get authErrorInvalidCredentials =>
+      'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+
+  @override
+  String get authErrorEmailInUse =>
+      'لا يمكن إنشاء حساب جديد بهذا البريد. إن كان بريدك، جرّب تسجيل الدخول.';
+
+  @override
+  String get authErrorWeakPassword => 'كلمة المرور ضعيفة. اختر كلمة مرور أقوى.';
+
+  @override
+  String get authErrorAccountDisabled =>
+      'تم تعطيل هذا الحساب. تواصل مع دعم MarineGo.';
+
+  @override
+  String get authErrorTooManyAttempts =>
+      'محاولات كثيرة. انتظر بضع دقائق ثم أعد المحاولة.';
+
+  @override
+  String get authErrorNetwork =>
+      'لا يوجد اتصال. تحقق من اتصالك بالإنترنت ثم أعد المحاولة.';
+
+  @override
+  String get authErrorProfileExists =>
+      'يوجد ملف شخصي مسجّل لهذا الحساب أو البريد الإلكتروني.';
+
+  @override
+  String get authErrorUnavailable => 'حدث خطأ ما. يرجى المحاولة لاحقًا.';
 }
