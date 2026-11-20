@@ -15,6 +15,21 @@ enum UserRole {
   }
 }
 
+/// What a new user types about themselves at sign-up. Sent to `POST /me` once the Firebase account exists.
+class ProfileDraft {
+  const ProfileDraft({required this.fullName, required this.role, this.businessName});
+
+  final String fullName;
+  final UserRole role;
+  final String? businessName;
+
+  Map<String, Object?> toJson() => {
+        'full_name': fullName,
+        'role': role.apiValue,
+        if (businessName != null) 'business_name': businessName,
+      };
+}
+
 class UserProfile {
   UserProfile.fromJson(Map<String, dynamic> json)
       : fullName = json['full_name'] as String,
@@ -30,6 +45,9 @@ class UserProfile {
   final bool emailVerified;
   final String? businessName;
   final bool? verifiedOperator;
+
+  /// The first part of the full name, for short greetings. The stored full name itself is not changed.
+  String get firstName => fullName.trim().split(RegExp(r'\s+')).first;
 }
 
 class OwnerSummary {

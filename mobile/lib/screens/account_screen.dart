@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/auth_messages.dart';
 import '../models/user_profile.dart';
 import '../services/auth_controller.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/auth_fields.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/language_button.dart';
 import '../widgets/notice_banner.dart';
@@ -84,7 +88,7 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 }
 
-class _ProfileView extends StatelessWidget {
+class _ProfileView extends StatefulWidget {
   const _ProfileView({required this.auth, required this.profile, required this.onSignOut});
 
   final AuthController auth;
@@ -92,9 +96,123 @@ class _ProfileView extends StatelessWidget {
   final VoidCallback onSignOut;
 
   @override
+  State<_ProfileView> createState() => _ProfileViewState();
+}
+
+enum _VerificationNote { stillUnverified, emailSent }
+
+class _ProfileViewState extends State<_ProfileView> {
+  late final AppLifecycleListener _lifecycle;
+  _VerificationNote? _note;
+  AuthFailure? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    // The user usually opens the verification link in another tab or app, so the status is
+    // checked again when this screen opens and when the app comes back to the foreground.
+    // Nothing is polled in between.
+    _lifecycle = AppLifecycleListener(onResume: _recheckQuietly);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _recheckQuietly());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _recheckQuietly() {
+    if (mounted && !widget.profile.emailVerified && !widget.auth.isBusy) {
+      unawaited(widget.auth.refreshEmailVerification()); // Errors are shown only for an explicit refresh.
+    }
+  }
+
+  Future<void> _refresh() async {
+    setState(() {
+      _note = null;
+      _failure = null;
+    });
+    final failure = await widget.auth.refreshEmailVerification();
+    if (!mounted) {
+      return;
+    }
+    final profile = widget.auth.profile;
+    setState(() {
+      _failure = failure;
+      if (failure == null && profile != null && !profile.emailVerified) {
+        _note = _VerificationNote.stillUnverified;
+      }
+    });
+  }
+
+  Future<void> _resend() async {
+    setState(() {
+      _note = null;
+      _failure = null;
+    });
+    final failure = await widget.auth.resendVerificationEmail();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _failure = failure;
+      if (failure == null) {
+        _note = _VerificationNote.emailSent;
+      }
+    });
+  }
+
+  Widget _verificationActions(AppLocalizations l10n) {
+    final auth = widget.auth;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
+          children: [
+            FilledButton.tonalIcon(
+              onPressed: auth.isBusy ? null : _refresh,
+              icon: const Icon(Icons.refresh),
+              label: Text(l10n.refreshVerificationStatus),
+            ),
+            TextButton.icon(
+              onPressed: auth.isBusy || !auth.canResendVerificationEmail ? null : _resend,
+              icon: const Icon(Icons.outgoing_mail),
+              label: Text(l10n.resendVerificationEmail),
+            ),
+          ],
+        ),
+        if (auth.isBusy) ...[
+          const SizedBox(height: AppSpacing.sm),
+          const LinearProgressIndicator(minHeight: 2),
+        ],
+        if (_failure != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          FormErrorText(message: authFailureText(_failure!, l10n)),
+        ],
+        if (_note != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            switch (_note!) {
+              _VerificationNote.stillUnverified => l10n.emailStillNotVerified,
+              _VerificationNote.emailSent => l10n.verificationEmailSent(widget.profile.email),
+            },
+            style: const TextStyle(color: AppColors.muted),
+          ),
+        ],
+      ],
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final auth = widget.auth;
+    final profile = widget.profile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -136,6 +254,7 @@ class _ProfileView extends StatelessWidget {
                     Expanded(child: Text(profile.emailVerified ? l10n.emailVerified : l10n.emailNotVerified)),
                   ],
                 ),
+                if (!profile.emailVerified) _verificationActions(l10n),
               ],
             ),
           ),
@@ -148,7 +267,7 @@ class _ProfileView extends StatelessWidget {
         },
         const SizedBox(height: AppSpacing.lg),
         OutlinedButton.icon(
-          onPressed: auth.isBusy ? null : onSignOut,
+          onPressed: auth.isBusy ? null : widget.onSignOut,
           icon: const Icon(Icons.logout),
           label: Text(l10n.signOut),
         ),

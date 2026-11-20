@@ -1,6 +1,8 @@
 enum InputError {
   required,
   invalidEmail,
+  nameNeedsLetters,
+  invalidName,
   passwordTooShort,
   passwordTooLong,
   passwordNeedsLetterAndNumber,
@@ -27,9 +29,19 @@ final _emailPattern = RegExp(
 );
 final _letter = RegExp(r'\p{L}', unicode: true);
 final _digit = RegExp(r'\p{Nd}', unicode: true);
+final _whitespace = RegExp(r'\s+');
+
+// Letters of any script with their accents or Arabic diacritics (\p{M}), spaces and the punctuation
+// found in real names ("O'Brien", "Al-Ahmad", "Jr."). Business names may also contain digits and ",&()/".
+// The backend applies the same rules (backend/app/users.py).
+final _nameCharacters = RegExp(r"^[\p{L}\p{M} '’\-.]+$", unicode: true);
+final _businessNameCharacters = RegExp(r"^[\p{L}\p{M}\p{Nd} '’\-.,&()/]+$", unicode: true);
 
 /// Removes accidental spaces and lower-cases the address, as Firebase does. Never used on passwords.
 String normalizeEmail(String input) => input.trim().toLowerCase();
+
+/// Removes surrounding spaces and collapses repeated spaces between name parts, as the server does.
+String normalizeName(String input) => input.trim().split(_whitespace).join(' ');
 
 InputError? validateEmail(String? input) {
   final email = normalizeEmail(input ?? '');
@@ -71,14 +83,25 @@ InputError? validatePasswordConfirmation(String password, String? confirmation) 
   return confirmation == password ? null : InputError.passwordMismatch;
 }
 
-/// For the full name and business name, which the server trims and limits the same way.
-InputError? validateName(String? input) {
-  final name = (input ?? '').trim();
+/// A person's name in Arabic, English or any other script, with spaces, hyphens, apostrophes and periods.
+InputError? validateFullName(String? input) => _validateName(input, _nameCharacters);
+
+/// A boat owner's business name, which may also contain digits, for example "7 Seas Boats".
+InputError? validateBusinessName(String? input) => _validateName(input, _businessNameCharacters);
+
+InputError? _validateName(String? input, RegExp allowedCharacters) {
+  final name = normalizeName(input ?? '');
   if (name.isEmpty) {
     return InputError.required;
   }
   if (name.length < minNameLength) {
     return InputError.textTooShort;
   }
-  return name.length > maxNameLength ? InputError.textTooLong : null;
+  if (name.length > maxNameLength) {
+    return InputError.textTooLong;
+  }
+  if (!_letter.hasMatch(name)) {
+    return InputError.nameNeedsLetters;
+  }
+  return allowedCharacters.hasMatch(name) ? null : InputError.invalidName;
 }

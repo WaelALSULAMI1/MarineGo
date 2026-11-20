@@ -88,13 +88,26 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           ListenableBuilder(
             listenable: widget.auth,
-            builder: (context, _) => IconButton(
-              tooltip: l10n.account,
-              color: Colors.white,
-              visualDensity: VisualDensity.compact,
-              icon: Icon(widget.auth.status == SessionStatus.signedIn ? Icons.account_circle : Icons.login),
-              onPressed: _openAccount,
-            ),
+            // Guests get a labelled sign-in button. Everyone else, including a session that is still
+            // being restored, gets the account icon, so a returning user is never shown as signed out.
+            builder: (context, _) => widget.auth.status == SessionStatus.signedOut
+                ? TextButton.icon(
+                    onPressed: _openAccount,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                    ),
+                    icon: const Icon(Icons.login),
+                    label: Text(l10n.signIn),
+                  )
+                : IconButton(
+                    tooltip: l10n.account,
+                    color: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.account_circle),
+                    onPressed: _openAccount,
+                  ),
           ),
           LanguageButton(onPressed: widget.onToggleLanguage),
         ],
@@ -103,6 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.only(bottom: AppSpacing.xl),
         children: [
           _SearchHeader(
+            auth: widget.auth,
             controller: _searchController,
             onChanged: (_) => setState(() {}),
           ),
@@ -207,14 +221,16 @@ class _TripResults extends StatelessWidget {
 }
 
 class _SearchHeader extends StatelessWidget {
-  const _SearchHeader({required this.controller, required this.onChanged});
+  const _SearchHeader({required this.auth, required this.controller, required this.onChanged});
 
+  final AuthController auth;
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
     return DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -229,9 +245,27 @@ class _SearchHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // The greeting uses the first name from the profile loaded through GET /me and disappears
+              // as soon as the user signs out. Visitors who are not signed in only see the tagline.
+              ListenableBuilder(
+                listenable: auth,
+                builder: (context, _) {
+                  final profile = auth.profile;
+                  if (profile == null) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Text(
+                      l10n.welcomeGreeting(profile.firstName),
+                      style: textTheme.headlineSmall?.copyWith(color: Colors.white),
+                    ),
+                  );
+                },
+              ),
               Text(
                 l10n.homeTagline,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
+                style: textTheme.titleLarge?.copyWith(color: Colors.white),
               ),
               const SizedBox(height: AppSpacing.md),
               TextField(

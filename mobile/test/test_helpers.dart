@@ -132,6 +132,9 @@ ApiClient fakeApiClient({
 
 const testIdToken = 'test-id-token';
 
+/// The token Firebase issues once the account's email is verified (its `email_verified` claim is true).
+const verifiedIdToken = 'test-id-token-verified';
+
 /// Stands in for Firebase Authentication: keeps accounts in memory and can be told to fail
 /// or to hold a request open, so the app's own session and form logic can be tested.
 class FakeAuthService implements AuthService {
@@ -143,12 +146,27 @@ class FakeAuthService implements AuthService {
   final _changes = StreamController<bool>.broadcast();
   bool _signedIn;
   AuthFailure? nextFailure;
+
+  /// Makes every token request fail, as for a disabled or deleted account.
+  AuthFailure? idTokenFailure;
   Completer<void>? pending;
+
+  /// Held open to imitate Firebase still restoring the saved session when the app starts.
+  Completer<void>? restoring;
   final signInAttempts = <(String, String)>[];
   final registerAttempts = <(String, String)>[];
 
+  /// Whether the user has opened the verification link. As with Firebase, the local account data
+  /// only learns this through [reloadUser], and the token only through a forced refresh after that.
+  bool emailVerifiedOnServer = false;
+  bool _emailVerifiedLocally = false;
+  bool _tokenShowsVerified = false;
+  int reloadCalls = 0;
+  int verificationEmailsSent = 0;
+
   @override
   Stream<bool> signedInChanges() async* {
+    await restoring?.future;
     yield _signedIn;
     yield* _changes.stream;
   }
@@ -171,15 +189,35 @@ class FakeAuthService implements AuthService {
       throw const AuthException(AuthFailure.emailInUse);
     }
     accounts[email] = password;
+    verificationEmailsSent++;
     _setSignedIn(true);
   }
 
   @override
-  Future<String> idToken() async {
+  Future<String> idToken({bool forceRefresh = false}) async {
     if (!_signedIn) {
       throw const AuthException(AuthFailure.sessionExpired);
     }
-    return testIdToken;
+    if (idTokenFailure != null) {
+      throw AuthException(idTokenFailure!);
+    }
+    if (forceRefresh) {
+      _tokenShowsVerified = _emailVerifiedLocally;
+    }
+    return _tokenShowsVerified ? verifiedIdToken : testIdToken;
+  }
+
+  @override
+  Future<void> reloadUser() async {
+    reloadCalls++;
+    await _respond();
+    _emailVerifiedLocally = emailVerifiedOnServer;
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    await _respond();
+    verificationEmailsSent++;
   }
 
   @override
@@ -222,6 +260,12 @@ class FakeBackend {
 
   Map<String, dynamic>? profile;
   int? profileStatus;
+
+  /// Error status for `POST /me` only, to simulate a profile save that fails after the Firebase account exists.
+  int? createStatus;
+
+  /// Makes account requests fail as if the server could not be reached at all.
+  bool offline = false;
   Completer<void>? responseGate;
   final createdProfiles = <Map<String, dynamic>>[];
 
@@ -233,13 +277,22 @@ class FakeBackend {
       return tripRoutes(request);
     }
     await responseGate?.future;
-    if (request.headers['Authorization'] != 'Bearer $testIdToken') {
+    if (offline) {
+      throw http.ClientException('Connection refused', request.url);
+    }
+    final token = request.headers['Authorization'];
+    if (token != 'Bearer $testIdToken' && token != 'Bearer $verifiedIdToken') {
       return jsonResponse({'detail': 'Invalid or missing authentication token'}, 401);
     }
+    // Like the real server, the verified flag comes from the token's claim, never from the app.
+    final emailVerified = token == 'Bearer $verifiedIdToken';
     if (profileStatus != null) {
       return jsonResponse({'detail': 'error'}, profileStatus!);
     }
     if (path == '/me' && request.method == 'POST') {
+      if (createStatus != null) {
+        return jsonResponse({'detail': 'error'}, createStatus!);
+      }
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       createdProfiles.add(body);
       profile = {
@@ -255,7 +308,7 @@ class FakeBackend {
           : jsonResponse({'detail': 'Complete your MarineGo profile first'}, 403);
     }
     return switch (path) {
-      '/me' => jsonResponse(current),
+      '/me' => jsonResponse({...current, 'email_verified': current['email_verified'] == true || emailVerified}),
       '/owner/summary' when current['role'] == 'boat_owner' => jsonResponse({
           'business_name': current['business_name'],
           'verified_operator': false,

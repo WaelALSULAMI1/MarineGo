@@ -48,14 +48,21 @@ AuthFailure authFailureFromCode(String code) {
 /// The sign-in operations the app needs. [FirebaseAuthService] is the real implementation;
 /// tests use a fake so screens and session logic can be tested without Firebase.
 abstract interface class AuthService {
+  /// Emits the current state first (after Firebase has restored any saved session), then every change.
   Stream<bool> signedInChanges();
 
   Future<void> signIn({required String email, required String password});
 
   Future<void> register({required String email, required String password});
 
-  /// A Firebase ID token for the backend. The SDK refreshes it automatically before it expires.
-  Future<String> idToken();
+  /// A Firebase ID token for the backend. The SDK refreshes it automatically before it expires;
+  /// [forceRefresh] fetches a new one at once, for example to pick up a changed `email_verified` claim.
+  Future<String> idToken({bool forceRefresh = false});
+
+  /// Fetches the latest account data from Firebase, for example whether the verification link was opened.
+  Future<void> reloadUser();
+
+  Future<void> sendEmailVerification();
 
   Future<void> signOut();
 }
@@ -80,15 +87,15 @@ class FirebaseAuthService implements AuthService {
       try {
         await credential.user?.sendEmailVerification();
       } on FirebaseAuthException {
-        // Not required to use the app; the account screen shows whether the email is verified.
+        // Not required to use the app; the account screen offers to send it again.
       }
     });
   }
 
   @override
-  Future<String> idToken() {
+  Future<String> idToken({bool forceRefresh = false}) {
     return _guard(() async {
-      final token = await _auth.currentUser?.getIdToken();
+      final token = await _auth.currentUser?.getIdToken(forceRefresh);
       if (token == null) {
         throw const AuthException(AuthFailure.sessionExpired);
       }
@@ -97,7 +104,21 @@ class FirebaseAuthService implements AuthService {
   }
 
   @override
+  Future<void> reloadUser() => _guard(() => _currentUser.reload());
+
+  @override
+  Future<void> sendEmailVerification() => _guard(() => _currentUser.sendEmailVerification());
+
+  @override
   Future<void> signOut() => _guard(_auth.signOut);
+
+  User get _currentUser {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthException(AuthFailure.sessionExpired);
+    }
+    return user;
+  }
 
   Future<T> _guard<T>(Future<T> Function() action) async {
     try {
@@ -122,26 +143,34 @@ const emulatorProjectId = 'demo-marinego';
 /// Returns null when the build has no Firebase configuration, so trip browsing still works.
 Future<AuthService?> setUpFirebaseAuth() async {
   try {
+    final FirebaseAuth auth;
     if (_authEmulatorHost.isNotEmpty) {
       final app = await Firebase.initializeApp(demoProjectId: emulatorProjectId);
-      final auth = FirebaseAuth.instanceFor(app: app);
+      auth = FirebaseAuth.instanceFor(app: app);
       final address = Uri.parse('http://$_authEmulatorHost');
       await auth.useAuthEmulator(address.host, address.port);
-      return FirebaseAuthService(auth);
+    } else {
+      if ([_apiKey, _appId, _messagingSenderId, _projectId].any((value) => value.isEmpty)) {
+        return null;
+      }
+      final app = await Firebase.initializeApp(
+        options: const FirebaseOptions(
+          apiKey: _apiKey,
+          appId: _appId,
+          messagingSenderId: _messagingSenderId,
+          projectId: _projectId,
+          authDomain: _authDomain == '' ? null : _authDomain,
+        ),
+      );
+      auth = FirebaseAuth.instanceFor(app: app);
     }
-    if ([_apiKey, _appId, _messagingSenderId, _projectId].any((value) => value.isEmpty)) {
-      return null;
+    if (kIsWeb) {
+      // Keep the session in the browser (IndexedDB) so it survives closing the tab or the browser.
+      // LOCAL is already Firebase's default on the web; it is set explicitly so this is not accidental.
+      // Browser storage is per origin, so the app must be served from the same host and port each time.
+      await auth.setPersistence(Persistence.LOCAL);
     }
-    final app = await Firebase.initializeApp(
-      options: const FirebaseOptions(
-        apiKey: _apiKey,
-        appId: _appId,
-        messagingSenderId: _messagingSenderId,
-        projectId: _projectId,
-        authDomain: _authDomain == '' ? null : _authDomain,
-      ),
-    );
-    return FirebaseAuthService(FirebaseAuth.instanceFor(app: app));
+    return FirebaseAuthService(auth);
   } on Exception catch (error) {
     // For example, the Firebase web SDK could not be loaded. Browsing still works without sign-in.
     debugPrint('Firebase Authentication is unavailable: ${error.runtimeType}');

@@ -1,12 +1,43 @@
+import unicodedata
 from typing import Literal, Self
 
 import psycopg
 from psycopg.rows import class_row
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Role = Literal["customer", "boat_owner", "administrator"]
 ListingStatus = Literal["draft", "pending_review", "approved", "rejected", "archived"]
 LISTING_STATUSES: tuple[ListingStatus, ...] = ("draft", "pending_review", "approved", "rejected", "archived")
+
+NAME_MIN_LENGTH = 2
+NAME_MAX_LENGTH = 150
+# Punctuation that appears in real names ("O'Brien", "Al-Ahmad", "Jr.") and, for businesses, "Reef & Sail (Jeddah)".
+NAME_PUNCTUATION = " '’-."
+BUSINESS_NAME_PUNCTUATION = NAME_PUNCTUATION + ",&()/"
+
+
+def clean_name(value: str, *, allowed_punctuation: str = NAME_PUNCTUATION, allow_digits: bool = False) -> str:
+    """Normalizes a person or business name and rejects values that cannot be a name.
+
+    Letters of any script (Arabic, Latin, ...) and their accents or diacritics are allowed, runs of
+    whitespace are collapsed to one space, and at least one letter is required so values such as
+    "12345" or "!!!" are refused. The same rules are applied in the app (mobile/lib/services/validators.dart).
+    """
+    name = " ".join(value.split())
+    if not NAME_MIN_LENGTH <= len(name) <= NAME_MAX_LENGTH:
+        raise ValueError(f"must be between {NAME_MIN_LENGTH} and {NAME_MAX_LENGTH} characters")
+    if not any(character.isalpha() for character in name):
+        raise ValueError("must contain letters")
+    for character in name:
+        is_mark = unicodedata.category(character) in {"Mn", "Mc"}
+        if not (
+            character.isalpha()
+            or is_mark
+            or character in allowed_punctuation
+            or (allow_digits and character.isdigit())
+        ):
+            raise ValueError("contains characters that are not allowed in a name")
+    return name
 
 
 class UserAccount(BaseModel):
@@ -28,9 +59,21 @@ class ProfileCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    full_name: str = Field(min_length=2, max_length=150)
+    full_name: str = Field(min_length=NAME_MIN_LENGTH, max_length=NAME_MAX_LENGTH)
     role: Literal["customer", "boat_owner"]
-    business_name: str | None = Field(default=None, min_length=2, max_length=150)
+    business_name: str | None = Field(default=None, min_length=NAME_MIN_LENGTH, max_length=NAME_MAX_LENGTH)
+
+    @field_validator("full_name")
+    @classmethod
+    def full_name_is_a_person_name(cls, value: str) -> str:
+        return clean_name(value)
+
+    @field_validator("business_name")
+    @classmethod
+    def business_name_is_a_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return clean_name(value, allowed_punctuation=BUSINESS_NAME_PUNCTUATION, allow_digits=True)
 
     @model_validator(mode="after")
     def business_name_matches_role(self) -> Self:

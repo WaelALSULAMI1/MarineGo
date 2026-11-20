@@ -84,6 +84,7 @@ class _SignInFormState extends State<SignInForm> {
   }
 }
 
+/// Sign-up collects the account and the profile in one step, so nothing has to be typed twice.
 class RegisterForm extends StatefulWidget {
   const RegisterForm({super.key, required this.auth, required this.onSignIn});
 
@@ -96,17 +97,20 @@ class RegisterForm extends StatefulWidget {
 
 class _RegisterFormState extends State<RegisterForm> {
   final _formKey = GlobalKey<FormState>();
+  final _fullName = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirmation = TextEditingController();
+  final _businessName = TextEditingController();
+  UserRole _role = UserRole.customer;
   AutovalidateMode _validation = AutovalidateMode.disabled;
   AuthFailure? _failure;
 
   @override
   void dispose() {
-    _email.dispose();
-    _password.dispose();
-    _confirmation.dispose();
+    for (final controller in [_fullName, _email, _password, _confirmation, _businessName]) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -118,10 +122,19 @@ class _RegisterFormState extends State<RegisterForm> {
     if (widget.auth.isBusy || !_formKey.currentState!.validate()) {
       return;
     }
-    final failure = await widget.auth.register(_email.text, _password.text);
-    if (mounted && failure != null) {
-      setState(() => _failure = failure);
+    final failure = await widget.auth.register(
+      email: _email.text,
+      password: _password.text,
+      profile: _profileDraft(fullName: _fullName.text, role: _role, businessName: _businessName.text),
+    );
+    if (!mounted || failure == null) {
+      return;
     }
+    if (failure == AuthFailure.sessionExpired) {
+      widget.onSignIn(); // The account exists now; the sign-in form explains that a new sign-in is needed.
+      return;
+    }
+    setState(() => _failure = failure);
   }
 
   @override
@@ -134,6 +147,7 @@ class _RegisterFormState extends State<RegisterForm> {
         child: _FormLayout(
           title: l10n.createAccountTitle,
           children: [
+            FullNameField(controller: _fullName, enabled: !busy, autovalidateMode: _validation),
             EmailField(controller: _email, enabled: !busy, autovalidateMode: _validation),
             PasswordField(
               controller: _password,
@@ -151,7 +165,13 @@ class _RegisterFormState extends State<RegisterForm> {
               validator: localizedValidator((value) => validatePasswordConfirmation(_password.text, value), l10n),
               enabled: !busy,
               isNewPassword: true,
-              onSubmitted: _submit,
+            ),
+            AccountTypeFields(
+              role: _role,
+              onRoleChanged: (role) => setState(() => _role = role),
+              businessName: _businessName,
+              enabled: !busy,
+              autovalidateMode: _validation,
             ),
             if (_failure != null) FormErrorText(message: authFailureText(_failure!, l10n)),
             SubmitButton(label: l10n.createAccount, busy: busy, onPressed: _submit),
@@ -163,8 +183,8 @@ class _RegisterFormState extends State<RegisterForm> {
   }
 }
 
-/// Shown after sign-up (or when an account has no profile yet). Administrator is not offered:
-/// that role is only granted on the server with `python -m app.grant_admin`.
+/// Shown when the Firebase account exists but the MarineGo profile does not: the profile could not be
+/// saved during sign-up (its details are shown again for a retry), or the account was created elsewhere.
 class ProfileSetupForm extends StatefulWidget {
   const ProfileSetupForm({super.key, required this.auth});
 
@@ -176,11 +196,12 @@ class ProfileSetupForm extends StatefulWidget {
 
 class _ProfileSetupFormState extends State<ProfileSetupForm> {
   final _formKey = GlobalKey<FormState>();
-  final _fullName = TextEditingController();
-  final _businessName = TextEditingController();
-  UserRole _role = UserRole.customer;
+  late final PendingProfile? _pending = widget.auth.pendingProfile;
+  late final _fullName = TextEditingController(text: _pending?.draft.fullName);
+  late final _businessName = TextEditingController(text: _pending?.draft.businessName);
+  late UserRole _role = _pending?.draft.role ?? UserRole.customer;
+  late AuthFailure? _failure = _pending?.failure;
   AutovalidateMode _validation = AutovalidateMode.disabled;
-  AuthFailure? _failure;
 
   @override
   void dispose() {
@@ -198,9 +219,7 @@ class _ProfileSetupFormState extends State<ProfileSetupForm> {
       return;
     }
     final failure = await widget.auth.createProfile(
-      fullName: _fullName.text,
-      role: _role,
-      businessName: _businessName.text,
+      _profileDraft(fullName: _fullName.text, role: _role, businessName: _businessName.text),
     );
     if (mounted && failure != null) {
       setState(() => _failure = failure);
@@ -216,39 +235,18 @@ class _ProfileSetupFormState extends State<ProfileSetupForm> {
       child: _FormLayout(
         title: l10n.profileSetupTitle,
         children: [
-          Text(l10n.profileSetupHint, style: const TextStyle(color: AppColors.muted)),
-          TextFormField(
-            controller: _fullName,
-            autovalidateMode: _validation,
+          if (_pending == null)
+            Text(l10n.profileSetupHint, style: const TextStyle(color: AppColors.muted))
+          else
+            NoticeBanner(message: l10n.profileSaveFailedNotice),
+          FullNameField(controller: _fullName, enabled: !busy, autovalidateMode: _validation),
+          AccountTypeFields(
+            role: _role,
+            onRoleChanged: (role) => setState(() => _role = role),
+            businessName: _businessName,
             enabled: !busy,
-            autofillHints: const [AutofillHints.name],
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(labelText: l10n.fullNameLabel, prefixIcon: const Icon(Icons.person_outline)),
-            validator: localizedValidator(validateName, l10n),
+            autovalidateMode: _validation,
           ),
-          Text(l10n.accountTypeLabel, style: Theme.of(context).textTheme.titleSmall),
-          SegmentedButton<UserRole>(
-            segments: [
-              for (final role in [UserRole.customer, UserRole.boatOwner])
-                ButtonSegment(value: role, label: Text(roleLabel(role, l10n))),
-            ],
-            selected: {_role},
-            onSelectionChanged: busy ? null : (selection) => setState(() => _role = selection.single),
-          ),
-          if (_role == UserRole.boatOwner) ...[
-            NoticeBanner(message: l10n.boatOwnerSetupHint),
-            TextFormField(
-              controller: _businessName,
-              autovalidateMode: _validation,
-              enabled: !busy,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: l10n.businessNameLabel,
-                prefixIcon: const Icon(Icons.storefront_outlined),
-              ),
-              validator: localizedValidator(validateName, l10n),
-            ),
-          ],
           if (_failure != null) FormErrorText(message: authFailureText(_failure!, l10n)),
           SubmitButton(label: l10n.saveProfile, busy: busy, onPressed: _submit),
           TextButton(onPressed: busy ? null : widget.auth.signOut, child: Text(l10n.useAnotherAccount)),
@@ -256,6 +254,15 @@ class _ProfileSetupFormState extends State<ProfileSetupForm> {
       ),
     );
   }
+}
+
+/// Cleans the typed values the same way the server does, so what is validated is what is sent.
+ProfileDraft _profileDraft({required String fullName, required UserRole role, required String businessName}) {
+  return ProfileDraft(
+    fullName: normalizeName(fullName),
+    role: role,
+    businessName: role == UserRole.boatOwner ? normalizeName(businessName) : null,
+  );
 }
 
 class _FormLayout extends StatelessWidget {

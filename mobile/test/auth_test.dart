@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marinego/models/user_profile.dart';
 import 'package:marinego/screens/account_screen.dart';
+import 'package:marinego/screens/home_screen.dart';
 import 'package:marinego/services/auth_controller.dart';
 import 'package:marinego/services/auth_service.dart';
 import 'package:marinego/widgets/language_button.dart';
@@ -19,8 +22,39 @@ String fieldText(WidgetTester tester, String label) {
   return tester.widget<TextFormField>(field(label)).controller!.text;
 }
 
+TextDirection directionOf(WidgetTester tester, Type screen) {
+  return Directionality.of(tester.element(find.byType(screen)));
+}
+
+/// Guests have a labelled "Sign in" button in the top bar; signed-in users have the account icon.
 Future<void> openAccount(WidgetTester tester) async {
-  await tester.tap(find.byType(IconButton).first);
+  final signInButton = find.text(arabic.signIn);
+  await tester.tap(signInButton.evaluate().isEmpty ? find.byTooltip(arabic.account) : signInButton);
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapText(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+}
+
+/// Works for TextButton.icon and FilledButton.tonalIcon too, which are private subclasses.
+ButtonStyleButton buttonWithText(WidgetTester tester, String label) {
+  return tester.widget<ButtonStyleButton>(
+    find.ancestor(of: find.text(label), matching: find.byWidgetPredicate((widget) => widget is ButtonStyleButton)),
+  );
+}
+
+Future<void> sendLifecycleState(WidgetTester tester, AppLifecycleState state) async {
+  await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+    'flutter/lifecycle',
+    const StringCodec().encodeMessage(state.toString()),
+    (_) {},
+  );
+}
+
+Future<void> goBack(WidgetTester tester) async {
+  await tester.tap(find.byType(BackButton));
   await tester.pumpAndSettle();
 }
 
@@ -41,10 +75,30 @@ Future<void> openRegistration(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> fillRegistration(WidgetTester tester, String emailInput, String passwordInput, String confirmation) async {
+Future<void> chooseBoatOwner(WidgetTester tester) async {
+  await tester.tap(find.text(arabic.roleBoatOwner));
+  await tester.pumpAndSettle();
+}
+
+Future<void> fillRegistration(
+  WidgetTester tester, {
+  String fullName = 'Sara Test',
+  String emailInput = email,
+  String passwordInput = password,
+  String? confirmation,
+  bool boatOwner = false,
+  String? businessName,
+}) async {
+  await tester.enterText(field(arabic.fullNameLabel), fullName);
   await tester.enterText(field(arabic.emailLabel), emailInput);
   await tester.enterText(field(arabic.passwordLabel), passwordInput);
-  await tester.enterText(field(arabic.confirmPasswordLabel), confirmation);
+  await tester.enterText(field(arabic.confirmPasswordLabel), confirmation ?? passwordInput);
+  if (boatOwner) {
+    await chooseBoatOwner(tester);
+    if (businessName != null) {
+      await tester.enterText(field(arabic.businessNameLabel), businessName);
+    }
+  }
   await tapFilled(tester, arabic.createAccount);
 }
 
@@ -86,8 +140,7 @@ void main() {
 
       expect(find.text('Sara Test'), findsNothing);
       expect(find.text(arabic.signInTitle), findsOneWidget);
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
+      await goBack(tester);
       expect(find.byIcon(Icons.login), findsOneWidget);
     });
 
@@ -128,6 +181,74 @@ void main() {
       expect(controller.profile, isNull);
     });
 
+    testWidgets('an account without a profile is asked to complete it, with no details prefilled', (tester) async {
+      final backend = FakeBackend();
+      await pumpApp(tester, apiClient: backend.client, authService: FakeAuthService(signedIn: true));
+      await openAccount(tester);
+
+      expect(find.text(arabic.profileSetupTitle), findsOneWidget);
+      expect(find.text(arabic.profileSetupHint), findsOneWidget);
+      expect(find.text(arabic.profileSaveFailedNotice), findsNothing);
+      expect(fieldText(tester, arabic.fullNameLabel), isEmpty);
+      expect(find.text(arabic.roleAdministrator), findsNothing);
+
+      await tester.enterText(field(arabic.fullNameLabel), 'Sara Test');
+      await tapFilled(tester, arabic.saveProfile);
+
+      expect(backend.createdProfiles.single, {'full_name': 'Sara Test', 'role': 'customer'});
+      expect(find.text(arabic.customerAreaHint), findsOneWidget);
+    });
+
+    testWidgets('while Firebase restores the session the user is never shown as signed out', (tester) async {
+      final auth = FakeAuthService(signedIn: true)..restoring = Completer<void>();
+      final backend = FakeBackend(profile: profileJson());
+      await pumpApp(tester, apiClient: backend.client, authService: auth);
+
+      expect(find.text(arabic.signIn), findsNothing);
+      expect(find.byIcon(Icons.account_circle), findsOneWidget);
+      await tester.tap(find.byTooltip(arabic.account));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(arabic.loadingAccount), findsOneWidget);
+      expect(find.text(arabic.signInTitle), findsNothing);
+
+      auth.restoring!.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sara Test'), findsOneWidget);
+      await goBack(tester);
+      expect(find.text(arabic.welcomeGreeting('Sara')), findsOneWidget);
+    });
+
+    testWidgets('a disabled or deleted account cannot restore its session', (tester) async {
+      final backend = FakeBackend(profile: profileJson());
+      await pumpApp(
+        tester,
+        apiClient: backend.client,
+        authService: FakeAuthService(signedIn: true)..idTokenFailure = AuthFailure.accountDisabled,
+      );
+
+      expect(find.textContaining('👋'), findsNothing);
+      await openAccount(tester);
+      expect(find.text(arabic.signInTitle), findsOneWidget);
+      expect(find.text(arabic.sessionExpiredNotice), findsOneWidget);
+    });
+
+    testWidgets('a server that cannot be reached while restoring can be retried without signing in again',
+        (tester) async {
+      final backend = FakeBackend(profile: profileJson())..offline = true;
+      await pumpApp(tester, apiClient: backend.client, authService: FakeAuthService(signedIn: true));
+      await openAccount(tester);
+      expect(find.text(arabic.profileLoadFailed), findsOneWidget);
+      expect(find.text(arabic.signInTitle), findsNothing);
+
+      backend.offline = false;
+      await tester.tap(find.text(arabic.retry));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sara Test'), findsOneWidget);
+    });
+
     testWidgets('without Firebase configuration sign-in is unavailable but browsing works', (tester) async {
       await pumpApp(tester, authConfigured: false);
 
@@ -151,6 +272,13 @@ void main() {
       await pumpApp(tester, apiClient: backend.client, authService: auth);
       await openAccount(tester);
     }
+
+    testWidgets('asks only for email and password', (tester) async {
+      await start(tester);
+
+      expect(find.byType(TextFormField), findsNWidgets(2));
+      expect(field(arabic.fullNameLabel), findsNothing);
+    });
 
     testWidgets('empty fields show required errors and Firebase is not called', (tester) async {
       await start(tester);
@@ -284,17 +412,59 @@ void main() {
       await openRegistration(tester);
     }
 
-    testWidgets('weak and mismatched passwords are rejected before contacting Firebase', (tester) async {
+    testWidgets('asks for name, email, password, confirmation and account type on one form', (tester) async {
       await start(tester);
 
-      await fillRegistration(tester, email, 'abc1', 'abc2');
+      expect(field(arabic.fullNameLabel), findsOneWidget);
+      expect(field(arabic.emailLabel), findsOneWidget);
+      expect(field(arabic.passwordLabel), findsOneWidget);
+      expect(field(arabic.confirmPasswordLabel), findsOneWidget);
+      expect(find.text(arabic.roleCustomer), findsOneWidget);
+      expect(find.text(arabic.roleBoatOwner), findsOneWidget);
+      expect(find.text(arabic.roleAdministrator), findsNothing);
+      expect(field(arabic.businessNameLabel), findsNothing);
+    });
+
+    testWidgets('empty fields show required errors and nothing is sent', (tester) async {
+      await start(tester);
+
+      await tapFilled(tester, arabic.createAccount);
+
+      expect(find.text(arabic.errorRequired), findsNWidgets(4));
+      expect(auth.registerAttempts, isEmpty);
+      expect(backend.createdProfiles, isEmpty);
+    });
+
+    for (final (label, input, message) in [
+      ('spaces only', '   ', arabic.errorRequired),
+      ('digits only', '12345', arabic.errorNameNeedsLetters),
+      ('symbols', 'Sara@Sea', arabic.errorInvalidName),
+      ('one letter', 'S', arabic.errorMinLength(2)),
+      ('151 letters', 'a' * 151, arabic.errorMaxLength(150)),
+    ]) {
+      testWidgets('a full name of $label is rejected before contacting Firebase', (tester) async {
+        await start(tester);
+
+        await fillRegistration(tester, fullName: input);
+
+        expect(find.text(message), findsOneWidget);
+        expect(auth.registerAttempts, isEmpty);
+        expect(backend.createdProfiles, isEmpty);
+      });
+    }
+
+    testWidgets('weak and mismatched passwords and an invalid email are rejected before contacting Firebase',
+        (tester) async {
+      await start(tester);
+
+      await fillRegistration(tester, passwordInput: 'abc1', confirmation: 'abc2');
       expect(find.text(arabic.errorMinLength(8)), findsOneWidget);
       expect(find.text(arabic.errorPasswordMismatch), findsOneWidget);
 
-      await fillRegistration(tester, email, '12345678', '12345678');
+      await fillRegistration(tester, passwordInput: '12345678');
       expect(find.text(arabic.errorPasswordNeedsLetterAndNumber), findsOneWidget);
 
-      await fillRegistration(tester, '12345', password, password);
+      await fillRegistration(tester, emailInput: '12345');
       expect(find.text(arabic.errorInvalidEmail), findsOneWidget);
 
       expect(auth.registerAttempts, isEmpty);
@@ -304,48 +474,58 @@ void main() {
       auth.accounts[email] = password;
       await start(tester);
 
-      await fillRegistration(tester, email, password, password);
+      await fillRegistration(tester);
 
       expect(find.text(arabic.authErrorEmailInUse), findsOneWidget);
       expect(fieldText(tester, arabic.emailLabel), email);
+      expect(fieldText(tester, arabic.fullNameLabel), 'Sara Test');
       expect(find.text(arabic.profileSetupTitle), findsNothing);
+      expect(backend.createdProfiles, isEmpty);
     });
 
     testWidgets('a network failure keeps the user on the form', (tester) async {
       await start(tester);
       auth.nextFailure = AuthFailure.network;
 
-      await fillRegistration(tester, email, password, password);
+      await fillRegistration(tester);
 
       expect(find.text(arabic.authErrorNetwork), findsOneWidget);
       expect(auth.accounts, isEmpty);
+      expect(backend.createdProfiles, isEmpty);
     });
 
-    testWidgets('sign-up continues to profile setup, which offers no administrator role', (tester) async {
+    testWidgets('a customer is registered and signed in from one form', (tester) async {
       await start(tester);
 
-      await fillRegistration(tester, ' Sara@Example.com ', password, password);
+      await fillRegistration(tester, fullName: '  Sara   Test ', emailInput: ' Sara@Example.com ');
 
       expect(auth.registerAttempts.single, (email, password));
-      expect(find.text(arabic.profileSetupTitle), findsOneWidget);
+      expect(backend.createdProfiles.single, {'full_name': 'Sara Test', 'role': 'customer'});
+      expect(find.text(arabic.profileSetupTitle), findsNothing);
+      expect(find.text('Sara Test'), findsOneWidget);
       expect(find.text(arabic.roleCustomer), findsOneWidget);
-      expect(find.text(arabic.roleBoatOwner), findsOneWidget);
-      expect(find.text(arabic.roleAdministrator), findsNothing);
+      expect(find.text(arabic.customerAreaHint), findsOneWidget);
     });
 
-    testWidgets('a boat owner must give a business name and then sees the owner area', (tester) async {
+    testWidgets('an Arabic name is accepted and stored as typed', (tester) async {
       await start(tester);
-      await fillRegistration(tester, email, password, password);
 
-      await tester.enterText(field(arabic.fullNameLabel), '  Sara Test ');
-      await tester.tap(find.text(arabic.roleBoatOwner));
-      await tester.pumpAndSettle();
-      await tapFilled(tester, arabic.saveProfile);
+      await fillRegistration(tester, fullName: 'محمد عبدالله');
+
+      expect(backend.createdProfiles.single['full_name'], 'محمد عبدالله');
+      expect(find.text('محمد عبدالله'), findsOneWidget);
+    });
+
+    testWidgets('a boat owner must also give a business name and is not verified yet', (tester) async {
+      await start(tester);
+
+      await fillRegistration(tester, boatOwner: true);
+      expect(find.text(arabic.boatOwnerSetupHint), findsOneWidget);
       expect(find.text(arabic.errorRequired), findsOneWidget);
-      expect(backend.createdProfiles, isEmpty);
+      expect(auth.registerAttempts, isEmpty);
 
-      await tester.enterText(field(arabic.businessNameLabel), 'Red Sea Boats');
-      await tapFilled(tester, arabic.saveProfile);
+      await tester.enterText(field(arabic.businessNameLabel), ' Red Sea  Boats ');
+      await tapFilled(tester, arabic.createAccount);
 
       expect(backend.createdProfiles.single, {
         'full_name': 'Sara Test',
@@ -354,37 +534,320 @@ void main() {
       });
       expect(find.text(arabic.ownerAreaTitle), findsOneWidget);
       expect(find.text(arabic.operatorNotVerified), findsOneWidget);
+      expect(find.text(arabic.operatorVerified), findsNothing);
       expect(find.text(arabic.ownerToolsComingSoon), findsOneWidget);
     });
 
-    testWidgets('a customer profile is saved without a business name', (tester) async {
+    testWidgets('switching back to customer drops the business name', (tester) async {
       await start(tester);
-      await fillRegistration(tester, email, password, password);
+      await chooseBoatOwner(tester);
+      await tester.enterText(field(arabic.businessNameLabel), 'Red Sea Boats');
+      await tester.tap(find.text(arabic.roleCustomer));
+      await tester.pumpAndSettle();
+      expect(field(arabic.businessNameLabel), findsNothing);
 
-      await tester.enterText(field(arabic.fullNameLabel), 'Sara Test');
-      await tapFilled(tester, arabic.saveProfile);
+      await fillRegistration(tester);
 
       expect(backend.createdProfiles.single, {'full_name': 'Sara Test', 'role': 'customer'});
-      expect(find.text(arabic.customerAreaHint), findsOneWidget);
+    });
+
+    testWidgets('repeated taps while registering create one account and one profile', (tester) async {
+      auth.pending = Completer<void>();
+      await start(tester);
+      await tester.enterText(field(arabic.fullNameLabel), 'Sara Test');
+      await tester.enterText(field(arabic.emailLabel), email);
+      await tester.enterText(field(arabic.passwordLabel), password);
+      await tester.enterText(field(arabic.confirmPasswordLabel), password);
+
+      await tester.tap(find.widgetWithText(FilledButton, arabic.createAccount));
+      await tester.pump();
+      final button = find.byType(FilledButton);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      await tester.tap(button, warnIfMissed: false);
+      await tester.pump();
+
+      auth.pending!.complete();
+      await tester.pumpAndSettle();
+
+      expect(auth.registerAttempts, hasLength(1));
+      expect(backend.createdProfiles, hasLength(1));
+      expect(find.text('Sara Test'), findsOneWidget);
+    });
+
+    testWidgets('when the profile cannot be saved, the typed details are kept for a retry', (tester) async {
+      backend.createStatus = 503;
+      await start(tester);
+
+      await fillRegistration(tester, boatOwner: true, businessName: 'Red Sea Boats');
+
+      expect(auth.accounts.keys, [email]);
+      expect(find.text(arabic.profileSetupTitle), findsOneWidget);
+      expect(find.text(arabic.profileSaveFailedNotice), findsOneWidget);
+      expect(find.text(arabic.authErrorUnavailable), findsOneWidget);
+      expect(fieldText(tester, arabic.fullNameLabel), 'Sara Test');
+      expect(fieldText(tester, arabic.businessNameLabel), 'Red Sea Boats');
+      expect(field(arabic.passwordLabel), findsNothing);
+      expect(backend.createdProfiles, isEmpty);
+
+      backend.createStatus = null;
+      await tapFilled(tester, arabic.saveProfile);
+
+      expect(backend.createdProfiles.single, {
+        'full_name': 'Sara Test',
+        'role': 'boat_owner',
+        'business_name': 'Red Sea Boats',
+      });
+      expect(find.text(arabic.ownerAreaTitle), findsOneWidget);
+    });
+
+    testWidgets('a profile stored by an earlier attempt is loaded instead of reported as an error', (tester) async {
+      // The first request timed out in the app after the server had already stored the profile.
+      backend
+        ..createStatus = 409
+        ..profile = profileJson();
+      await start(tester);
+
+      await fillRegistration(tester);
+
+      expect(find.text(arabic.profileSetupTitle), findsNothing);
+      expect(find.text(arabic.authErrorProfileExists), findsNothing);
+      expect(find.text('Sara Test'), findsOneWidget);
+    });
+
+    testWidgets('a session rejected while saving the profile returns to sign-in with a notice', (tester) async {
+      backend.createStatus = 401;
+      await start(tester);
+
+      await fillRegistration(tester);
+
+      expect(find.text(arabic.sessionExpiredNotice), findsOneWidget);
+      expect(find.text(arabic.signInTitle), findsOneWidget);
     });
 
     testWidgets('validation messages follow the selected language', (tester) async {
       await start(tester);
       await tapFilled(tester, arabic.createAccount);
-      expect(find.text(arabic.errorRequired), findsNWidgets(3));
-      expect(Directionality.of(tester.element(find.byType(AccountScreen))), TextDirection.rtl);
+      expect(find.text(arabic.errorRequired), findsNWidgets(4));
+      expect(directionOf(tester, AccountScreen), TextDirection.rtl);
 
       await tester.tap(find.byType(LanguageButton));
       await tester.pumpAndSettle();
 
-      expect(find.text(english.errorRequired), findsNWidgets(3));
+      expect(find.text(english.errorRequired), findsNWidgets(4));
       expect(find.text(arabic.errorRequired), findsNothing);
       expect(find.text(english.createAccountTitle), findsOneWidget);
-      expect(Directionality.of(tester.element(find.byType(AccountScreen))), TextDirection.ltr);
+      expect(directionOf(tester, AccountScreen), TextDirection.ltr);
 
+      await tester.enterText(field(english.fullNameLabel), '12345');
       await tester.enterText(field(english.emailLabel), '12345');
       await tester.pumpAndSettle();
+      expect(find.text(english.errorNameNeedsLetters), findsOneWidget);
       expect(find.text(english.errorInvalidEmail), findsOneWidget);
+    });
+  });
+
+  group('home greeting', () {
+    testWidgets('visitors who are not signed in see no greeting', (tester) async {
+      await pumpApp(tester, apiClient: FakeBackend().client);
+
+      expect(find.textContaining('👋'), findsNothing);
+      expect(find.text(arabic.homeTagline), findsOneWidget);
+    });
+
+    testWidgets('a restored session greets the user by first name in the selected language', (tester) async {
+      final backend = FakeBackend(profile: profileJson(fullName: 'محمد عبدالله الغامدي'));
+      await pumpApp(tester, apiClient: backend.client, authService: FakeAuthService(signedIn: true));
+
+      expect(find.text('أهلاً، محمد 👋'), findsOneWidget);
+      expect(find.text('محمد عبدالله الغامدي'), findsNothing);
+      expect(directionOf(tester, HomeScreen), TextDirection.rtl);
+      expect(find.byType(TripCard), findsNWidgets(sampleTrips.length));
+
+      await tester.tap(find.byType(LanguageButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Welcome, محمد 👋'), findsOneWidget);
+      expect(find.text('أهلاً، محمد 👋'), findsNothing);
+      expect(directionOf(tester, HomeScreen), TextDirection.ltr);
+      expect(find.byType(TripCard), findsNWidgets(sampleTrips.length));
+    });
+
+    testWidgets('the greeting appears after signing in and disappears as soon as the user signs out',
+        (tester) async {
+      final auth = FakeAuthService(accounts: {email: password});
+      final backend = FakeBackend(profile: profileJson());
+      await pumpApp(tester, apiClient: backend.client, authService: auth);
+      expect(find.textContaining('👋'), findsNothing);
+
+      await openAccount(tester);
+      await signIn(tester, email, password);
+      await goBack(tester);
+      expect(find.text(arabic.welcomeGreeting('Sara')), findsOneWidget);
+
+      await openAccount(tester);
+      await tester.tap(find.text(arabic.signOut));
+      await tester.pumpAndSettle();
+      await goBack(tester);
+
+      expect(find.textContaining('👋'), findsNothing);
+      expect(find.byIcon(Icons.login), findsOneWidget);
+      expect(find.byType(TripCard), findsNWidgets(sampleTrips.length));
+    });
+
+    testWidgets('a new account is greeted right after registration', (tester) async {
+      final backend = FakeBackend();
+      await pumpApp(tester, apiClient: backend.client, authService: FakeAuthService());
+      await openRegistration(tester);
+
+      await fillRegistration(tester, fullName: 'Sara Al-Test');
+      await goBack(tester);
+
+      expect(find.text(arabic.welcomeGreeting('Sara')), findsOneWidget);
+    });
+
+    testWidgets('an expired session shows no greeting', (tester) async {
+      final backend = FakeBackend(profile: profileJson())..profileStatus = 401;
+      await pumpApp(tester, apiClient: backend.client, authService: FakeAuthService(signedIn: true));
+
+      expect(find.textContaining('👋'), findsNothing);
+    });
+
+    test('the greeting uses the first name and leaves the stored full name unchanged', () {
+      final profile = UserProfile.fromJson(profileJson(fullName: '  Sara   Al-Test  '));
+
+      expect(profile.firstName, 'Sara');
+      expect(profile.fullName, '  Sara   Al-Test  ');
+      expect(UserProfile.fromJson(profileJson(fullName: 'Cher')).firstName, 'Cher');
+      expect(english.welcomeGreeting('Mohammed'), 'Welcome, Mohammed 👋');
+      expect(arabic.welcomeGreeting('محمد'), 'أهلاً، محمد 👋');
+    });
+  });
+
+  group('email verification', () {
+    late FakeAuthService auth;
+    late FakeBackend backend;
+
+    setUp(() {
+      auth = FakeAuthService(signedIn: true);
+      backend = FakeBackend(profile: profileJson());
+    });
+
+    Future<void> start(WidgetTester tester) async {
+      await pumpApp(tester, apiClient: backend.client, authService: auth);
+      await openAccount(tester);
+    }
+
+    testWidgets('stays unverified until Firebase confirms it, then shows verified after a refresh', (tester) async {
+      await start(tester);
+      expect(auth.reloadCalls, 1); // checked once when the screen opens
+      expect(find.text(arabic.emailNotVerified), findsOneWidget);
+      expect(find.text(arabic.emailVerified), findsNothing);
+
+      await tapText(tester, arabic.refreshVerificationStatus);
+      expect(auth.reloadCalls, 2);
+      expect(find.text(arabic.emailStillNotVerified), findsOneWidget);
+      expect(find.text(arabic.emailNotVerified), findsOneWidget);
+
+      auth.emailVerifiedOnServer = true;
+      await tapText(tester, arabic.refreshVerificationStatus);
+
+      expect(find.text(arabic.emailVerified), findsOneWidget);
+      expect(find.text(arabic.emailNotVerified), findsNothing);
+      expect(find.text(arabic.emailStillNotVerified), findsNothing);
+      expect(find.text(arabic.refreshVerificationStatus), findsNothing);
+    });
+
+    test('a verified email is only reported after a reload and a fresh token', () async {
+      final service = FakeAuthService(signedIn: true)..emailVerifiedOnServer = true;
+      final controller = AuthController(authService: service, apiClient: FakeBackend(profile: profileJson()).client);
+      await pumpEventQueue();
+      expect(controller.profile!.emailVerified, isFalse); // the saved token still says unverified
+
+      expect(await controller.refreshEmailVerification(), isNull);
+
+      expect(service.reloadCalls, 1);
+      expect(controller.profile!.emailVerified, isTrue);
+    });
+
+    testWidgets('coming back to the app after opening the link updates the status', (tester) async {
+      await start(tester);
+      auth.emailVerifiedOnServer = true;
+
+      await sendLifecycleState(tester, AppLifecycleState.paused);
+      await sendLifecycleState(tester, AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(auth.reloadCalls, 2);
+      expect(find.text(arabic.emailVerified), findsOneWidget);
+    });
+
+    testWidgets('a verified account is not rechecked and has no verification buttons', (tester) async {
+      backend.profile = profileJson(emailVerified: true);
+      await start(tester);
+
+      expect(auth.reloadCalls, 0);
+      expect(find.text(arabic.refreshVerificationStatus), findsNothing);
+      expect(find.text(arabic.resendVerificationEmail), findsNothing);
+    });
+
+    testWidgets('resending gives feedback and is limited to one email per minute', (tester) async {
+      await start(tester);
+
+      await tapText(tester, arabic.resendVerificationEmail);
+
+      expect(auth.verificationEmailsSent, 1);
+      expect(find.text(arabic.verificationEmailSent('sara@example.com')), findsOneWidget);
+      expect(buttonWithText(tester, arabic.resendVerificationEmail).onPressed, isNull);
+      await tapText(tester, arabic.resendVerificationEmail);
+      expect(auth.verificationEmailsSent, 1);
+
+      await tester.pump(AuthController.resendCooldown);
+      await tester.pumpAndSettle();
+      expect(buttonWithText(tester, arabic.resendVerificationEmail).onPressed, isNotNull);
+      await tapText(tester, arabic.resendVerificationEmail);
+      expect(auth.verificationEmailsSent, 2);
+      await tester.pump(AuthController.resendCooldown);
+    });
+
+    testWidgets('errors are shown and the profile stays on screen', (tester) async {
+      await start(tester);
+
+      auth.nextFailure = AuthFailure.network;
+      await tapText(tester, arabic.refreshVerificationStatus);
+      expect(find.text(arabic.authErrorNetwork), findsOneWidget);
+      expect(find.text('Sara Test'), findsOneWidget);
+      expect(find.text(arabic.emailNotVerified), findsOneWidget);
+
+      auth.nextFailure = AuthFailure.tooManyAttempts;
+      await tapText(tester, arabic.resendVerificationEmail);
+      expect(find.text(arabic.authErrorTooManyAttempts), findsOneWidget);
+      expect(find.text(arabic.authErrorNetwork), findsNothing);
+      expect(auth.verificationEmailsSent, 0);
+    });
+
+    testWidgets('an account deleted in Firebase is signed out when the status is refreshed', (tester) async {
+      await start(tester);
+
+      auth.nextFailure = AuthFailure.invalidCredentials; // what Firebase's user-not-found maps to
+      await tapText(tester, arabic.refreshVerificationStatus);
+
+      expect(find.text(arabic.signInTitle), findsOneWidget);
+      expect(find.text(arabic.sessionExpiredNotice), findsOneWidget);
+      expect(find.text('Sara Test'), findsNothing);
+    });
+
+    testWidgets('signing out clears the verification feedback and the resend cooldown', (tester) async {
+      auth.accounts[email] = password;
+      await start(tester);
+      await tapText(tester, arabic.resendVerificationEmail);
+      expect(auth.verificationEmailsSent, 1);
+
+      await tapText(tester, arabic.signOut);
+      expect(find.text(arabic.verificationEmailSent(email)), findsNothing);
+      expect(find.text(arabic.signInTitle), findsOneWidget);
+
+      await signIn(tester, email, password);
+      expect(buttonWithText(tester, arabic.resendVerificationEmail).onPressed, isNotNull);
     });
   });
 
@@ -413,7 +876,7 @@ void main() {
     });
 
     testWidgets('a section the server refuses shows an error instead of data', (tester) async {
-      final backend = FakeBackend(profile: profileJson(role: 'boat_owner'));
+      final backend = FakeBackend(profile: profileJson(role: 'boat_owner', emailVerified: true));
       await pumpApp(tester, apiClient: backend.client, authService: FakeAuthService(signedIn: true));
       backend.profile = profileJson();
       await openAccount(tester);

@@ -108,7 +108,7 @@ void main() {
       );
 
       final profile = await client.fetchProfile('token-123');
-      await client.createProfile('token-123', fullName: 'Sara Test', role: UserRole.customer);
+      await client.createProfile('token-123', const ProfileDraft(fullName: 'Sara Test', role: UserRole.customer));
 
       expect(profile.role, UserRole.customer);
       expect(requests.map((request) => request.headers['Authorization']), everyElement('Bearer token-123'));

@@ -100,14 +100,56 @@ void main() {
   });
 
   group('names', () {
-    test('are trimmed and length-checked like the server', () {
-      expect(validateName(''), InputError.required);
-      expect(validateName('   '), InputError.required);
-      expect(validateName(' A '), InputError.textTooShort);
-      expect(validateName('  Al  '), isNull);
-      expect(validateName('a' * 150), isNull);
-      expect(validateName('a' * 151), InputError.textTooLong);
-      expect(validateName('سارة'), isNull);
+    test('are required, trimmed and length-checked like the server', () {
+      for (final blank in ['', '   ', '\t\n', null]) {
+        expect(validateFullName(blank), InputError.required);
+      }
+      expect(validateFullName(' A '), InputError.textTooShort);
+      expect(validateFullName('  Al  '), isNull);
+      expect(validateFullName('a' * 150), isNull);
+      expect(validateFullName('a' * 151), InputError.textTooLong);
+    });
+
+    test('collapse repeated spaces between name parts before checking the length', () {
+      expect(normalizeName('  Sara   Al  Test '), 'Sara Al Test');
+      expect(validateFullName('${'a' * 148}   b'), isNull);
+      expect(validateFullName('${'a' * 149}   b'), InputError.textTooLong);
+    });
+
+    for (final name in [
+      'سارة',
+      'محمد عبدالله',
+      'مُحَمَّد',
+      'عبد الرحمن الغامدي',
+      'Sara Test',
+      "O'Brien",
+      'Jean-Luc',
+      'Ali Jr.',
+      'José Müller',
+      'Zoë O’Neil',
+    ]) {
+      test('accepts "$name"', () => expect(validateFullName(name), isNull));
+    }
+
+    for (final (name, error) in [
+      ('12345', InputError.nameNeedsLetters),
+      ('!!!', InputError.nameNeedsLetters),
+      ('Sara2', InputError.invalidName),
+      ('sara@example.com', InputError.invalidName),
+      ('Sara_Test', InputError.invalidName),
+      ('<b>Sara</b>', InputError.invalidName),
+      ('Red & Sea', InputError.invalidName),
+    ]) {
+      test('rejects "$name"', () => expect(validateFullName(name), error));
+    }
+
+    test('business names may also contain digits and a few more symbols', () {
+      expect(validateBusinessName('7 Seas Boats'), isNull);
+      expect(validateBusinessName('Reef & Sail (Jeddah)'), isNull);
+      expect(validateBusinessName('شراع الأفق'), isNull);
+      expect(validateBusinessName('2026'), InputError.nameNeedsLetters);
+      expect(validateBusinessName('Boats@Sea'), InputError.invalidName);
+      expect(validateBusinessName(' '), InputError.required);
     });
   });
 

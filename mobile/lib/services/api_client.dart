@@ -59,17 +59,8 @@ class ApiClient {
     return _parse('/me', _profileFromJson, idToken: idToken);
   }
 
-  Future<UserProfile> createProfile(
-    String idToken, {
-    required String fullName,
-    required UserRole role,
-    String? businessName,
-  }) {
-    return _parse('/me', _profileFromJson, idToken: idToken, body: {
-      'full_name': fullName,
-      'role': role.apiValue,
-      if (businessName != null) 'business_name': businessName,
-    });
+  Future<UserProfile> createProfile(String idToken, ProfileDraft draft) {
+    return _parse('/me', _profileFromJson, idToken: idToken, body: draft.toJson());
   }
 
   Future<OwnerSummary> fetchOwnerSummary(String idToken) {
