@@ -1,0 +1,144 @@
+from typing import Literal, Self
+
+import psycopg
+from psycopg.rows import class_row
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+Role = Literal["customer", "boat_owner", "administrator"]
+ListingStatus = Literal["draft", "pending_review", "approved", "rejected", "archived"]
+LISTING_STATUSES: tuple[ListingStatus, ...] = ("draft", "pending_review", "approved", "rejected", "archived")
+
+
+class UserAccount(BaseModel):
+    user_id: int
+    role: Role
+    full_name: str
+    email: str
+    owner_id: int | None
+    business_name: str | None
+    has_approved_listing: bool
+
+
+class ProfileCreate(BaseModel):
+    """Data a signed-in user sends once to create their MarineGo profile.
+
+    Administrator is deliberately not a choice; see app/grant_admin.py.
+    The user ID and email always come from the verified Firebase token, never from this body.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    full_name: str = Field(min_length=2, max_length=150)
+    role: Literal["customer", "boat_owner"]
+    business_name: str | None = Field(default=None, min_length=2, max_length=150)
+
+    @model_validator(mode="after")
+    def business_name_matches_role(self) -> Self:
+        if (self.role == "boat_owner") != (self.business_name is not None):
+            raise ValueError("business_name is required for boat owners and not allowed for customers")
+        return self
+
+
+class Profile(BaseModel):
+    full_name: str
+    email: str
+    role: Role
+    email_verified: bool
+    business_name: str | None
+    verified_operator: bool | None = Field(
+        description="Boat owners only: true once an administrator has approved at least one of their listings."
+    )
+
+
+class OwnerSummary(BaseModel):
+    business_name: str
+    verified_operator: bool
+    listing_counts: dict[ListingStatus, int]
+
+
+class AdminSummary(BaseModel):
+    users_by_role: dict[Role, int]
+    listings_pending_review: int
+    documents_pending_review: int
+
+
+FIND_ACCOUNT = """
+    SELECT u.user_id, u.role, u.full_name, u.email, o.owner_id, o.business_name,
+        EXISTS (
+            SELECT 1 FROM trip_listings l WHERE l.owner_id = o.owner_id AND l.status = 'approved'
+        ) AS has_approved_listing
+    FROM users u
+    LEFT JOIN boat_owners o ON o.user_id = u.user_id
+    WHERE u.firebase_uid = %s
+"""
+
+
+def find_account(connection: psycopg.Connection, firebase_uid: str) -> UserAccount | None:
+    with connection.cursor(row_factory=class_row(UserAccount)) as cursor:
+        return cursor.execute(FIND_ACCOUNT, (firebase_uid,)).fetchone()
+
+
+def create_account(
+    connection: psycopg.Connection, firebase_uid: str, email: str, data: ProfileCreate
+) -> UserAccount:
+    owner_id = None
+    with connection.transaction():
+        user_id = connection.execute(
+            "INSERT INTO users (firebase_uid, full_name, email, role) VALUES (%s, %s, %s, %s) RETURNING user_id",
+            (firebase_uid, data.full_name, email, data.role),
+        ).fetchone()[0]
+        if data.role == "boat_owner":
+            owner_id = connection.execute(
+                "INSERT INTO boat_owners (user_id, business_name) VALUES (%s, %s) RETURNING owner_id",
+                (user_id, data.business_name),
+            ).fetchone()[0]
+    return UserAccount(
+        user_id=user_id,
+        role=data.role,
+        full_name=data.full_name,
+        email=email,
+        owner_id=owner_id,
+        business_name=data.business_name,
+        has_approved_listing=False,
+    )
+
+
+def to_profile(account: UserAccount, email_verified: bool) -> Profile:
+    is_owner = account.role == "boat_owner"
+    return Profile(
+        full_name=account.full_name,
+        email=account.email,
+        role=account.role,
+        email_verified=email_verified,
+        business_name=account.business_name,
+        verified_operator=account.has_approved_listing if is_owner else None,
+    )
+
+
+def owner_summary(connection: psycopg.Connection, account: UserAccount) -> OwnerSummary:
+    rows = connection.execute(
+        "SELECT status, count(*) FROM trip_listings WHERE owner_id = %s GROUP BY status",
+        (account.owner_id,),
+    ).fetchall()
+    counts = dict.fromkeys(LISTING_STATUSES, 0) | dict(rows)
+    return OwnerSummary(
+        business_name=account.business_name or "",
+        verified_operator=account.has_approved_listing,
+        listing_counts=counts,
+    )
+
+
+def admin_summary(connection: psycopg.Connection) -> AdminSummary:
+    roles = connection.execute("SELECT role, count(*) FROM users GROUP BY role").fetchall()
+    listings, documents = connection.execute(
+        """
+        SELECT
+            (SELECT count(*) FROM trip_listings WHERE status = 'pending_review'),
+            (SELECT count(*) FROM documents WHERE validation_status = 'pending_review')
+        """
+    ).fetchone()
+    return AdminSummary(
+        users_by_role=dict.fromkeys(("customer", "boat_owner", "administrator"), 0) | dict(roles),
+        listings_pending_review=listings,
+        documents_pending_review=documents,
+    )

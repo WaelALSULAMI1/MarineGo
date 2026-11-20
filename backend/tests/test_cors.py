@@ -32,10 +32,25 @@ def test_other_origins_are_not_allowed(client: TestClient, origin: str) -> None:
     assert ALLOW_ORIGIN not in response.headers
 
 
-def test_preflight_only_allows_get(client: TestClient) -> None:
+def test_preflight_allows_authenticated_post(client: TestClient) -> None:
     response = client.options(
-        "/health",
-        headers={"Origin": "http://localhost:5000", "Access-Control-Request-Method": "POST"},
+        "/me",
+        headers={
+            "Origin": "http://localhost:5000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization, content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers[ALLOW_ORIGIN] == "http://localhost:5000"
+
+
+@pytest.mark.parametrize("method", ["PUT", "PATCH", "DELETE"])
+def test_preflight_rejects_other_methods(client: TestClient, method: str) -> None:
+    response = client.options(
+        "/me",
+        headers={"Origin": "http://localhost:5000", "Access-Control-Request-Method": method},
     )
 
     assert response.status_code == 400

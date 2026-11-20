@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/trip.dart';
 import '../services/api_client.dart';
+import '../services/auth_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/connection_status_card.dart';
@@ -10,16 +11,19 @@ import '../widgets/language_button.dart';
 import '../widgets/notice_banner.dart';
 import '../widgets/status_message.dart';
 import '../widgets/trip_card.dart';
+import 'account_screen.dart';
 import 'trip_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.apiClient,
+    required this.auth,
     required this.onToggleLanguage,
   });
 
   final ApiClient apiClient;
+  final AuthController auth;
   final VoidCallback onToggleLanguage;
 
   @override
@@ -60,6 +64,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openAccount() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => AccountScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -70,10 +82,22 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             const Icon(Icons.sailing, color: AppColors.cyan),
             const SizedBox(width: AppSpacing.sm),
-            Text(l10n.appTitle),
+            Flexible(child: Text(l10n.appTitle, overflow: TextOverflow.ellipsis)),
           ],
         ),
-        actions: [LanguageButton(onPressed: widget.onToggleLanguage)],
+        actions: [
+          ListenableBuilder(
+            listenable: widget.auth,
+            builder: (context, _) => IconButton(
+              tooltip: l10n.account,
+              color: Colors.white,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(widget.auth.status == SessionStatus.signedIn ? Icons.account_circle : Icons.login),
+              onPressed: _openAccount,
+            ),
+          ),
+          LanguageButton(onPressed: widget.onToggleLanguage),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: AppSpacing.xl),

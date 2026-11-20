@@ -216,4 +216,233 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get imageUnavailable => 'Image unavailable';
+
+  @override
+  String get account => 'Account';
+
+  @override
+  String get signIn => 'Sign in';
+
+  @override
+  String get signInTitle => 'Sign in to MarineGo';
+
+  @override
+  String get createAccount => 'Create account';
+
+  @override
+  String get createAccountTitle => 'Create your MarineGo account';
+
+  @override
+  String get noAccountPrompt => 'New to MarineGo? Create an account';
+
+  @override
+  String get haveAccountPrompt => 'Already have an account? Sign in';
+
+  @override
+  String get emailLabel => 'Email';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get confirmPasswordLabel => 'Confirm password';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get hidePassword => 'Hide password';
+
+  @override
+  String passwordPolicyHint(int min) {
+    return 'At least $min characters, including a letter and a number.';
+  }
+
+  @override
+  String get fullNameLabel => 'Full name';
+
+  @override
+  String get businessNameLabel => 'Business name';
+
+  @override
+  String get accountTypeLabel => 'Account type';
+
+  @override
+  String get roleCustomer => 'Customer';
+
+  @override
+  String get roleBoatOwner => 'Boat owner';
+
+  @override
+  String get roleAdministrator => 'Administrator';
+
+  @override
+  String get profileSetupTitle => 'Complete your profile';
+
+  @override
+  String get profileSetupHint =>
+      'Choose how you will use MarineGo. Administrator accounts are assigned by the MarineGo team only.';
+
+  @override
+  String get boatOwnerSetupHint =>
+      'A boat owner account can offer trips only after an administrator approves the listing documents.';
+
+  @override
+  String get saveProfile => 'Save profile';
+
+  @override
+  String get signOut => 'Sign out';
+
+  @override
+  String get useAnotherAccount => 'Use another account';
+
+  @override
+  String get loadingAccount => 'Loading your account...';
+
+  @override
+  String get profileLoadFailed => 'Could not load your profile';
+
+  @override
+  String get authNotConfigured => 'Sign-in is not available in this version';
+
+  @override
+  String get authNotConfiguredHint =>
+      'Sign-in has not been set up for this build. You can still browse trips.';
+
+  @override
+  String get sessionExpiredNotice =>
+      'Your session has expired. Please sign in again.';
+
+  @override
+  String get emailVerified => 'Email verified';
+
+  @override
+  String get emailNotVerified =>
+      'Email not verified yet. Check your inbox for the verification link.';
+
+  @override
+  String get ownerAreaTitle => 'Boat owner area';
+
+  @override
+  String get operatorVerified =>
+      'Verified operator: an administrator has approved at least one of your listings.';
+
+  @override
+  String get operatorNotVerified =>
+      'Not verified yet: your trips appear to customers only after an administrator approves their documents.';
+
+  @override
+  String get listingsApproved => 'Approved';
+
+  @override
+  String get listingsPendingReview => 'Pending review';
+
+  @override
+  String get listingsDraft => 'Drafts';
+
+  @override
+  String get listingsRejected => 'Rejected';
+
+  @override
+  String get ownerToolsComingSoon =>
+      'Creating and managing listings will be added in a later release.';
+
+  @override
+  String get adminAreaTitle => 'Administration';
+
+  @override
+  String get adminCustomers => 'Customers';
+
+  @override
+  String get adminBoatOwners => 'Boat owners';
+
+  @override
+  String get adminAdministrators => 'Administrators';
+
+  @override
+  String get adminListingsPending => 'Listings awaiting review';
+
+  @override
+  String get adminDocumentsPending => 'Documents awaiting review';
+
+  @override
+  String get adminToolsComingSoon =>
+      'Document review tools will be added in a later release.';
+
+  @override
+  String get customerAreaHint =>
+      'Trip booking will be available in a later release.';
+
+  @override
+  String get sectionLoadFailed => 'Could not load this section.';
+
+  @override
+  String get errorRequired => 'This field is required';
+
+  @override
+  String get errorInvalidEmail =>
+      'Enter a valid email address, for example name@example.com';
+
+  @override
+  String errorMinLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Enter at least $count characters',
+      one: 'Enter at least 1 character',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String errorMaxLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Use at most $count characters',
+      one: 'Use at most 1 character',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get errorPasswordNeedsLetterAndNumber =>
+      'Include at least one letter and one number';
+
+  @override
+  String get errorPasswordMismatch => 'Passwords do not match';
+
+  @override
+  String get authErrorInvalidEmail => 'This email address is not valid.';
+
+  @override
+  String get authErrorInvalidCredentials => 'Incorrect email or password.';
+
+  @override
+  String get authErrorEmailInUse =>
+      'This email cannot be used to create a new account. If it is yours, try signing in.';
+
+  @override
+  String get authErrorWeakPassword =>
+      'This password is too weak. Choose a stronger one.';
+
+  @override
+  String get authErrorAccountDisabled =>
+      'This account has been disabled. Contact MarineGo support.';
+
+  @override
+  String get authErrorTooManyAttempts =>
+      'Too many attempts. Wait a few minutes, then try again.';
+
+  @override
+  String get authErrorNetwork =>
+      'No connection. Check your internet connection and try again.';
+
+  @override
+  String get authErrorProfileExists =>
+      'A profile already exists for this account or email.';
+
+  @override
+  String get authErrorUnavailable =>
+      'Something went wrong. Please try again later.';
 }

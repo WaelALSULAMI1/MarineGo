@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:marinego/models/trip.dart';
+import 'package:marinego/models/user_profile.dart';
 import 'package:marinego/services/api_client.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,6 +93,68 @@ void main() {
         clientReturning(jsonResponse([tripJson(tripType: 'submarine')])).fetchTrips(),
         throwsA(isA<ApiException>()),
       );
+    });
+  });
+
+  group('account endpoints', () {
+    test('send the Firebase ID token as a bearer token', () async {
+      final requests = <http.Request>[];
+      final client = ApiClient(
+        baseUrl: testBaseUrl,
+        httpClient: MockClient((request) async {
+          requests.add(request);
+          return jsonResponse(profileJson(), request.method == 'POST' ? 201 : 200);
+        }),
+      );
+
+      final profile = await client.fetchProfile('token-123');
+      await client.createProfile('token-123', fullName: 'Sara Test', role: UserRole.customer);
+
+      expect(profile.role, UserRole.customer);
+      expect(requests.map((request) => request.headers['Authorization']), everyElement('Bearer token-123'));
+      expect(requests.last.method, 'POST');
+      expect(jsonDecode(requests.last.body), {'full_name': 'Sara Test', 'role': 'customer'});
+    });
+
+    test('public trip requests never send a token', () async {
+      final requests = <http.Request>[];
+      final client = ApiClient(
+        baseUrl: testBaseUrl,
+        httpClient: MockClient((request) async {
+          requests.add(request);
+          return tripRoutes(request);
+        }),
+      );
+
+      await client.fetchTrips();
+      await client.checkHealth();
+
+      expect(requests.map((request) => request.headers.containsKey('Authorization')), everyElement(isFalse));
+    });
+
+    test('report the HTTP status, or null when the server is unreachable', () async {
+      Future<int?> statusOf(ApiClient client) async {
+        try {
+          await client.fetchProfile('token');
+        } on ApiException catch (error) {
+          return error.statusCode;
+        }
+        return -1;
+      }
+
+      expect(await statusOf(clientReturning(jsonResponse({'detail': 'Profile not found'}, 404))), 404);
+      expect(await statusOf(clientReturning(jsonResponse({'detail': 'Invalid'}, 401))), 401);
+      final unreachable = ApiClient(
+        baseUrl: testBaseUrl,
+        httpClient: MockClient((request) => throw http.ClientException('Connection refused')),
+      );
+      expect(await statusOf(unreachable), isNull);
+    });
+
+    test('reject an unknown role from the server', () async {
+      final client = clientReturning(jsonResponse(profileJson(role: 'superuser')));
+
+      expect(client.fetchProfile('token'), throwsA(isA<ApiException>()));
     });
   });
 }

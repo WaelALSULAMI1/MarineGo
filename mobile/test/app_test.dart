@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:marinego/screens/home_screen.dart';
 import 'package:marinego/services/api_client.dart';
+import 'package:marinego/services/auth_controller.dart';
 import 'package:marinego/screens/trip_details_screen.dart';
 import 'package:marinego/widgets/language_button.dart';
 import 'package:marinego/widgets/trip_card.dart';
@@ -107,7 +108,9 @@ void main() {
       tester.view.physicalSize = const Size(400, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(localizedTestApp(HomeScreen(apiClient: fakeApiClient(), onToggleLanguage: () {})));
+      final client = fakeApiClient();
+      final auth = AuthController(authService: null, apiClient: client);
+      await tester.pumpWidget(localizedTestApp(HomeScreen(apiClient: client, auth: auth, onToggleLanguage: () {})));
 
       expect(find.text(arabic.loadingTrips), findsOneWidget);
       await tester.pumpAndSettle();
