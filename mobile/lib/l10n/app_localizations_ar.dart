@@ -374,8 +374,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get listingsRejected => 'مرفوضة';
 
   @override
-  String get ownerToolsComingSoon =>
-      'ستُضاف إضافة الرحلات وإدارتها في إصدار لاحق.';
+  String get listingsArchived => 'مؤرشفة';
+
+  @override
+  String get listingsTotal => 'كل الإعلانات';
+
+  @override
+  String get openOwnerDashboard => 'إدارة إعلاناتي';
 
   @override
   String get adminAreaTitle => 'الإدارة';
@@ -483,4 +488,490 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get authErrorUnavailable => 'حدث خطأ ما. يرجى المحاولة لاحقًا.';
+
+  @override
+  String get ownerDashboardTitle => 'لوحة مالك القارب';
+
+  @override
+  String get ownerOnlyTitle => 'هذه الصفحة لمالكي القوارب';
+
+  @override
+  String get ownerOnlyHint =>
+      'سجّل الدخول بحساب مالك قارب لإدارة إعلانات الرحلات.';
+
+  @override
+  String get backToTrips => 'العودة إلى الرحلات';
+
+  @override
+  String get myListings => 'إعلاناتي';
+
+  @override
+  String get newListing => 'إعلان جديد';
+
+  @override
+  String get loadingListings => 'جارٍ تحميل إعلاناتك...';
+
+  @override
+  String get listingsLoadFailed => 'تعذّر تحميل إعلاناتك';
+
+  @override
+  String get noListingsYet => 'لا توجد لديك إعلانات بعد';
+
+  @override
+  String get noListingsYetHint =>
+      'أنشئ أول إعلان لرحلتك. يبقى مسودة خاصة بك حتى ترسله للمراجعة.';
+
+  @override
+  String get createFirstListing => 'إنشاء إعلان';
+
+  @override
+  String get statusDraft => 'مسودة';
+
+  @override
+  String get statusPendingReview => 'قيد المراجعة';
+
+  @override
+  String get statusApproved => 'معتمد';
+
+  @override
+  String get statusRejected => 'مرفوض';
+
+  @override
+  String get statusArchived => 'مؤرشف';
+
+  @override
+  String get statusDraftHint =>
+      'هذه المسودة مرئية لك فقط. أرسلها للمراجعة عندما تكون جاهزة.';
+
+  @override
+  String get statusPendingReviewHint =>
+      'سيراجع أحد مشرفي MarineGo هذا الإعلان، ولا يراه العملاء بعد. اسحبه من المراجعة إذا احتجت إلى تعديله.';
+
+  @override
+  String get statusApprovedHint =>
+      'اعتمده أحد مشرفي MarineGo وهو ظاهر للعملاء. لا يمكن تعديل الإعلانات المعتمدة؛ أرشفه لإزالته من التطبيق.';
+
+  @override
+  String get statusRejectedHint =>
+      'لم يعتمد المشرف هذا الإعلان. عدّله ثم أرسله للمراجعة مرة أخرى.';
+
+  @override
+  String get statusArchivedHint =>
+      'الإعلانات المؤرشفة مخفية عن العملاء. استعده كمسودة لاستخدامه مرة أخرى، وسيحتاج إلى مراجعة جديدة.';
+
+  @override
+  String get listingStatusTitle => 'حالة الإعلان';
+
+  @override
+  String get listingIncompleteNotice =>
+      'تنقص هذا الإعلان تفاصيل يحتاجها العملاء. عدّله قبل إرساله للمراجعة.';
+
+  @override
+  String get showcaseReadOnly =>
+      'الإعلانات التوضيحية محتوى للعرض فقط ولا يمكن تعديلها.';
+
+  @override
+  String lastUpdated(String date) {
+    return 'آخر تحديث $date';
+  }
+
+  @override
+  String get englishVersion => 'النسخة الإنجليزية';
+
+  @override
+  String get boatDetailsTitle => 'عن القارب';
+
+  @override
+  String get scheduleNotSet => 'غير محدد';
+
+  @override
+  String get bookingShared => 'مقاعد مشتركة';
+
+  @override
+  String get bookingFullCharter => 'حجز القارب كاملًا';
+
+  @override
+  String get bookingSharedHint =>
+      'يحجز العملاء مقاعد فردية، والسعر للشخص الواحد.';
+
+  @override
+  String get bookingFullCharterHint =>
+      'يحجز عميل واحد القارب كاملًا، والسعر للرحلة كاملة.';
+
+  @override
+  String get pricePerPerson => 'للشخص';
+
+  @override
+  String get pricePerTrip => 'للقارب كاملًا';
+
+  @override
+  String priceWithUnit(String price, String unit) {
+    return '$price $unit';
+  }
+
+  @override
+  String get createListingTitle => 'إعلان رحلة جديد';
+
+  @override
+  String get editListingTitle => 'تعديل الإعلان';
+
+  @override
+  String get draftSaveNote =>
+      'يُحفظ الإعلان كمسودة خاصة بك. لا يراه العملاء إلا بعد إرساله للمراجعة واعتماده من المشرف.';
+
+  @override
+  String get sectionBasics => 'معلومات الرحلة';
+
+  @override
+  String get sectionBoatPricing => 'القارب والسعر والسعة';
+
+  @override
+  String get sectionMarinaSchedule => 'المرسى والمواعيد';
+
+  @override
+  String get sectionCoverPhoto => 'صورة الغلاف';
+
+  @override
+  String get listingTitleLabel => 'عنوان الرحلة';
+
+  @override
+  String get titleEnLabel => 'العنوان بالإنجليزية (اختياري)';
+
+  @override
+  String get tripTypeLabel => 'نوع الرحلة';
+
+  @override
+  String get descriptionLabel => 'الوصف';
+
+  @override
+  String get descriptionHelper => 'ماذا سيفعل العملاء وما الذي تشمله الرحلة.';
+
+  @override
+  String get descriptionEnLabel => 'الوصف بالإنجليزية (اختياري)';
+
+  @override
+  String get bookingTypeLabel => 'طريقة البيع';
+
+  @override
+  String get priceFieldLabel => 'السعر (ر.س)';
+
+  @override
+  String get capacityFieldLabel => 'عدد الركاب الأقصى';
+
+  @override
+  String get boatDetailsLabel => 'تفاصيل القارب (اختياري)';
+
+  @override
+  String get boatDetailsHelper =>
+      'مثل نوع القارب وطوله والمرافق ومعدات السلامة على متنه.';
+
+  @override
+  String get marinaLabel => 'مرسى الانطلاق';
+
+  @override
+  String get marinaEnLabel => 'اسم المرسى بالإنجليزية (اختياري)';
+
+  @override
+  String get mapsUrlLabel => 'رابط خرائط Google (اختياري)';
+
+  @override
+  String get mapsUrlHelper => 'رابط مشاركة يبدأ بـ https://maps.app.goo.gl/';
+
+  @override
+  String get departureTimeLabel => 'الانطلاق';
+
+  @override
+  String get returnTimeLabel => 'العودة';
+
+  @override
+  String get chooseTime => 'اختر';
+
+  @override
+  String get scheduleHelper =>
+      'الموعد اليومي المعتاد بتوقيت السعودية (UTC+3) مع العودة في اليوم نفسه. يُختار تاريخ الرحلة عند الحجز.';
+
+  @override
+  String get coverPhotoNote =>
+      'هذه صور توضيحية عامة ولا تُظهر قاربك. ستُضاف إمكانية رفع صورك الخاصة لاحقًا.';
+
+  @override
+  String get noCoverPhoto => 'بدون صورة';
+
+  @override
+  String coverPhotoNumber(int number) {
+    return 'الصورة $number';
+  }
+
+  @override
+  String get saveDraft => 'حفظ المسودة';
+
+  @override
+  String get saveChanges => 'حفظ التغييرات';
+
+  @override
+  String get listingSaved => 'حُفظ الإعلان كمسودة.';
+
+  @override
+  String get formHasErrors =>
+      'بعض الحقول تحتاج إلى مراجعة. راجع الرسائل أعلاه.';
+
+  @override
+  String get actionEdit => 'تعديل';
+
+  @override
+  String get actionSubmit => 'إرسال للمراجعة';
+
+  @override
+  String get actionWithdraw => 'سحب من المراجعة';
+
+  @override
+  String get actionArchive => 'أرشفة';
+
+  @override
+  String get actionRestore => 'استعادة كمسودة';
+
+  @override
+  String get actionDelete => 'حذف المسودة';
+
+  @override
+  String get cancel => 'إلغاء';
+
+  @override
+  String get confirmSubmitTitle => 'إرسال الإعلان للمراجعة؟';
+
+  @override
+  String get confirmSubmitBody =>
+      'سيراجع أحد مشرفي MarineGo الإعلان. لا يمكنك تعديله أثناء المراجعة إلا إذا سحبته.';
+
+  @override
+  String get confirmArchiveTitle => 'أرشفة هذا الإعلان؟';
+
+  @override
+  String get confirmArchiveBody =>
+      'لن يراه العملاء بعد الآن. يمكنك استعادته لاحقًا كمسودة، وسيحتاج إلى مراجعة جديدة.';
+
+  @override
+  String get confirmDeleteTitle => 'حذف هذه المسودة؟';
+
+  @override
+  String get confirmDeleteBody =>
+      'ستُحذف المسودة نهائيًا ولا يمكن التراجع عن ذلك.';
+
+  @override
+  String get listingSubmitted => 'أُرسل الإعلان للمراجعة.';
+
+  @override
+  String get listingWithdrawn => 'أُعيد الإعلان إلى المسودات.';
+
+  @override
+  String get listingArchived => 'أُرشف الإعلان.';
+
+  @override
+  String get listingRestored => 'استُعيد الإعلان كمسودة.';
+
+  @override
+  String get listingDeleted => 'حُذفت المسودة.';
+
+  @override
+  String get listingNotFound => 'هذا الإعلان لم يعد موجودًا.';
+
+  @override
+  String get listingActionConflict =>
+      'هذا الإجراء غير متاح لحالة الإعلان الحالية. تم تحديث الإعلان.';
+
+  @override
+  String get listingHasBookings =>
+      'لهذا الإعلان حجوزات ولا يمكن حذفه. أرشفه بدلًا من ذلك.';
+
+  @override
+  String get listingRejectedByServer =>
+      'لم يقبل الخادم بعض القيم. راجع النموذج ثم أعد المحاولة.';
+
+  @override
+  String get errorTextNeedsLetters => 'يجب أن يحتوي على حروف';
+
+  @override
+  String get errorInvalidCharacters => 'يحتوي على رموز غير مسموح بها';
+
+  @override
+  String get errorPriceInvalid =>
+      'أدخل سعرًا أكبر من 0، بخانتين عشريتين كحد أقصى';
+
+  @override
+  String errorPriceTooHigh(int max) {
+    return 'لا يمكن أن يزيد السعر على $max ر.س';
+  }
+
+  @override
+  String get errorCapacityInvalid =>
+      'أدخل عددًا صحيحًا من الركاب، واحدًا على الأقل';
+
+  @override
+  String errorCapacityTooHigh(int max) {
+    return 'لا يمكن أن تزيد السعة على $max راكب';
+  }
+
+  @override
+  String get errorMapsUrl =>
+      'استخدم رابط مشاركة من خرائط Google يبدأ بـ https://maps.app.goo.gl/';
+
+  @override
+  String get errorEndBeforeStart =>
+      'يجب أن يكون وقت العودة بعد وقت الانطلاق في اليوم نفسه';
+
+  @override
+  String errorDurationTooShort(int minutes) {
+    return 'يجب ألا تقل مدة الرحلة عن $minutes دقيقة';
+  }
+
+  @override
+  String errorDurationTooLong(int hours) {
+    return 'يجب ألا تزيد مدة الرحلة على $hours ساعة';
+  }
+
+  @override
+  String get listSeparator => '، ';
+
+  @override
+  String get documentsTitle => 'المستندات';
+
+  @override
+  String get documentsReviewNote =>
+      'يراجع مشرفو MarineGo هذه المستندات يدويًا، وهذه ليست مراجعة حكومية رسمية.';
+
+  @override
+  String documentsFormatsHint(int maxMb) {
+    return 'ملفات PDF أو JPEG أو PNG بحجم $maxMb م.ب كحد أقصى. يجب رفع المستندات الأربعة قبل إرسال الإعلان للمراجعة.';
+  }
+
+  @override
+  String get documentsLockedNotice =>
+      'لا يمكن تغيير المستندات إلا عندما يكون الإعلان مسودة أو مرفوضًا. اسحبه من المراجعة، أو استعده كمسودة، لتغييرها.';
+
+  @override
+  String get documentsLoadFailed => 'تعذّر تحميل المستندات.';
+
+  @override
+  String get documentOwnerId => 'هوية المالك (الهوية الوطنية أو الإقامة)';
+
+  @override
+  String get documentCaptainLicense => 'رخصة القبطان';
+
+  @override
+  String get documentBoatLicense => 'رخصة القارب';
+
+  @override
+  String get documentBoatRegistration => 'تسجيل القارب';
+
+  @override
+  String get documentStatusFormatInvalid => 'صيغة غير صالحة – استبدله';
+
+  @override
+  String get documentStatusPendingReview => 'بانتظار المراجعة';
+
+  @override
+  String get documentStatusApproved => 'قبله المشرف';
+
+  @override
+  String get documentStatusRejected => 'لم يُقبل – استبدله';
+
+  @override
+  String get documentNotUploaded => 'لم يُرفع';
+
+  @override
+  String get documentUpload => 'رفع';
+
+  @override
+  String get documentReplace => 'استبدال';
+
+  @override
+  String get documentView => 'عرض';
+
+  @override
+  String get documentDownload => 'تنزيل';
+
+  @override
+  String get documentDelete => 'حذف';
+
+  @override
+  String get documentExpiryLabel =>
+      'تاريخ الانتهاء المكتوب على المستند (اختياري)';
+
+  @override
+  String get documentChooseExpiry => 'اختر التاريخ';
+
+  @override
+  String get documentReplaceNote =>
+      'سيحل الملف الجديد محل الملف الحالي وستتم مراجعته من جديد.';
+
+  @override
+  String documentExpires(String date) {
+    return 'ينتهي في $date';
+  }
+
+  @override
+  String documentUploadedOn(String date) {
+    return 'رُفع في $date';
+  }
+
+  @override
+  String get documentUploaded => 'رُفع المستند.';
+
+  @override
+  String get documentReplaced => 'استُبدل المستند، وستتم مراجعته من جديد.';
+
+  @override
+  String get documentDeleted => 'حُذف المستند.';
+
+  @override
+  String get documentSaved => 'حُفظ المستند.';
+
+  @override
+  String get confirmDocumentDeleteTitle => 'حذف هذا المستند؟';
+
+  @override
+  String confirmDocumentDeleteBody(String type) {
+    return 'سيُحذف الملف المرفوع لـ «$type» نهائيًا.';
+  }
+
+  @override
+  String missingDocumentsNotice(String documents) {
+    return 'ارفع هذه المستندات قبل إرسال الإعلان للمراجعة: $documents.';
+  }
+
+  @override
+  String get documentErrorEmpty => 'الملف فارغ.';
+
+  @override
+  String documentErrorTooLarge(int maxMb) {
+    return 'الملف كبير جدًا. الحد الأقصى $maxMb م.ب.';
+  }
+
+  @override
+  String get documentErrorUnsupported => 'يمكن رفع ملفات PDF وJPEG وPNG فقط.';
+
+  @override
+  String get documentErrorContentMismatch =>
+      'الملف تالف أو ليس ملف PDF أو JPEG أو PNG حقيقيًا.';
+
+  @override
+  String get documentErrorStorage =>
+      'تعذّر حفظ المستند حاليًا. يرجى المحاولة لاحقًا.';
+
+  @override
+  String get documentNotFound => 'هذا المستند لم يعد متاحًا.';
+
+  @override
+  String get documentPreviewUnavailable =>
+      'لا يمكن عرض هذه الصورة هنا. نزّلها لفتحها.';
+
+  @override
+  String fileSizeKb(int size) {
+    return '$size ك.ب';
+  }
+
+  @override
+  String fileSizeMb(String size) {
+    return '$size م.ب';
+  }
 }

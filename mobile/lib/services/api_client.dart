@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../models/listing_document.dart';
+import '../models/owner_listing.dart';
 import '../models/trip.dart';
 import '../models/user_profile.dart';
 
@@ -14,12 +17,15 @@ const apiBaseUrl = String.fromEnvironment(
 enum ServerStatus { connected, unavailable }
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.detail});
 
   final String message;
 
   /// The HTTP status from the server, or null when the server could not be reached.
   final int? statusCode;
+
+  /// The server's `detail` text for error responses, used to tell apart errors that share a status code.
+  final String? detail;
 
   @override
   String toString() => 'ApiException: $message';
@@ -30,10 +36,14 @@ class ApiClient {
     required this.baseUrl,
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 5),
+    this.uploadTimeout = const Duration(seconds: 60),
   }) : _httpClient = httpClient ?? http.Client();
 
   final String baseUrl;
   final Duration timeout;
+
+  /// Time allowed for sending or receiving a document file.
+  final Duration uploadTimeout;
   final http.Client _httpClient;
 
   Future<ServerStatus> checkHealth() async {
@@ -73,15 +83,91 @@ class ApiClient {
         idToken: idToken);
   }
 
+  Future<List<OwnerListing>> fetchOwnerListings(String idToken) {
+    return _parse('/owner/listings', (body) => [
+          for (final item in body as List) OwnerListing.fromJson(item as Map<String, dynamic>),
+        ], idToken: idToken);
+  }
+
+  Future<OwnerListing> fetchOwnerListing(String idToken, int id) {
+    return _parse('/owner/listings/$id', _listingFromJson, idToken: idToken);
+  }
+
+  Future<OwnerListing> createListing(String idToken, ListingDraft draft) {
+    return _parse('/owner/listings', _listingFromJson, idToken: idToken, method: 'POST', body: draft.toJson());
+  }
+
+  Future<OwnerListing> updateListing(String idToken, int id, ListingDraft draft) {
+    return _parse('/owner/listings/$id', _listingFromJson, idToken: idToken, method: 'PUT', body: draft.toJson());
+  }
+
+  /// Submits, withdraws, archives or restores a listing. Editing and deleting have their own methods.
+  Future<OwnerListing> changeListingStatus(String idToken, int id, ListingAction action) {
+    assert(action != ListingAction.edit && action != ListingAction.delete);
+    return _parse('/owner/listings/$id/${action.name}', _listingFromJson, idToken: idToken, method: 'POST');
+  }
+
+  Future<void> deleteListing(String idToken, int id) async {
+    await _send('/owner/listings/$id', idToken: idToken, method: 'DELETE');
+  }
+
+  Future<List<ListingDocument>> fetchListingDocuments(String idToken, int listingId) {
+    return _parse('/owner/listings/$listingId/documents', (body) => [
+          for (final item in body as List) ListingDocument.fromJson(item as Map<String, dynamic>),
+        ], idToken: idToken);
+  }
+
+  /// Sends the file itself as the request body. The server checks the content, not just the name or type.
+  Future<ListingDocument> uploadDocument(
+    String idToken,
+    int listingId,
+    DocumentType type,
+    PickedDocument file, {
+    DateTime? expiryDate,
+  }) async {
+    final query = expiryDate == null ? '' : '?expiry_date=${formatApiDate(expiryDate)}';
+    final path = '/owner/listings/$listingId/documents/${type.apiValue}';
+    final response = await _request(
+      'PUT',
+      '$path$query',
+      idToken: idToken,
+      headers: {'Content-Type': file.contentType, 'X-Document-Name': Uri.encodeComponent(file.name)},
+      body: file.bytes,
+      timeout: uploadTimeout,
+    );
+    try {
+      return ListingDocument.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+    } on Object {
+      throw ApiException('Unexpected response from $path');
+    }
+  }
+
+  Future<Uint8List> downloadDocument(String idToken, int listingId, DocumentType type) async {
+    final response = await _request(
+      'GET',
+      '/owner/listings/$listingId/documents/${type.apiValue}/file',
+      idToken: idToken,
+      timeout: uploadTimeout,
+    );
+    return response.bodyBytes;
+  }
+
+  Future<void> deleteDocument(String idToken, int listingId, DocumentType type) async {
+    await _request('DELETE', '/owner/listings/$listingId/documents/${type.apiValue}', idToken: idToken);
+  }
+
   static UserProfile _profileFromJson(Object? body) => UserProfile.fromJson(body as Map<String, dynamic>);
+
+  static OwnerListing _listingFromJson(Object? body) => OwnerListing.fromJson(body as Map<String, dynamic>);
 
   Future<T> _parse<T>(
     String path,
     T Function(Object? body) parse, {
     String? idToken,
+    String? method,
     Map<String, Object?>? body,
   }) async {
-    final json = await _send(path, idToken: idToken, body: body);
+    final json = await _send(path, idToken: idToken, method: method, body: body);
     try {
       return parse(json);
     } on FormatException catch (error) {
@@ -91,29 +177,66 @@ class ApiClient {
     }
   }
 
-  /// Sends a GET request, or a POST when [body] is given. The token is only sent when provided.
-  Future<Object?> _send(String path, {String? idToken, Map<String, Object?>? body}) async {
-    final url = Uri.parse('$baseUrl$path');
-    final headers = {
-      if (idToken != null) 'Authorization': 'Bearer $idToken',
-      if (body != null) 'Content-Type': 'application/json',
-    };
-    final http.Response response;
-    try {
-      final request = body == null
-          ? _httpClient.get(url, headers: headers)
-          : _httpClient.post(url, headers: headers, body: jsonEncode(body));
-      response = await request.timeout(timeout);
-    } on Exception {
-      throw ApiException('Server unreachable: $path');
-    }
-    if (response.statusCode != 200 && response.statusCode != 201) {
-      throw ApiException('HTTP ${response.statusCode} from $path', statusCode: response.statusCode);
+  /// Sends a request with [method], which defaults to GET, or POST when [body] is given.
+  /// The token is only sent when provided. Returns null for `204 No Content`.
+  Future<Object?> _send(String path, {String? idToken, String? method, Map<String, Object?>? body}) async {
+    final response = await _request(
+      method ?? (body == null ? 'GET' : 'POST'),
+      path,
+      idToken: idToken,
+      headers: {if (body != null) 'Content-Type': 'application/json'},
+      body: body == null ? null : jsonEncode(body),
+    );
+    if (response.statusCode == 204) {
+      return null;
     }
     try {
       return jsonDecode(utf8.decode(response.bodyBytes));
     } on FormatException {
       throw ApiException('Invalid JSON from $path');
+    }
+  }
+
+  /// Sends the request and returns the response if it succeeded (200, 201 or 204), otherwise throws.
+  Future<http.Response> _request(
+    String method,
+    String path, {
+    String? idToken,
+    Map<String, String> headers = const {},
+    Object? body,
+    Duration? timeout,
+  }) async {
+    final url = Uri.parse('$baseUrl$path');
+    final allHeaders = {...headers, if (idToken != null) 'Authorization': 'Bearer $idToken'};
+    final http.Response response;
+    try {
+      final request = switch (method) {
+        'GET' => _httpClient.get(url, headers: allHeaders),
+        'POST' => _httpClient.post(url, headers: allHeaders, body: body),
+        'PUT' => _httpClient.put(url, headers: allHeaders, body: body),
+        'DELETE' => _httpClient.delete(url, headers: allHeaders),
+        final other => throw ArgumentError.value(other, 'method'),
+      };
+      response = await request.timeout(timeout ?? this.timeout);
+    } on Exception {
+      throw ApiException('Server unreachable: $path');
+    }
+    if (const {200, 201, 204}.contains(response.statusCode)) {
+      return response;
+    }
+    throw ApiException(
+      'HTTP ${response.statusCode} from $path',
+      statusCode: response.statusCode,
+      detail: _errorDetail(response),
+    );
+  }
+
+  static String? _errorDetail(http.Response response) {
+    try {
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      return body is Map && body['detail'] is String ? body['detail'] as String : null;
+    } on FormatException {
+      return null;
     }
   }
 }

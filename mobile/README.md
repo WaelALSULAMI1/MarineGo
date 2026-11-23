@@ -66,7 +66,12 @@ flutter test
 - Personalized greeting: once the profile is loaded from `GET /me`, the browse screen greets the user by first name ("أهلاً، محمد 👋" / "Welcome, Mohammed 👋"). It follows the selected language and disappears as soon as the user signs out.
 - Form checks before anything is sent: a valid email address (spaces around it are removed), a password of 8 to 128 characters with at least one letter and one number for new accounts, a matching confirmation, and names of 2 to 150 characters made of letters in any script (Arabic, English, accents and diacritics) with spaces, hyphens, apostrophes and periods; business names may also contain digits. Names are trimmed and repeated spaces are collapsed, and the backend applies the same rules again. Sign-in only checks that a password was entered. Firebase errors are shown as translated messages; a wrong password and an unknown email give the same message.
 
-The app contains no trip data of its own: if the backend is down, no trips are shown. During development, the database's six showcase trips (see [database/README.md](../database/README.md)) are marked "Showcase" and cannot be booked. Booking, payment, live weather, listing management and document review are not implemented yet; the booking button is disabled and those areas are labelled as coming in a later release. The role sections only change what is displayed; the backend checks the token and role on every request. Times are shown in Saudi Arabia local time.
+- Boat owner dashboard (Issue #6): opened automatically after a boat owner signs in or completes sign-up, from the dashboard icon in the browse screen's top bar, or from the account screen. It greets the owner, shows the business name, counts of all listings and of each status, and the owner's listings from `GET /owner/listings`, with loading, empty and error states and pull-to-refresh.
+- Listing form: create and edit listings with title, optional English title, trip type, description and optional English description, how the trip is sold (shared seats priced per person, or full charter priced for the whole boat), price, capacity, optional boat details, departure marina with optional English name and Google Maps link, usual departure and return time, and an optional illustrative cover photo chosen from the bundled photos. Each field is checked in the app with the same rules the server applies (Arabic-Indic digits are accepted for numbers), errors are shown in the selected language, and the save button cannot send twice.
+- Listing page: status with an explanation, the listing details, and only the actions the server allows for its status (edit, submit for review, withdraw, archive, restore, delete draft). Submitting, archiving and deleting ask for confirmation. Showcase listings are read-only. Owners cannot approve their own listings; administrator review is Issue #7.
+- Listing documents: the listing page has a Documents card with the four required documents (owner ID, captain licence, boat licence, boat registration). Owners pick a PDF, JPEG or PNG file (up to 5 MB) from the device, the app checks the size and the file's own content before sending it, asks for an optional expiry date, and shows progress while uploading. Each document shows its file name, size, upload and expiry dates and review status, with replace, delete (confirmed), download (saved through the system save dialog) and, for images, an in-app preview. Changes are only offered while the listing is a draft or rejected, and the listing explains which documents are still missing before it can be submitted. Downloads use the signed-in owner's token; there are no public document links.
+
+The app contains no trip data of its own: if the backend is down, no trips are shown. During development, the database's six showcase trips (see [database/README.md](../database/README.md)) are marked "Showcase" and cannot be booked. Booking, payment, live weather, photo uploads and the administrator document review are not implemented yet; the booking button is disabled and those areas are labelled as coming in a later release. The role sections only change what is displayed; the backend checks the token and role on every request. Times are shown in Saudi Arabia local time.
 
 ## Structure
 
@@ -76,13 +81,16 @@ lib/
 ├── app.dart              # MaterialApp, theme and language state
 ├── l10n/                 # ARB translations, generated AppLocalizations and formatters
 ├── theme/app_theme.dart  # Colours, spacing and theme from the CPIT498 design
-├── models/               # Trip and user profile data parsed from API JSON
+├── models/               # Trip, owner listing and user profile data parsed from API JSON
 ├── services/
-│   ├── api_client.dart       # Backend requests (trips, profile, role summaries)
-│   ├── auth_service.dart     # Firebase Authentication setup and error codes
-│   ├── auth_controller.dart  # Session state: signed out, profile setup, signed in
-│   └── validators.dart       # Email, password and name rules
-├── screens/              # Home (browse), trip details, account and sign-in/sign-up forms
+│   ├── api_client.dart          # Backend requests (trips, profile, role summaries, owner listings)
+│   ├── auth_service.dart        # Firebase Authentication setup and error codes
+│   ├── auth_controller.dart     # Session state: signed out, profile setup, signed in
+│   ├── validators.dart          # Email, password and name rules
+│   ├── listing_validators.dart  # Listing field rules, matching backend/app/listings.py
+│   └── document_files.dart      # File picking, saving and PDF/JPEG/PNG checks for listing documents
+├── screens/              # Home (browse), trip details, account, sign-in/sign-up, owner dashboard,
+│                         # owner listing page and listing form
 └── widgets/              # Reusable widgets
 assets/images/            # Trip photos (sources in docs/image-sources.md)
 ```
@@ -97,6 +105,7 @@ To add or change text, edit `lib/l10n/app_en.arb` and `lib/l10n/app_ar.arb`, the
 | flutter_localizations | Flutter's official localization support | BSD-3-Clause |
 | intl | Message formatting and plurals for generated localizations | BSD-3-Clause |
 | http | HTTP client for the backend API | BSD-3-Clause |
+| file_picker | Choose document files on the device and save downloaded ones (Android, web, Windows) | MIT |
 | url_launcher | Opens Google Maps links | BSD-3-Clause |
 | firebase_core, firebase_auth | Firebase Authentication (official FlutterFire plugins) | BSD-3-Clause |
 | flutter_lints (dev) | Recommended lint rules | BSD-3-Clause |

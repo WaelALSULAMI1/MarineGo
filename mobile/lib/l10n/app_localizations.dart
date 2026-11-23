@@ -692,11 +692,23 @@ abstract class AppLocalizations {
   /// **'Rejected'**
   String get listingsRejected;
 
-  /// No description provided for @ownerToolsComingSoon.
+  /// No description provided for @listingsArchived.
   ///
   /// In en, this message translates to:
-  /// **'Creating and managing listings will be added in a later release.'**
-  String get ownerToolsComingSoon;
+  /// **'Archived'**
+  String get listingsArchived;
+
+  /// No description provided for @listingsTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'All listings'**
+  String get listingsTotal;
+
+  /// No description provided for @openOwnerDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage my listings'**
+  String get openOwnerDashboard;
 
   /// No description provided for @adminAreaTitle.
   ///
@@ -853,6 +865,852 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again later.'**
   String get authErrorUnavailable;
+
+  /// No description provided for @ownerDashboardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner dashboard'**
+  String get ownerDashboardTitle;
+
+  /// No description provided for @ownerOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is for boat owners'**
+  String get ownerOnlyTitle;
+
+  /// No description provided for @ownerOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with a boat owner account to manage trip listings.'**
+  String get ownerOnlyHint;
+
+  /// No description provided for @backToTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to trips'**
+  String get backToTrips;
+
+  /// No description provided for @myListings.
+  ///
+  /// In en, this message translates to:
+  /// **'My listings'**
+  String get myListings;
+
+  /// No description provided for @newListing.
+  ///
+  /// In en, this message translates to:
+  /// **'New listing'**
+  String get newListing;
+
+  /// No description provided for @loadingListings.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your listings...'**
+  String get loadingListings;
+
+  /// No description provided for @listingsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your listings'**
+  String get listingsLoadFailed;
+
+  /// No description provided for @noListingsYet.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no listings yet'**
+  String get noListingsYet;
+
+  /// No description provided for @noListingsYetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your first trip listing. It stays a private draft until you submit it for review.'**
+  String get noListingsYetHint;
+
+  /// No description provided for @createFirstListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a listing'**
+  String get createFirstListing;
+
+  /// No description provided for @statusDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get statusDraft;
+
+  /// No description provided for @statusPendingReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending review'**
+  String get statusPendingReview;
+
+  /// No description provided for @statusApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get statusApproved;
+
+  /// No description provided for @statusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get statusRejected;
+
+  /// No description provided for @statusArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get statusArchived;
+
+  /// No description provided for @statusDraftHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see this draft. Submit it for review when it is ready.'**
+  String get statusDraftHint;
+
+  /// No description provided for @statusPendingReviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A MarineGo administrator will review this listing. Customers cannot see it yet. Withdraw it if you need to make changes.'**
+  String get statusPendingReviewHint;
+
+  /// No description provided for @statusApprovedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved by a MarineGo administrator and visible to customers. Approved listings cannot be edited; archive it to remove it from the app.'**
+  String get statusApprovedHint;
+
+  /// No description provided for @statusRejectedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator did not approve this listing. Update it, then submit it again.'**
+  String get statusRejectedHint;
+
+  /// No description provided for @statusArchivedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived listings are hidden from customers. Restore it as a draft to use it again; it will need a new review.'**
+  String get statusArchivedHint;
+
+  /// No description provided for @listingStatusTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing status'**
+  String get listingStatusTitle;
+
+  /// No description provided for @listingIncompleteNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This listing is missing details customers need. Edit it before submitting it for review.'**
+  String get listingIncompleteNotice;
+
+  /// No description provided for @showcaseReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Showcase listings are demonstration content and cannot be changed.'**
+  String get showcaseReadOnly;
+
+  /// No description provided for @lastUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated {date}'**
+  String lastUpdated(String date);
+
+  /// No description provided for @englishVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'English version'**
+  String get englishVersion;
+
+  /// No description provided for @boatDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'About the boat'**
+  String get boatDetailsTitle;
+
+  /// No description provided for @scheduleNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get scheduleNotSet;
+
+  /// No description provided for @bookingShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared seats'**
+  String get bookingShared;
+
+  /// No description provided for @bookingFullCharter.
+  ///
+  /// In en, this message translates to:
+  /// **'Full charter'**
+  String get bookingFullCharter;
+
+  /// No description provided for @bookingSharedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Customers book individual seats. The price is per person.'**
+  String get bookingSharedHint;
+
+  /// No description provided for @bookingFullCharterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One customer books the whole boat. The price is for the whole trip.'**
+  String get bookingFullCharterHint;
+
+  /// No description provided for @pricePerPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'per person'**
+  String get pricePerPerson;
+
+  /// No description provided for @pricePerTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'for the whole boat'**
+  String get pricePerTrip;
+
+  /// No description provided for @priceWithUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} {unit}'**
+  String priceWithUnit(String price, String unit);
+
+  /// No description provided for @createListingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New trip listing'**
+  String get createListingTitle;
+
+  /// No description provided for @editListingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit listing'**
+  String get editListingTitle;
+
+  /// No description provided for @draftSaveNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving keeps the listing as a private draft. Customers see it only after you submit it for review and an administrator approves it.'**
+  String get draftSaveNote;
+
+  /// No description provided for @sectionBasics.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip information'**
+  String get sectionBasics;
+
+  /// No description provided for @sectionBoatPricing.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat, price and capacity'**
+  String get sectionBoatPricing;
+
+  /// No description provided for @sectionMarinaSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Marina and schedule'**
+  String get sectionMarinaSchedule;
+
+  /// No description provided for @sectionCoverPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover photo'**
+  String get sectionCoverPhoto;
+
+  /// No description provided for @listingTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip title'**
+  String get listingTitleLabel;
+
+  /// No description provided for @titleEnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'English title (optional)'**
+  String get titleEnLabel;
+
+  /// No description provided for @tripTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip type'**
+  String get tripTypeLabel;
+
+  /// No description provided for @descriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get descriptionLabel;
+
+  /// No description provided for @descriptionHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'What customers will do and what is included.'**
+  String get descriptionHelper;
+
+  /// No description provided for @descriptionEnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'English description (optional)'**
+  String get descriptionEnLabel;
+
+  /// No description provided for @bookingTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'How the trip is sold'**
+  String get bookingTypeLabel;
+
+  /// No description provided for @priceFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Price (SAR)'**
+  String get priceFieldLabel;
+
+  /// No description provided for @capacityFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Passenger capacity'**
+  String get capacityFieldLabel;
+
+  /// No description provided for @boatDetailsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat details (optional)'**
+  String get boatDetailsLabel;
+
+  /// No description provided for @boatDetailsHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'For example the boat type and length, facilities and safety equipment on board.'**
+  String get boatDetailsHelper;
+
+  /// No description provided for @marinaLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Departure marina'**
+  String get marinaLabel;
+
+  /// No description provided for @marinaEnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Marina name in English (optional)'**
+  String get marinaEnLabel;
+
+  /// No description provided for @mapsUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Maps link (optional)'**
+  String get mapsUrlLabel;
+
+  /// No description provided for @mapsUrlHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Share link starting with https://maps.app.goo.gl/'**
+  String get mapsUrlHelper;
+
+  /// No description provided for @departureTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Departs'**
+  String get departureTimeLabel;
+
+  /// No description provided for @returnTimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Returns'**
+  String get returnTimeLabel;
+
+  /// No description provided for @chooseTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get chooseTime;
+
+  /// No description provided for @scheduleHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Usual daily schedule in Saudi Arabia time (UTC+3), returning the same day. The trip date is chosen when booking.'**
+  String get scheduleHelper;
+
+  /// No description provided for @coverPhotoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'These are illustrative stock photos and do not show your boat. Uploading your own photos will be added later.'**
+  String get coverPhotoNote;
+
+  /// No description provided for @noCoverPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo'**
+  String get noCoverPhoto;
+
+  /// No description provided for @coverPhotoNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo {number}'**
+  String coverPhotoNumber(int number);
+
+  /// No description provided for @saveDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Save draft'**
+  String get saveDraft;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get saveChanges;
+
+  /// No description provided for @listingSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing saved as a draft.'**
+  String get listingSaved;
+
+  /// No description provided for @formHasErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Some fields need your attention. Check the messages above.'**
+  String get formHasErrors;
+
+  /// No description provided for @actionEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get actionEdit;
+
+  /// No description provided for @actionSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for review'**
+  String get actionSubmit;
+
+  /// No description provided for @actionWithdraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw from review'**
+  String get actionWithdraw;
+
+  /// No description provided for @actionArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get actionArchive;
+
+  /// No description provided for @actionRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore as draft'**
+  String get actionRestore;
+
+  /// No description provided for @actionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete draft'**
+  String get actionDelete;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @confirmSubmitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for review?'**
+  String get confirmSubmitTitle;
+
+  /// No description provided for @confirmSubmitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A MarineGo administrator will review the listing. You cannot edit it during the review unless you withdraw it.'**
+  String get confirmSubmitBody;
+
+  /// No description provided for @confirmArchiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive this listing?'**
+  String get confirmArchiveTitle;
+
+  /// No description provided for @confirmArchiveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Customers will no longer see it. You can restore it later as a draft, which must be reviewed again.'**
+  String get confirmArchiveBody;
+
+  /// No description provided for @confirmDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this draft?'**
+  String get confirmDeleteTitle;
+
+  /// No description provided for @confirmDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The draft will be deleted permanently. This cannot be undone.'**
+  String get confirmDeleteBody;
+
+  /// No description provided for @listingSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing submitted for review.'**
+  String get listingSubmitted;
+
+  /// No description provided for @listingWithdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing moved back to drafts.'**
+  String get listingWithdrawn;
+
+  /// No description provided for @listingArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing archived.'**
+  String get listingArchived;
+
+  /// No description provided for @listingRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Listing restored as a draft.'**
+  String get listingRestored;
+
+  /// No description provided for @listingDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft deleted.'**
+  String get listingDeleted;
+
+  /// No description provided for @listingNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This listing no longer exists.'**
+  String get listingNotFound;
+
+  /// No description provided for @listingActionConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This action is not available for the listing\'s current status. The listing has been refreshed.'**
+  String get listingActionConflict;
+
+  /// No description provided for @listingHasBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'This listing has bookings and cannot be deleted. Archive it instead.'**
+  String get listingHasBookings;
+
+  /// No description provided for @listingRejectedByServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept some of the values. Check the form and try again.'**
+  String get listingRejectedByServer;
+
+  /// No description provided for @errorTextNeedsLetters.
+  ///
+  /// In en, this message translates to:
+  /// **'Must contain letters'**
+  String get errorTextNeedsLetters;
+
+  /// No description provided for @errorInvalidCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'Contains characters that are not allowed'**
+  String get errorInvalidCharacters;
+
+  /// No description provided for @errorPriceInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a price greater than 0, with at most 2 decimal places'**
+  String get errorPriceInvalid;
+
+  /// No description provided for @errorPriceTooHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'The price cannot be more than {max} SAR'**
+  String errorPriceTooHigh(int max);
+
+  /// No description provided for @errorCapacityInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number of passengers, at least 1'**
+  String get errorCapacityInvalid;
+
+  /// No description provided for @errorCapacityTooHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Capacity cannot be more than {max} passengers'**
+  String errorCapacityTooHigh(int max);
+
+  /// No description provided for @errorMapsUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a Google Maps share link starting with https://maps.app.goo.gl/'**
+  String get errorMapsUrl;
+
+  /// No description provided for @errorEndBeforeStart.
+  ///
+  /// In en, this message translates to:
+  /// **'The return time must be later than the departure time on the same day'**
+  String get errorEndBeforeStart;
+
+  /// No description provided for @errorDurationTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'The trip must last at least {minutes} minutes'**
+  String errorDurationTooShort(int minutes);
+
+  /// No description provided for @errorDurationTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The trip cannot last more than {hours} hours'**
+  String errorDurationTooLong(int hours);
+
+  /// No description provided for @listSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get listSeparator;
+
+  /// No description provided for @documentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get documentsTitle;
+
+  /// No description provided for @documentsReviewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'MarineGo administrators review these documents manually. This is not an official government verification.'**
+  String get documentsReviewNote;
+
+  /// No description provided for @documentsFormatsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF, JPEG or PNG files up to {maxMb} MB. All four documents are needed before submitting for review.'**
+  String documentsFormatsHint(int maxMb);
+
+  /// No description provided for @documentsLockedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents can only be changed while the listing is a draft or rejected. Withdraw it from review, or restore it as a draft, to change them.'**
+  String get documentsLockedNotice;
+
+  /// No description provided for @documentsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the documents.'**
+  String get documentsLoadFailed;
+
+  /// No description provided for @documentOwnerId.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner ID (national ID or Iqama)'**
+  String get documentOwnerId;
+
+  /// No description provided for @documentCaptainLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Captain licence'**
+  String get documentCaptainLicense;
+
+  /// No description provided for @documentBoatLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat licence'**
+  String get documentBoatLicense;
+
+  /// No description provided for @documentBoatRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat registration'**
+  String get documentBoatRegistration;
+
+  /// No description provided for @documentStatusFormatInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid format – replace it'**
+  String get documentStatusFormatInvalid;
+
+  /// No description provided for @documentStatusPendingReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting review'**
+  String get documentStatusPendingReview;
+
+  /// No description provided for @documentStatusApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted by an administrator'**
+  String get documentStatusApproved;
+
+  /// No description provided for @documentStatusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not accepted – replace it'**
+  String get documentStatusRejected;
+
+  /// No description provided for @documentNotUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not uploaded'**
+  String get documentNotUploaded;
+
+  /// No description provided for @documentUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get documentUpload;
+
+  /// No description provided for @documentReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get documentReplace;
+
+  /// No description provided for @documentView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get documentView;
+
+  /// No description provided for @documentDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get documentDownload;
+
+  /// No description provided for @documentDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get documentDelete;
+
+  /// No description provided for @documentExpiryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date on the document (optional)'**
+  String get documentExpiryLabel;
+
+  /// No description provided for @documentChooseExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date'**
+  String get documentChooseExpiry;
+
+  /// No description provided for @documentReplaceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The new file replaces the current one and will be reviewed again.'**
+  String get documentReplaceNote;
+
+  /// No description provided for @documentExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String documentExpires(String date);
+
+  /// No description provided for @documentUploadedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded {date}'**
+  String documentUploadedOn(String date);
+
+  /// No description provided for @documentUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Document uploaded.'**
+  String get documentUploaded;
+
+  /// No description provided for @documentReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Document replaced. It will be reviewed again.'**
+  String get documentReplaced;
+
+  /// No description provided for @documentDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Document deleted.'**
+  String get documentDeleted;
+
+  /// No description provided for @documentSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Document saved.'**
+  String get documentSaved;
+
+  /// No description provided for @confirmDocumentDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this document?'**
+  String get confirmDocumentDeleteTitle;
+
+  /// No description provided for @confirmDocumentDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The uploaded file for \"{type}\" will be deleted permanently.'**
+  String confirmDocumentDeleteBody(String type);
+
+  /// No description provided for @missingDocumentsNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload these documents before submitting for review: {documents}.'**
+  String missingDocumentsNotice(String documents);
+
+  /// No description provided for @documentErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is empty.'**
+  String get documentErrorEmpty;
+
+  /// No description provided for @documentErrorTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is too large. The maximum size is {maxMb} MB.'**
+  String documentErrorTooLarge(int maxMb);
+
+  /// No description provided for @documentErrorUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Only PDF, JPEG and PNG files can be uploaded.'**
+  String get documentErrorUnsupported;
+
+  /// No description provided for @documentErrorContentMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is damaged or is not really a PDF, JPEG or PNG file.'**
+  String get documentErrorContentMismatch;
+
+  /// No description provided for @documentErrorStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'The document could not be stored right now. Please try again later.'**
+  String get documentErrorStorage;
+
+  /// No description provided for @documentNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This document is no longer available.'**
+  String get documentNotFound;
+
+  /// No description provided for @documentPreviewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This image cannot be shown here. Download it to open it.'**
+  String get documentPreviewUnavailable;
+
+  /// No description provided for @fileSizeKb.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} KB'**
+  String fileSizeKb(int size);
+
+  /// No description provided for @fileSizeMb.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String fileSizeMb(String size);
 }
 
 class _AppLocalizationsDelegate

@@ -46,7 +46,21 @@ def test_preflight_allows_authenticated_post(client: TestClient) -> None:
     assert response.headers[ALLOW_ORIGIN] == "http://localhost:5000"
 
 
-@pytest.mark.parametrize("method", ["PUT", "PATCH", "DELETE"])
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_preflight_allows_owner_listing_changes(client: TestClient, method: str) -> None:
+    response = client.options(
+        "/owner/listings/1",
+        headers={
+            "Origin": "http://localhost:5000",
+            "Access-Control-Request-Method": method,
+            "Access-Control-Request-Headers": "authorization, content-type",
+        },
+    )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("method", ["PATCH", "TRACE"])
 def test_preflight_rejects_other_methods(client: TestClient, method: str) -> None:
     response = client.options(
         "/me",

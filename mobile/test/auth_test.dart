@@ -532,10 +532,12 @@ void main() {
         'role': 'boat_owner',
         'business_name': 'Red Sea Boats',
       });
-      expect(find.text(arabic.ownerAreaTitle), findsOneWidget);
+      // A new boat owner continues straight to the owner dashboard.
+      expect(find.text(arabic.ownerDashboardTitle), findsOneWidget);
+      expect(find.text('Red Sea Boats'), findsOneWidget);
       expect(find.text(arabic.operatorNotVerified), findsOneWidget);
       expect(find.text(arabic.operatorVerified), findsNothing);
-      expect(find.text(arabic.ownerToolsComingSoon), findsOneWidget);
+      expect(find.text(arabic.noListingsYet), findsOneWidget);
     });
 
     testWidgets('switching back to customer drops the business name', (tester) async {
@@ -597,7 +599,7 @@ void main() {
         'role': 'boat_owner',
         'business_name': 'Red Sea Boats',
       });
-      expect(find.text(arabic.ownerAreaTitle), findsOneWidget);
+      expect(find.text(arabic.ownerDashboardTitle), findsOneWidget);
     });
 
     testWidgets('a profile stored by an earlier attempt is loaded instead of reported as an error', (tester) async {

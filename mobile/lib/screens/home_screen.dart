@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/trip.dart';
+import '../models/user_profile.dart';
 import '../services/api_client.dart';
 import '../services/auth_controller.dart';
 import '../theme/app_theme.dart';
@@ -12,6 +13,7 @@ import '../widgets/notice_banner.dart';
 import '../widgets/status_message.dart';
 import '../widgets/trip_card.dart';
 import 'account_screen.dart';
+import 'owner_dashboard_screen.dart';
 import 'trip_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -72,6 +74,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openDashboard() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => OwnerDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -86,6 +96,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          ListenableBuilder(
+            listenable: widget.auth,
+            builder: (context, _) => widget.auth.profile?.role == UserRole.boatOwner
+                ? IconButton(
+                    tooltip: l10n.ownerDashboardTitle,
+                    color: Colors.white,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.dashboard_outlined),
+                    onPressed: _openDashboard,
+                  )
+                : const SizedBox.shrink(),
+          ),
           ListenableBuilder(
             listenable: widget.auth,
             // Guests get a labelled sign-in button. Everyone else, including a session that is still

@@ -29,6 +29,37 @@ enum TripCategory {
       };
 }
 
+/// How a trip is sold. Uses the same values as `bookings.booking_type` on the server.
+/// Null for listings created before owners could choose it, including the showcase trips.
+enum BookingType {
+  shared('shared'),
+  fullCharter('full_charter');
+
+  const BookingType(this.apiValue);
+
+  final String apiValue;
+
+  static BookingType? fromApi(String? value) {
+    if (value == null) {
+      return null;
+    }
+    return values.firstWhere(
+      (type) => type.apiValue == value,
+      orElse: () => throw FormatException('Unknown booking type: $value'),
+    );
+  }
+
+  String label(AppLocalizations l10n) => switch (this) {
+        BookingType.shared => l10n.bookingShared,
+        BookingType.fullCharter => l10n.bookingFullCharter,
+      };
+
+  String priceUnit(AppLocalizations l10n) => switch (this) {
+        BookingType.shared => l10n.pricePerPerson,
+        BookingType.fullCharter => l10n.pricePerTrip,
+      };
+}
+
 String localized(String primary, String? english, String languageCode) {
   return languageCode == 'en' && english != null ? english : primary;
 }
@@ -44,6 +75,7 @@ class Trip {
         title = json['title'] as String,
         titleEn = json['title_en'] as String?,
         category = TripCategory.fromApi(json['trip_type'] as String),
+        bookingType = BookingType.fromApi(json['booking_type'] as String?),
         priceSar = num.parse(json['price_sar'] as String),
         capacity = json['capacity'] as int,
         marinaName = json['marina_name'] as String,
@@ -58,6 +90,7 @@ class Trip {
   final String title;
   final String? titleEn;
   final TripCategory category;
+  final BookingType? bookingType;
   final num priceSar;
   final int capacity;
   final String marinaName;
@@ -86,6 +119,7 @@ class TripDetails extends Trip {
   TripDetails.fromJson(super.json)
       : description = json['description'] as String?,
         descriptionEn = json['description_en'] as String?,
+        boatDetails = json['boat_details'] as String?,
         operatorName = json['operator_name'] as String,
         operatorNameEn = json['operator_name_en'] as String?,
         marinaMapsUrl = json['marina_maps_url'] as String?,
@@ -93,6 +127,7 @@ class TripDetails extends Trip {
 
   final String? description;
   final String? descriptionEn;
+  final String? boatDetails;
   final String operatorName;
   final String? operatorNameEn;
   final String? marinaMapsUrl;

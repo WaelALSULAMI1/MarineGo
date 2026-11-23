@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -269,11 +270,28 @@ class FakeBackend {
   Completer<void>? responseGate;
   final createdProfiles = <Map<String, dynamic>>[];
 
-  late final client = ApiClient(baseUrl: testBaseUrl, httpClient: MockClient(_handle));
+  late final client = ApiClient(baseUrl: testBaseUrl, httpClient: MockClient(handle));
 
-  Future<http.Response> _handle(http.Request request) async {
+  /// The signed-in owner's listings, newest first, as `GET /owner/listings` returns them.
+  final ownerListings = <Map<String, dynamic>>[];
+
+  /// Bodies sent to create (`POST`) or edit (`PUT`) a listing.
+  final listingBodies = <Map<String, dynamic>>[];
+
+  /// Every owner listing request as "METHOD /path".
+  final listingRequests = <String>[];
+
+  /// Error status for `GET /owner/listings` only.
+  int? listingsStatus;
+
+  /// Error status and detail for every listing change (create, edit, status actions, delete).
+  int? changeStatus;
+  String? changeDetail;
+  var _nextListingId = 100;
+
+  Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
-    if (!['/me', '/owner/summary', '/admin/summary'].contains(path)) {
+    if (!['/me', '/owner/summary', '/admin/summary'].contains(path) && !path.startsWith('/owner/listings')) {
       return tripRoutes(request);
     }
     await responseGate?.future;
@@ -307,6 +325,11 @@ class FakeBackend {
           ? jsonResponse({'detail': 'Profile not found'}, 404)
           : jsonResponse({'detail': 'Complete your MarineGo profile first'}, 403);
     }
+    if (path.startsWith('/owner/listings')) {
+      return current['role'] == 'boat_owner'
+          ? _listingRoutes(request)
+          : jsonResponse({'detail': 'You do not have permission for this action'}, 403);
+    }
     return switch (path) {
       '/me' => jsonResponse({...current, 'email_verified': current['email_verified'] == true || emailVerified}),
       '/owner/summary' when current['role'] == 'boat_owner' => jsonResponse({
@@ -322,6 +345,226 @@ class FakeBackend {
       _ => jsonResponse({'detail': 'You do not have permission for this action'}, 403),
     };
   }
+
+  /// Mirrors backend/app/routers/owner.py: unknown IDs are 404, actions outside the allowed ones are 409.
+  http.Response _listingRoutes(http.Request request) {
+    final method = request.method;
+    final segments = request.url.pathSegments;
+    listingRequests.add('$method ${request.url.path}');
+    if (method != 'GET' && changeStatus != null) {
+      return jsonResponse({'detail': changeDetail ?? 'error'}, changeStatus!);
+    }
+    if (segments.length == 2) {
+      if (method == 'GET') {
+        return listingsStatus == null ? jsonResponse(ownerListings) : jsonResponse({'detail': 'error'}, listingsStatus!);
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      listingBodies.add(body);
+      // Like the server, a new listing has every required document missing.
+      final created = withMissingDocuments(listingFromBody(_nextListingId++, body), allDocumentTypes);
+      ownerListings.insert(0, created);
+      return jsonResponse(created, 201);
+    }
+    final id = int.parse(segments[2]);
+    final index = ownerListings.indexWhere((listing) => listing['id'] == id);
+    if (index < 0) {
+      return jsonResponse({'detail': 'Listing not found'}, 404);
+    }
+    final listing = ownerListings[index];
+    final allowed = listing['allowed_actions'] as List;
+    const wrongStatus = {'detail': "This action is not allowed for the listing's current status"};
+    if (segments.length > 3 && segments[3] == 'documents') {
+      return _documentRoutes(request, index, segments.length > 4 ? segments[4] : null);
+    }
+    if (segments.length == 4) {
+      final action = segments[3];
+      if (!allowed.contains(action)) {
+        return jsonResponse(wrongStatus, 409);
+      }
+      const targets = {'submit': 'pending_review', 'withdraw': 'draft', 'archive': 'archived', 'restore': 'draft'};
+      return jsonResponse(ownerListings[index] = withListingStatus(listing, targets[action]!));
+    }
+    switch (method) {
+      case 'PUT':
+        if (!allowed.contains('edit')) {
+          return jsonResponse(wrongStatus, 409);
+        }
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        listingBodies.add(body);
+        final missing = (listing['missing_documents'] as List).cast<String>();
+        return jsonResponse(ownerListings[index] = withMissingDocuments(listingFromBody(id, body), missing));
+      case 'DELETE':
+        if (!allowed.contains('delete')) {
+          return jsonResponse(wrongStatus, 409);
+        }
+        ownerListings.removeAt(index);
+        return http.Response('', 204);
+      default:
+        return jsonResponse(listing);
+    }
+  }
+
+  /// Documents per listing ID and type, as `GET /owner/listings/{id}/documents` returns them.
+  final listingDocuments = <int, Map<String, Map<String, dynamic>>>{};
+
+  /// File contents per "listingId/type".
+  final documentFiles = <String, Uint8List>{};
+
+  /// Each upload: the type, the request headers and the query parameters.
+  final documentUploads = <(String, Map<String, String>, Map<String, String>)>[];
+
+  /// Mirrors backend/app/routers/documents.py: changes only while the listing can be edited.
+  http.Response _documentRoutes(http.Request request, int index, String? type) {
+    final listing = ownerListings[index];
+    final id = listing['id'] as int;
+    final documents = listingDocuments.putIfAbsent(id, () => {});
+    if (type == null) {
+      return jsonResponse([
+        for (final kind in allDocumentTypes)
+          if (documents[kind] != null) documents[kind]!,
+      ]);
+    }
+    if (request.method == 'GET') {
+      final bytes = documentFiles['$id/$type'];
+      return bytes == null
+          ? jsonResponse({'detail': 'Document not found'}, 404)
+          : http.Response.bytes(bytes, 200, headers: {'content-type': documents[type]!['content_type'] as String});
+    }
+    if (!(listing['allowed_actions'] as List).contains('edit')) {
+      return jsonResponse({'detail': 'Documents can only be changed while the listing is a draft or rejected'}, 409);
+    }
+    final missing = (listing['missing_documents'] as List).cast<String>().toList();
+    if (request.method == 'DELETE') {
+      if (documents.remove(type) == null) {
+        return jsonResponse({'detail': 'Document not found'}, 404);
+      }
+      documentFiles.remove('$id/$type');
+      ownerListings[index] = withMissingDocuments(listing, [...missing, type]);
+      return http.Response('', 204);
+    }
+    documentUploads.add((type, request.headers, request.url.queryParameters));
+    final replaced = documents.containsKey(type);
+    documents[type] = documentJson(
+      type: type,
+      fileName: Uri.decodeComponent(request.headers['X-Document-Name'] ?? '$type.pdf'),
+      contentType: request.headers['Content-Type']!,
+      size: request.bodyBytes.length,
+      expiryDate: request.url.queryParameters['expiry_date'],
+    );
+    documentFiles['$id/$type'] = request.bodyBytes;
+    ownerListings[index] = withMissingDocuments(listing, missing..remove(type));
+    return jsonResponse(documents[type]!, replaced ? 200 : 201);
+  }
+}
+
+const allDocumentTypes = ['owner_id', 'captain_license', 'boat_license', 'boat_registration'];
+
+/// Server rules from backend/app/listings.py. Submitting needs every required document.
+List<String> allowedListingActions(String status, {bool isShowcase = false, bool complete = true}) {
+  if (isShowcase) {
+    return [];
+  }
+  final actions = switch (status) {
+    'draft' => ['edit', 'submit', 'archive', 'delete'],
+    'pending_review' => ['withdraw', 'archive'],
+    'approved' => ['archive'],
+    'rejected' => ['edit', 'submit', 'archive'],
+    _ => ['restore'],
+  };
+  return complete ? actions : actions.where((action) => action != 'submit').toList();
+}
+
+Map<String, dynamic> _withActions(Map<String, dynamic> listing) {
+  return {
+    ...listing,
+    'allowed_actions': allowedListingActions(
+      listing['status'] as String,
+      isShowcase: listing['is_showcase'] as bool,
+      complete: (listing['missing_documents'] as List).isEmpty,
+    ),
+  };
+}
+
+Map<String, dynamic> withListingStatus(Map<String, dynamic> listing, String status) =>
+    _withActions({...listing, 'status': status});
+
+Map<String, dynamic> withMissingDocuments(Map<String, dynamic> listing, List<String> missing) => _withActions({
+      ...listing,
+      'missing_documents': [for (final kind in allDocumentTypes) if (missing.contains(kind)) kind],
+    });
+
+Map<String, dynamic> documentJson({
+  String type = 'owner_id',
+  String fileName = 'هوية المالك.pdf',
+  String contentType = 'application/pdf',
+  int size = 245760,
+  String status = 'pending_review',
+  String? expiryDate,
+}) {
+  return {
+    'document_type': type,
+    'file_name': fileName,
+    'content_type': contentType,
+    'size_bytes': size,
+    'expiry_date': expiryDate,
+    'validation_status': status,
+    'uploaded_at': '2026-11-22T09:15:00Z',
+    'reviewed_at': null,
+    'has_file': true,
+  };
+}
+
+Map<String, dynamic> ownerListingJson({
+  int id = 1,
+  String title = 'رحلة غروب عائلية',
+  String? titleEn = 'Family sunset cruise',
+  String status = 'draft',
+  String tripType = 'leisure_cruise',
+  String? bookingType = 'shared',
+  String price = '175.50',
+  int capacity = 10,
+  bool isShowcase = false,
+  List<String> missingDocuments = const [],
+}) {
+  return _withActions({
+    'id': id,
+    'title': title,
+    'title_en': titleEn,
+    'description': 'رحلة هادئة على طول ساحل جدة وقت الغروب.',
+    'description_en': 'A calm cruise along the Jeddah coast at sunset.',
+    'boat_details': 'يخت بطول 12 مترًا مع مظلة وسترات نجاة.',
+    'trip_type': tripType,
+    'booking_type': bookingType,
+    'price_sar': price,
+    'capacity': capacity,
+    'marina_name': 'مرسى أبحر، جدة',
+    'marina_name_en': 'Obhur Marina, Jeddah',
+    'marina_maps_url': null,
+    'start_time': '17:00:00',
+    'end_time': '19:00:00',
+    'duration_minutes': 120,
+    'cover_image': 'leisure_sunset_sailboat.jpg',
+    'status': status,
+    'is_showcase': isShowcase,
+    'created_at': '2026-11-20T10:00:00Z',
+    'updated_at': '2026-11-21T12:30:00Z',
+    'missing_documents': missingDocuments,
+  });
+}
+
+/// The listing the fake server stores for a create or edit request body.
+Map<String, dynamic> listingFromBody(int id, Map<String, dynamic> body) {
+  int minutes(String time) => int.parse(time.substring(0, 2)) * 60 + int.parse(time.substring(3, 5));
+  final start = body['start_time'] as String;
+  final end = body['end_time'] as String;
+  return {
+    ...ownerListingJson(id: id),
+    ...body,
+    'price_sar': num.parse(body['price_sar'] as String).toStringAsFixed(2),
+    'start_time': '$start:00',
+    'end_time': '$end:00',
+    'duration_minutes': minutes(end) - minutes(start),
+  };
 }
 
 Future<void> pumpApp(

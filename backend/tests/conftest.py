@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -10,6 +11,14 @@ from app.config import get_settings
 from app.migrations import apply_migrations, discover_migrations
 
 ConnectionFactory = Callable[[], psycopg.Connection]
+
+
+@pytest.fixture(autouse=True)
+def document_storage_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Every test gets its own empty document storage, so no test touches real uploaded files."""
+    directory = tmp_path_factory.mktemp("documents")
+    monkeypatch.setenv("DOCUMENT_STORAGE_DIR", str(directory))
+    return directory
 
 
 @pytest.fixture(scope="session")
