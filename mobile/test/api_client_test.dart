@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:marinego/models/owner_listing.dart';
 import 'package:marinego/models/trip.dart';
 import 'package:marinego/models/user_profile.dart';
 import 'package:marinego/services/api_client.dart';
@@ -155,6 +156,114 @@ void main() {
       final client = clientReturning(jsonResponse(profileJson(role: 'superuser')));
 
       expect(client.fetchProfile('token'), throwsA(isA<ApiException>()));
+    });
+  });
+
+  group('owner listing endpoints', () {
+    late List<http.Request> requests;
+    late ApiClient client;
+
+    setUp(() {
+      requests = [];
+      final backend = FakeBackend(profile: profileJson(role: 'boat_owner'))
+        ..ownerListings.add(ownerListingJson(id: 7));
+      client = ApiClient(
+        baseUrl: testBaseUrl,
+        httpClient: MockClient((request) async {
+          requests.add(request);
+          return backend.handle(request);
+        }),
+      );
+    });
+
+    const draft = ListingDraft(
+      title: 'Sunset cruise',
+      description: 'A calm cruise along the coast at sunset.',
+      category: TripCategory.leisure,
+      bookingType: BookingType.fullCharter,
+      price: '1200.5',
+      capacity: 8,
+      marinaName: 'Obhur Marina',
+      startTime: TimeOfDay(hour: 7, minute: 5),
+      endTime: TimeOfDay(hour: 9, minute: 0),
+    );
+
+    test('use the expected methods and paths, always with the bearer token', () async {
+      await client.fetchOwnerListings(testIdToken);
+      await client.fetchOwnerListing(testIdToken, 7);
+      await client.createListing(testIdToken, draft);
+      await client.updateListing(testIdToken, 7, draft);
+      await client.changeListingStatus(testIdToken, 7, ListingAction.submit);
+      await client.changeListingStatus(testIdToken, 7, ListingAction.withdraw);
+      await client.deleteListing(testIdToken, 7);
+
+      expect(requests.map((request) => '${request.method} ${request.url.path}'), [
+        'GET /owner/listings',
+        'GET /owner/listings/7',
+        'POST /owner/listings',
+        'PUT /owner/listings/7',
+        'POST /owner/listings/7/submit',
+        'POST /owner/listings/7/withdraw',
+        'DELETE /owner/listings/7',
+      ]);
+      expect(requests.map((request) => request.headers['Authorization']), everyElement('Bearer $testIdToken'));
+    });
+
+    test('send the draft with exact price text and 24-hour times', () async {
+      final created = await client.createListing(testIdToken, draft);
+
+      expect(jsonDecode(requests.single.body), {
+        'title': 'Sunset cruise',
+        'title_en': null,
+        'description': 'A calm cruise along the coast at sunset.',
+        'description_en': null,
+        'boat_details': null,
+        'trip_type': 'leisure_cruise',
+        'booking_type': 'full_charter',
+        'price_sar': '1200.5',
+        'capacity': 8,
+        'marina_name': 'Obhur Marina',
+        'marina_name_en': null,
+        'marina_maps_url': null,
+        'start_time': '07:05',
+        'end_time': '09:00',
+        'cover_image': null,
+      });
+      expect(created.status, ListingStatus.draft);
+      expect(created.bookingType, BookingType.fullCharter);
+      expect(created.price, '1200.50');
+      expect(created.allowedActions, {ListingAction.edit, ListingAction.submit, ListingAction.archive,
+          ListingAction.delete});
+    });
+
+    test('report the server detail with the status code', () async {
+      final refused = clientReturning(jsonResponse({'detail': 'Showcase listings cannot be changed'}, 409));
+
+      await expectLater(
+        refused.changeListingStatus('token', 1, ListingAction.archive),
+        throwsA(isA<ApiException>()
+            .having((error) => error.statusCode, 'statusCode', 409)
+            .having((error) => error.detail, 'detail', 'Showcase listings cannot be changed')),
+      );
+    });
+
+    test('parse listings created before owners could set every field', () {
+      final legacy = OwnerListing.fromJson({
+        ...ownerListingJson(bookingType: null),
+        'description': null,
+        'start_time': null,
+        'end_time': null,
+        'duration_minutes': null,
+        'allowed_actions': ['edit', 'archive', 'delete'],
+      });
+
+      expect(legacy.bookingType, isNull);
+      expect(legacy.startTime, isNull);
+      expect(legacy.can(ListingAction.submit), isFalse);
+    });
+
+    test('reject an unknown status from the server', () {
+      expect(() => OwnerListing.fromJson(ownerListingJson(status: 'published')), throwsFormatException);
     });
   });
 }

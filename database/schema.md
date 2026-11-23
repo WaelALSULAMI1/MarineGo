@@ -1,6 +1,6 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql) and owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql).
 
 ## Listing details (migration 0002)
 
@@ -18,6 +18,27 @@ The browse and trip details screens (Issue #4) need data the ERD did not include
 **Visible to customers:** a listing is returned by `GET /trips` only when its status is `approved` and it has a schedule. Drafts, listings awaiting review and rejected listings are never shown. The Issue #2 demo listings have no schedule and stay hidden; they exist only as booking fixtures.
 
 Marina links and the places they resolve to are recorded in [docs/marina-locations.md](../docs/marina-locations.md).
+
+## Owner listing management (migration 0003, Issue #6)
+
+Boat owners create and manage their own listings through `/owner/listings` (see [backend/README.md](../backend/README.md#boat-owner-listings-issue-6)). Migration 0003 adds:
+
+| Column | Purpose |
+|---|---|
+| `trip_listings.booking_type` | How the trip is sold, with the same values as `bookings.booking_type`: `shared` (price per seat) or `full_charter` (price for the whole boat). Nullable: listings created before Issue #6, including the showcase trips, keep `NULL`. |
+| `trip_listings.boat_details` | Optional owner description of the boat and equipment (1–500 characters after trimming). |
+| `trip_listings.updated_at` | Last edit or status change; set to `created_at` for existing rows. Must not be earlier than `created_at`. |
+
+**Listing lifecycle.** The existing `status` values are reused unchanged:
+
+```text
+draft ──submit──▶ pending_review ──(administrator, Issue #7)──▶ approved | rejected
+  ▲                    │                                              │
+  └─────withdraw───────┘                         rejected ──edit──▶ draft, or ──submit──▶ pending_review
+any status except archived ──archive──▶ archived ──restore──▶ draft
+```
+
+Owners may edit only `draft` and `rejected` listings, delete only `draft` listings, and can never set `approved` or `rejected`. The schedule stays a usual daily departure and return time; the departure date is chosen per booking (`bookings.departure_at`). These rules are enforced by the API in `backend/app/listings.py`, because the database cannot tell an owner from an administrator. The database still enforces value ranges, the schedule order, that only `approved` listings accept bookings, that showcase listings are never booked, and that listings with bookings cannot be deleted.
 
 ## Accounts and roles (Issue #5)
 
@@ -102,7 +123,7 @@ Allowed values for each status and type column are listed in the migration's `CH
 
 ## Open questions for later issues
 
-- **Pricing:** the ERD has one `price` per listing. The demo data treats it as per seat for shared trips and the boat price for full charters. Confirm this, or add a separate charter price, before the booking issue.
-- **Document files:** the ERD has no file reference. Add a storage key when the upload feature and its storage service are chosen.
+- **Pricing:** the ERD has one `price` per listing. Since migration 0003, `booking_type` says whether that price is per seat (`shared`) or for the whole boat (`full_charter`). The booking issue should only accept bookings of the listing's type, and decide how listings with `NULL` (created earlier) are priced.
+- **Listing photos and documents:** owners currently pick an illustrative photo bundled with the app. Uploading their own photos and listing documents needs a storage service and is left for later issues.
 - **Passenger identity data:** `national_id` and `date_of_birth` are personal data. Before real use, decide on access control, retention period and column-level encryption.
-- The ERD's rain forecast and the boat/captain details mentioned in the report are not stored. Add them when those features are implemented.
+- The ERD's rain forecast and the captain details mentioned in the report are not stored (boat details are free text in `boat_details` since migration 0003). Add them when those features are implemented.

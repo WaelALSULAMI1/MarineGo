@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/formatters.dart';
+import '../l10n/listing_messages.dart';
 import '../models/trip.dart';
 import '../services/api_client.dart';
 import '../theme/app_theme.dart';
@@ -113,6 +114,9 @@ class _TripDetailsContent extends StatelessWidget {
     final about = description == null
         ? null
         : _SectionCard(title: l10n.aboutTrip, child: Text(description));
+    final boat = trip.boatDetails == null
+        ? null
+        : _SectionCard(title: l10n.boatDetailsTitle, child: Text(trip.boatDetails!));
     final facts = _TripFactsCard(trip: trip);
     const weather = _WeatherPlaceholderCard();
     final location = MarinaLocationCard(
@@ -144,7 +148,9 @@ class _TripDetailsContent extends StatelessWidget {
       builder: (context, constraints) {
         if (constraints.maxWidth < Breakpoints.desktop) {
           return _Sections(
-            children: [image, heading, facts, if (about != null) about, weather, location, booking],
+            children: [
+              image, heading, facts, if (about != null) about, if (boat != null) boat, weather, location, booking,
+            ],
           );
         }
         return Row(
@@ -152,7 +158,9 @@ class _TripDetailsContent extends StatelessWidget {
           children: [
             Expanded(
               flex: 3,
-              child: _Sections(children: [image, heading, if (about != null) about, weather]),
+              child: _Sections(
+                children: [image, heading, if (about != null) about, if (boat != null) boat, weather],
+              ),
             ),
             const SizedBox(width: AppSpacing.lg),
             Expanded(flex: 2, child: _Sections(children: [facts, location, booking])),
@@ -223,7 +231,8 @@ class _TripFactsCard extends StatelessWidget {
     final locale = l10n.localeName;
     final textTheme = Theme.of(context).textTheme;
     final facts = [
-      (Icons.payments_outlined, l10n.priceLabel, l10n.priceSar(formatPrice(trip.priceSar, locale))),
+      (Icons.payments_outlined, l10n.priceLabel, priceWithUnit(trip.priceSar, trip.bookingType, l10n)),
+      if (trip.bookingType != null) (Icons.groups_outlined, l10n.bookingTypeLabel, trip.bookingType!.label(l10n)),
       (Icons.people_outline, l10n.capacityLabel, l10n.passengers(trip.capacity)),
       (Icons.login, l10n.startTimeLabel, formatTime(trip.startTime, l10n)),
       (Icons.logout, l10n.endTimeLabel, formatTime(trip.endTime, l10n)),

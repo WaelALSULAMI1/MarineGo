@@ -246,7 +246,17 @@ def test_every_route_outside_public_browsing_requires_a_token(client: TestClient
             else:
                 assert response.status_code == 401, f"{method} {path} must require a token"
                 protected.add(path)
-    assert protected == {"/me", "/owner/summary", "/admin/summary"}
+    assert protected == {
+        "/me",
+        "/owner/summary",
+        "/owner/listings",
+        "/owner/listings/{listing_id}",
+        "/owner/listings/{listing_id}/submit",
+        "/owner/listings/{listing_id}/withdraw",
+        "/owner/listings/{listing_id}/archive",
+        "/owner/listings/{listing_id}/restore",
+        "/admin/summary",
+    }
 
 
 # --- Profile registration and mapping ----------------------------------------------------------

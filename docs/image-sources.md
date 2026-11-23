@@ -1,6 +1,6 @@
 # Image Sources
 
-Trip photos in `mobile/assets/images/` are used for the development showcase trips only (see `database/seeds/showcase_trips.sql`). They do not show the operators, boats or marinas named in those trips.
+Trip photos in `mobile/assets/images/` are used for the development showcase trips (see `database/seeds/showcase_trips.sql`). Boat owners may also choose one as an illustrative cover for their own listing until photo uploads exist; the listing form tells them the photo does not show their boat. The photos do not show the operators, boats or marinas named in any listing.
 
 All six photos are from [Unsplash](https://unsplash.com) and are used under the [Unsplash License](https://unsplash.com/license). The license allows free use for commercial and non-commercial purposes without permission. Images may not be sold without significant modification or compiled to build a competing image service. Attribution is not required but is given below. Each photo page showed "Free to use under the Unsplash License" when checked on 17 November 2026; none is an Unsplash+ image.
 

@@ -369,8 +369,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listingsRejected => 'Rejected';
 
   @override
-  String get ownerToolsComingSoon =>
-      'Creating and managing listings will be added in a later release.';
+  String get listingsArchived => 'Archived';
+
+  @override
+  String get listingsTotal => 'All listings';
+
+  @override
+  String get openOwnerDashboard => 'Manage my listings';
 
   @override
   String get adminAreaTitle => 'Administration';
@@ -477,4 +482,347 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get authErrorUnavailable =>
       'Something went wrong. Please try again later.';
+
+  @override
+  String get ownerDashboardTitle => 'Owner dashboard';
+
+  @override
+  String get ownerOnlyTitle => 'This page is for boat owners';
+
+  @override
+  String get ownerOnlyHint =>
+      'Sign in with a boat owner account to manage trip listings.';
+
+  @override
+  String get backToTrips => 'Back to trips';
+
+  @override
+  String get myListings => 'My listings';
+
+  @override
+  String get newListing => 'New listing';
+
+  @override
+  String get loadingListings => 'Loading your listings...';
+
+  @override
+  String get listingsLoadFailed => 'Could not load your listings';
+
+  @override
+  String get noListingsYet => 'You have no listings yet';
+
+  @override
+  String get noListingsYetHint =>
+      'Create your first trip listing. It stays a private draft until you submit it for review.';
+
+  @override
+  String get createFirstListing => 'Create a listing';
+
+  @override
+  String get statusDraft => 'Draft';
+
+  @override
+  String get statusPendingReview => 'Pending review';
+
+  @override
+  String get statusApproved => 'Approved';
+
+  @override
+  String get statusRejected => 'Rejected';
+
+  @override
+  String get statusArchived => 'Archived';
+
+  @override
+  String get statusDraftHint =>
+      'Only you can see this draft. Submit it for review when it is ready.';
+
+  @override
+  String get statusPendingReviewHint =>
+      'A MarineGo administrator will review this listing. Customers cannot see it yet. Withdraw it if you need to make changes.';
+
+  @override
+  String get statusApprovedHint =>
+      'Approved by a MarineGo administrator and visible to customers. Approved listings cannot be edited; archive it to remove it from the app.';
+
+  @override
+  String get statusRejectedHint =>
+      'An administrator did not approve this listing. Update it, then submit it again.';
+
+  @override
+  String get statusArchivedHint =>
+      'Archived listings are hidden from customers. Restore it as a draft to use it again; it will need a new review.';
+
+  @override
+  String get listingStatusTitle => 'Listing status';
+
+  @override
+  String get listingIncompleteNotice =>
+      'This listing is missing details customers need. Edit it before submitting it for review.';
+
+  @override
+  String get showcaseReadOnly =>
+      'Showcase listings are demonstration content and cannot be changed.';
+
+  @override
+  String lastUpdated(String date) {
+    return 'Last updated $date';
+  }
+
+  @override
+  String get englishVersion => 'English version';
+
+  @override
+  String get boatDetailsTitle => 'About the boat';
+
+  @override
+  String get scheduleNotSet => 'Not set';
+
+  @override
+  String get bookingShared => 'Shared seats';
+
+  @override
+  String get bookingFullCharter => 'Full charter';
+
+  @override
+  String get bookingSharedHint =>
+      'Customers book individual seats. The price is per person.';
+
+  @override
+  String get bookingFullCharterHint =>
+      'One customer books the whole boat. The price is for the whole trip.';
+
+  @override
+  String get pricePerPerson => 'per person';
+
+  @override
+  String get pricePerTrip => 'for the whole boat';
+
+  @override
+  String priceWithUnit(String price, String unit) {
+    return '$price $unit';
+  }
+
+  @override
+  String get createListingTitle => 'New trip listing';
+
+  @override
+  String get editListingTitle => 'Edit listing';
+
+  @override
+  String get draftSaveNote =>
+      'Saving keeps the listing as a private draft. Customers see it only after you submit it for review and an administrator approves it.';
+
+  @override
+  String get sectionBasics => 'Trip information';
+
+  @override
+  String get sectionBoatPricing => 'Boat, price and capacity';
+
+  @override
+  String get sectionMarinaSchedule => 'Marina and schedule';
+
+  @override
+  String get sectionCoverPhoto => 'Cover photo';
+
+  @override
+  String get listingTitleLabel => 'Trip title';
+
+  @override
+  String get titleEnLabel => 'English title (optional)';
+
+  @override
+  String get tripTypeLabel => 'Trip type';
+
+  @override
+  String get descriptionLabel => 'Description';
+
+  @override
+  String get descriptionHelper =>
+      'What customers will do and what is included.';
+
+  @override
+  String get descriptionEnLabel => 'English description (optional)';
+
+  @override
+  String get bookingTypeLabel => 'How the trip is sold';
+
+  @override
+  String get priceFieldLabel => 'Price (SAR)';
+
+  @override
+  String get capacityFieldLabel => 'Passenger capacity';
+
+  @override
+  String get boatDetailsLabel => 'Boat details (optional)';
+
+  @override
+  String get boatDetailsHelper =>
+      'For example the boat type and length, facilities and safety equipment on board.';
+
+  @override
+  String get marinaLabel => 'Departure marina';
+
+  @override
+  String get marinaEnLabel => 'Marina name in English (optional)';
+
+  @override
+  String get mapsUrlLabel => 'Google Maps link (optional)';
+
+  @override
+  String get mapsUrlHelper =>
+      'Share link starting with https://maps.app.goo.gl/';
+
+  @override
+  String get departureTimeLabel => 'Departs';
+
+  @override
+  String get returnTimeLabel => 'Returns';
+
+  @override
+  String get chooseTime => 'Choose';
+
+  @override
+  String get scheduleHelper =>
+      'Usual daily schedule in Saudi Arabia time (UTC+3), returning the same day. The trip date is chosen when booking.';
+
+  @override
+  String get coverPhotoNote =>
+      'These are illustrative stock photos and do not show your boat. Uploading your own photos will be added later.';
+
+  @override
+  String get noCoverPhoto => 'No photo';
+
+  @override
+  String coverPhotoNumber(int number) {
+    return 'Photo $number';
+  }
+
+  @override
+  String get saveDraft => 'Save draft';
+
+  @override
+  String get saveChanges => 'Save changes';
+
+  @override
+  String get listingSaved => 'Listing saved as a draft.';
+
+  @override
+  String get formHasErrors =>
+      'Some fields need your attention. Check the messages above.';
+
+  @override
+  String get actionEdit => 'Edit';
+
+  @override
+  String get actionSubmit => 'Submit for review';
+
+  @override
+  String get actionWithdraw => 'Withdraw from review';
+
+  @override
+  String get actionArchive => 'Archive';
+
+  @override
+  String get actionRestore => 'Restore as draft';
+
+  @override
+  String get actionDelete => 'Delete draft';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get confirmSubmitTitle => 'Submit for review?';
+
+  @override
+  String get confirmSubmitBody =>
+      'A MarineGo administrator will review the listing. You cannot edit it during the review unless you withdraw it.';
+
+  @override
+  String get confirmArchiveTitle => 'Archive this listing?';
+
+  @override
+  String get confirmArchiveBody =>
+      'Customers will no longer see it. You can restore it later as a draft, which must be reviewed again.';
+
+  @override
+  String get confirmDeleteTitle => 'Delete this draft?';
+
+  @override
+  String get confirmDeleteBody =>
+      'The draft will be deleted permanently. This cannot be undone.';
+
+  @override
+  String get listingSubmitted => 'Listing submitted for review.';
+
+  @override
+  String get listingWithdrawn => 'Listing moved back to drafts.';
+
+  @override
+  String get listingArchived => 'Listing archived.';
+
+  @override
+  String get listingRestored => 'Listing restored as a draft.';
+
+  @override
+  String get listingDeleted => 'Draft deleted.';
+
+  @override
+  String get listingNotFound => 'This listing no longer exists.';
+
+  @override
+  String get listingActionConflict =>
+      'This action is not available for the listing\'s current status. The listing has been refreshed.';
+
+  @override
+  String get listingHasBookings =>
+      'This listing has bookings and cannot be deleted. Archive it instead.';
+
+  @override
+  String get listingRejectedByServer =>
+      'The server did not accept some of the values. Check the form and try again.';
+
+  @override
+  String get errorTextNeedsLetters => 'Must contain letters';
+
+  @override
+  String get errorInvalidCharacters =>
+      'Contains characters that are not allowed';
+
+  @override
+  String get errorPriceInvalid =>
+      'Enter a price greater than 0, with at most 2 decimal places';
+
+  @override
+  String errorPriceTooHigh(int max) {
+    return 'The price cannot be more than $max SAR';
+  }
+
+  @override
+  String get errorCapacityInvalid =>
+      'Enter a whole number of passengers, at least 1';
+
+  @override
+  String errorCapacityTooHigh(int max) {
+    return 'Capacity cannot be more than $max passengers';
+  }
+
+  @override
+  String get errorMapsUrl =>
+      'Use a Google Maps share link starting with https://maps.app.goo.gl/';
+
+  @override
+  String get errorEndBeforeStart =>
+      'The return time must be later than the departure time on the same day';
+
+  @override
+  String errorDurationTooShort(int minutes) {
+    return 'The trip must last at least $minutes minutes';
+  }
+
+  @override
+  String errorDurationTooLong(int hours) {
+    return 'The trip cannot last more than $hours hours';
+  }
 }

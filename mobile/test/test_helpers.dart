@@ -269,11 +269,28 @@ class FakeBackend {
   Completer<void>? responseGate;
   final createdProfiles = <Map<String, dynamic>>[];
 
-  late final client = ApiClient(baseUrl: testBaseUrl, httpClient: MockClient(_handle));
+  late final client = ApiClient(baseUrl: testBaseUrl, httpClient: MockClient(handle));
 
-  Future<http.Response> _handle(http.Request request) async {
+  /// The signed-in owner's listings, newest first, as `GET /owner/listings` returns them.
+  final ownerListings = <Map<String, dynamic>>[];
+
+  /// Bodies sent to create (`POST`) or edit (`PUT`) a listing.
+  final listingBodies = <Map<String, dynamic>>[];
+
+  /// Every owner listing request as "METHOD /path".
+  final listingRequests = <String>[];
+
+  /// Error status for `GET /owner/listings` only.
+  int? listingsStatus;
+
+  /// Error status and detail for every listing change (create, edit, status actions, delete).
+  int? changeStatus;
+  String? changeDetail;
+  var _nextListingId = 100;
+
+  Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
-    if (!['/me', '/owner/summary', '/admin/summary'].contains(path)) {
+    if (!['/me', '/owner/summary', '/admin/summary'].contains(path) && !path.startsWith('/owner/listings')) {
       return tripRoutes(request);
     }
     await responseGate?.future;
@@ -307,6 +324,11 @@ class FakeBackend {
           ? jsonResponse({'detail': 'Profile not found'}, 404)
           : jsonResponse({'detail': 'Complete your MarineGo profile first'}, 403);
     }
+    if (path.startsWith('/owner/listings')) {
+      return current['role'] == 'boat_owner'
+          ? _listingRoutes(request)
+          : jsonResponse({'detail': 'You do not have permission for this action'}, 403);
+    }
     return switch (path) {
       '/me' => jsonResponse({...current, 'email_verified': current['email_verified'] == true || emailVerified}),
       '/owner/summary' when current['role'] == 'boat_owner' => jsonResponse({
@@ -322,6 +344,133 @@ class FakeBackend {
       _ => jsonResponse({'detail': 'You do not have permission for this action'}, 403),
     };
   }
+
+  /// Mirrors backend/app/routers/owner.py: unknown IDs are 404, actions outside the allowed ones are 409.
+  http.Response _listingRoutes(http.Request request) {
+    final method = request.method;
+    final segments = request.url.pathSegments;
+    listingRequests.add('$method ${request.url.path}');
+    if (method != 'GET' && changeStatus != null) {
+      return jsonResponse({'detail': changeDetail ?? 'error'}, changeStatus!);
+    }
+    if (segments.length == 2) {
+      if (method == 'GET') {
+        return listingsStatus == null ? jsonResponse(ownerListings) : jsonResponse({'detail': 'error'}, listingsStatus!);
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      listingBodies.add(body);
+      final created = listingFromBody(_nextListingId++, body);
+      ownerListings.insert(0, created);
+      return jsonResponse(created, 201);
+    }
+    final id = int.parse(segments[2]);
+    final index = ownerListings.indexWhere((listing) => listing['id'] == id);
+    if (index < 0) {
+      return jsonResponse({'detail': 'Listing not found'}, 404);
+    }
+    final listing = ownerListings[index];
+    final allowed = listing['allowed_actions'] as List;
+    const wrongStatus = {'detail': "This action is not allowed for the listing's current status"};
+    if (segments.length == 4) {
+      final action = segments[3];
+      if (!allowed.contains(action)) {
+        return jsonResponse(wrongStatus, 409);
+      }
+      const targets = {'submit': 'pending_review', 'withdraw': 'draft', 'archive': 'archived', 'restore': 'draft'};
+      return jsonResponse(ownerListings[index] = withListingStatus(listing, targets[action]!));
+    }
+    switch (method) {
+      case 'PUT':
+        if (!allowed.contains('edit')) {
+          return jsonResponse(wrongStatus, 409);
+        }
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        listingBodies.add(body);
+        return jsonResponse(ownerListings[index] = listingFromBody(id, body));
+      case 'DELETE':
+        if (!allowed.contains('delete')) {
+          return jsonResponse(wrongStatus, 409);
+        }
+        ownerListings.removeAt(index);
+        return http.Response('', 204);
+      default:
+        return jsonResponse(listing);
+    }
+  }
+}
+
+/// Server rules from backend/app/listings.py.
+List<String> allowedListingActions(String status, {bool isShowcase = false}) {
+  if (isShowcase) {
+    return [];
+  }
+  return switch (status) {
+    'draft' => ['edit', 'submit', 'archive', 'delete'],
+    'pending_review' => ['withdraw', 'archive'],
+    'approved' => ['archive'],
+    'rejected' => ['edit', 'submit', 'archive'],
+    _ => ['restore'],
+  };
+}
+
+Map<String, dynamic> withListingStatus(Map<String, dynamic> listing, String status) {
+  return {
+    ...listing,
+    'status': status,
+    'allowed_actions': allowedListingActions(status, isShowcase: listing['is_showcase'] as bool),
+  };
+}
+
+Map<String, dynamic> ownerListingJson({
+  int id = 1,
+  String title = 'رحلة غروب عائلية',
+  String? titleEn = 'Family sunset cruise',
+  String status = 'draft',
+  String tripType = 'leisure_cruise',
+  String? bookingType = 'shared',
+  String price = '175.50',
+  int capacity = 10,
+  bool isShowcase = false,
+}) {
+  return {
+    'id': id,
+    'title': title,
+    'title_en': titleEn,
+    'description': 'رحلة هادئة على طول ساحل جدة وقت الغروب.',
+    'description_en': 'A calm cruise along the Jeddah coast at sunset.',
+    'boat_details': 'يخت بطول 12 مترًا مع مظلة وسترات نجاة.',
+    'trip_type': tripType,
+    'booking_type': bookingType,
+    'price_sar': price,
+    'capacity': capacity,
+    'marina_name': 'مرسى أبحر، جدة',
+    'marina_name_en': 'Obhur Marina, Jeddah',
+    'marina_maps_url': null,
+    'start_time': '17:00:00',
+    'end_time': '19:00:00',
+    'duration_minutes': 120,
+    'cover_image': 'leisure_sunset_sailboat.jpg',
+    'status': status,
+    'is_showcase': isShowcase,
+    'created_at': '2026-11-20T10:00:00Z',
+    'updated_at': '2026-11-21T12:30:00Z',
+    'allowed_actions': allowedListingActions(status, isShowcase: isShowcase),
+  };
+}
+
+/// The listing the fake server stores for a create or edit request body.
+Map<String, dynamic> listingFromBody(int id, Map<String, dynamic> body) {
+  int minutes(String time) => int.parse(time.substring(0, 2)) * 60 + int.parse(time.substring(3, 5));
+  final start = body['start_time'] as String;
+  final end = body['end_time'] as String;
+  return {
+    ...ownerListingJson(id: id),
+    ...body,
+    'price_sar': num.parse(body['price_sar'] as String).toStringAsFixed(2),
+    'start_time': '$start:00',
+    'end_time': '$end:00',
+    'duration_minutes': minutes(end) - minutes(start),
+  };
 }
 
 Future<void> pumpApp(

@@ -14,6 +14,7 @@ import '../widgets/language_button.dart';
 import '../widgets/notice_banner.dart';
 import '../widgets/status_message.dart';
 import 'auth_forms.dart';
+import 'owner_dashboard_screen.dart';
 
 /// Sign-in, sign-up, profile setup and the signed-in account, depending on the session state.
 class AccountScreen extends StatefulWidget {
@@ -28,6 +29,33 @@ class AccountScreen extends StatefulWidget {
 
 class _AccountScreenState extends State<AccountScreen> {
   bool _showRegister = false;
+  late bool _wasSignedIn = widget.auth.status == SessionStatus.signedIn;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.auth.addListener(_onSessionChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.auth.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  /// A boat owner who signs in or finishes sign-up here continues to their dashboard.
+  void _onSessionChanged() {
+    final signedIn = widget.auth.status == SessionStatus.signedIn;
+    final justSignedIn = signedIn && !_wasSignedIn;
+    _wasSignedIn = signedIn;
+    if (justSignedIn && widget.auth.profile?.role == UserRole.boatOwner && mounted) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (context) => OwnerDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +107,7 @@ class _AccountScreenState extends State<AccountScreen> {
       SessionStatus.signedIn => _ProfileView(
           auth: auth,
           profile: auth.profile!,
+          onToggleLanguage: widget.onToggleLanguage,
           onSignOut: () {
             setState(() => _showRegister = false);
             auth.signOut();
@@ -89,11 +118,17 @@ class _AccountScreenState extends State<AccountScreen> {
 }
 
 class _ProfileView extends StatefulWidget {
-  const _ProfileView({required this.auth, required this.profile, required this.onSignOut});
+  const _ProfileView({
+    required this.auth,
+    required this.profile,
+    required this.onSignOut,
+    required this.onToggleLanguage,
+  });
 
   final AuthController auth;
   final UserProfile profile;
   final VoidCallback onSignOut;
+  final VoidCallback onToggleLanguage;
 
   @override
   State<_ProfileView> createState() => _ProfileViewState();
@@ -262,7 +297,7 @@ class _ProfileViewState extends State<_ProfileView> {
         const SizedBox(height: AppSpacing.md),
         switch (profile.role) {
           UserRole.customer => NoticeBanner(message: l10n.customerAreaHint),
-          UserRole.boatOwner => _OwnerSection(auth: auth),
+          UserRole.boatOwner => _OwnerSection(auth: auth, onToggleLanguage: widget.onToggleLanguage),
           UserRole.administrator => _AdminSection(auth: auth),
         },
         const SizedBox(height: AppSpacing.lg),
@@ -277,16 +312,28 @@ class _ProfileViewState extends State<_ProfileView> {
 }
 
 class _OwnerSection extends StatefulWidget {
-  const _OwnerSection({required this.auth});
+  const _OwnerSection({required this.auth, required this.onToggleLanguage});
 
   final AuthController auth;
+  final VoidCallback onToggleLanguage;
 
   @override
   State<_OwnerSection> createState() => _OwnerSectionState();
 }
 
 class _OwnerSectionState extends State<_OwnerSection> {
-  late final Future<OwnerSummary> _summary = widget.auth.ownerSummary();
+  late Future<OwnerSummary> _summary = widget.auth.ownerSummary();
+
+  Future<void> _openDashboard() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => OwnerDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+      ),
+    );
+    if (mounted) {
+      setState(() => _summary = widget.auth.ownerSummary());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +341,11 @@ class _OwnerSectionState extends State<_OwnerSection> {
     return _SummaryCard<OwnerSummary>(
       title: l10n.ownerAreaTitle,
       future: _summary,
-      footer: l10n.ownerToolsComingSoon,
+      action: FilledButton.icon(
+        onPressed: _openDashboard,
+        icon: const Icon(Icons.dashboard_outlined),
+        label: Text(l10n.openOwnerDashboard),
+      ),
       builder: (summary) => [
         Text(summary.verifiedOperator ? l10n.operatorVerified : l10n.operatorNotVerified),
         const SizedBox(height: AppSpacing.sm),
@@ -302,6 +353,7 @@ class _OwnerSectionState extends State<_OwnerSection> {
         _CountRow(label: l10n.listingsPendingReview, count: summary.listingCounts['pending_review'] ?? 0),
         _CountRow(label: l10n.listingsDraft, count: summary.listingCounts['draft'] ?? 0),
         _CountRow(label: l10n.listingsRejected, count: summary.listingCounts['rejected'] ?? 0),
+        _CountRow(label: l10n.listingsArchived, count: summary.listingCounts['archived'] ?? 0),
       ],
     );
   }
@@ -338,12 +390,13 @@ class _AdminSectionState extends State<_AdminSection> {
 }
 
 class _SummaryCard<T> extends StatelessWidget {
-  const _SummaryCard({required this.title, required this.future, required this.footer, required this.builder});
+  const _SummaryCard({required this.title, required this.future, required this.builder, this.footer, this.action});
 
   final String title;
   final Future<T> future;
-  final String footer;
   final List<Widget> Function(T data) builder;
+  final String? footer;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -364,8 +417,14 @@ class _SummaryCard<T> extends StatelessWidget {
                 Text(l10n.sectionLoadFailed, style: const TextStyle(color: AppColors.error))
               else
                 ...builder(snapshot.requireData),
-              const SizedBox(height: AppSpacing.md),
-              Text(footer, style: const TextStyle(color: AppColors.muted)),
+              if (footer != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Text(footer!, style: const TextStyle(color: AppColors.muted)),
+              ],
+              if (action != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                action!,
+              ],
             ],
           ),
         ),

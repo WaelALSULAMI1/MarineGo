@@ -7,6 +7,7 @@ from psycopg.rows import class_row
 from pydantic import BaseModel, computed_field
 
 TripType = Literal["leisure_cruise", "fishing", "diving", "water_sports", "sea_transport"]
+BookingType = Literal["shared", "full_charter"]
 
 
 class TripSummary(BaseModel):
@@ -14,6 +15,7 @@ class TripSummary(BaseModel):
     title: str
     title_en: str | None
     trip_type: TripType
+    booking_type: BookingType | None
     price_sar: Decimal
     capacity: int
     marina_name: str
@@ -34,13 +36,14 @@ class TripSummary(BaseModel):
 class TripDetail(TripSummary):
     description: str | None
     description_en: str | None
+    boat_details: str | None
     operator_name: str
     operator_name_en: str | None
     marina_maps_url: str | None
 
 
 SUMMARY_COLUMNS = """
-    l.listing_id AS id, l.title, l.title_en, l.trip_type, l.price AS price_sar, l.capacity,
+    l.listing_id AS id, l.title, l.title_en, l.trip_type, l.booking_type, l.price AS price_sar, l.capacity,
     l.marina_location AS marina_name, l.marina_location_en AS marina_name_en,
     l.start_time, l.end_time, l.cover_image, l.is_showcase
 """
@@ -55,7 +58,7 @@ LIST_TRIPS = f"""
 
 GET_TRIP = f"""
     SELECT {SUMMARY_COLUMNS},
-        l.description, l.description_en, l.marina_maps_url,
+        l.description, l.description_en, l.boat_details, l.marina_maps_url,
         o.business_name AS operator_name, o.business_name_en AS operator_name_en
     FROM trip_listings l
     JOIN boat_owners o ON o.owner_id = l.owner_id

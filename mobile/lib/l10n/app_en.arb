@@ -151,7 +151,9 @@
   "listingsPendingReview": "Pending review",
   "listingsDraft": "Drafts",
   "listingsRejected": "Rejected",
-  "ownerToolsComingSoon": "Creating and managing listings will be added in a later release.",
+  "listingsArchived": "Archived",
+  "listingsTotal": "All listings",
+  "openOwnerDashboard": "Manage my listings",
   "adminAreaTitle": "Administration",
   "adminCustomers": "Customers",
   "adminBoatOwners": "Boat owners",
@@ -187,5 +189,141 @@
   "authErrorTooManyAttempts": "Too many attempts. Wait a few minutes, then try again.",
   "authErrorNetwork": "No connection. Check your internet connection and try again.",
   "authErrorProfileExists": "A profile already exists for this account or email.",
-  "authErrorUnavailable": "Something went wrong. Please try again later."
+  "authErrorUnavailable": "Something went wrong. Please try again later.",
+  "ownerDashboardTitle": "Owner dashboard",
+  "ownerOnlyTitle": "This page is for boat owners",
+  "ownerOnlyHint": "Sign in with a boat owner account to manage trip listings.",
+  "backToTrips": "Back to trips",
+  "myListings": "My listings",
+  "newListing": "New listing",
+  "loadingListings": "Loading your listings...",
+  "listingsLoadFailed": "Could not load your listings",
+  "noListingsYet": "You have no listings yet",
+  "noListingsYetHint": "Create your first trip listing. It stays a private draft until you submit it for review.",
+  "createFirstListing": "Create a listing",
+  "statusDraft": "Draft",
+  "statusPendingReview": "Pending review",
+  "statusApproved": "Approved",
+  "statusRejected": "Rejected",
+  "statusArchived": "Archived",
+  "statusDraftHint": "Only you can see this draft. Submit it for review when it is ready.",
+  "statusPendingReviewHint": "A MarineGo administrator will review this listing. Customers cannot see it yet. Withdraw it if you need to make changes.",
+  "statusApprovedHint": "Approved by a MarineGo administrator and visible to customers. Approved listings cannot be edited; archive it to remove it from the app.",
+  "statusRejectedHint": "An administrator did not approve this listing. Update it, then submit it again.",
+  "statusArchivedHint": "Archived listings are hidden from customers. Restore it as a draft to use it again; it will need a new review.",
+  "listingStatusTitle": "Listing status",
+  "listingIncompleteNotice": "This listing is missing details customers need. Edit it before submitting it for review.",
+  "showcaseReadOnly": "Showcase listings are demonstration content and cannot be changed.",
+  "lastUpdated": "Last updated {date}",
+  "@lastUpdated": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "englishVersion": "English version",
+  "boatDetailsTitle": "About the boat",
+  "scheduleNotSet": "Not set",
+  "bookingShared": "Shared seats",
+  "bookingFullCharter": "Full charter",
+  "bookingSharedHint": "Customers book individual seats. The price is per person.",
+  "bookingFullCharterHint": "One customer books the whole boat. The price is for the whole trip.",
+  "pricePerPerson": "per person",
+  "pricePerTrip": "for the whole boat",
+  "priceWithUnit": "{price} {unit}",
+  "@priceWithUnit": {
+    "placeholders": {
+      "price": {"type": "String"},
+      "unit": {"type": "String"}
+    }
+  },
+  "createListingTitle": "New trip listing",
+  "editListingTitle": "Edit listing",
+  "draftSaveNote": "Saving keeps the listing as a private draft. Customers see it only after you submit it for review and an administrator approves it.",
+  "sectionBasics": "Trip information",
+  "sectionBoatPricing": "Boat, price and capacity",
+  "sectionMarinaSchedule": "Marina and schedule",
+  "sectionCoverPhoto": "Cover photo",
+  "listingTitleLabel": "Trip title",
+  "titleEnLabel": "English title (optional)",
+  "tripTypeLabel": "Trip type",
+  "descriptionLabel": "Description",
+  "descriptionHelper": "What customers will do and what is included.",
+  "descriptionEnLabel": "English description (optional)",
+  "bookingTypeLabel": "How the trip is sold",
+  "priceFieldLabel": "Price (SAR)",
+  "capacityFieldLabel": "Passenger capacity",
+  "boatDetailsLabel": "Boat details (optional)",
+  "boatDetailsHelper": "For example the boat type and length, facilities and safety equipment on board.",
+  "marinaLabel": "Departure marina",
+  "marinaEnLabel": "Marina name in English (optional)",
+  "mapsUrlLabel": "Google Maps link (optional)",
+  "mapsUrlHelper": "Share link starting with https://maps.app.goo.gl/",
+  "departureTimeLabel": "Departs",
+  "returnTimeLabel": "Returns",
+  "chooseTime": "Choose",
+  "scheduleHelper": "Usual daily schedule in Saudi Arabia time (UTC+3), returning the same day. The trip date is chosen when booking.",
+  "coverPhotoNote": "These are illustrative stock photos and do not show your boat. Uploading your own photos will be added later.",
+  "noCoverPhoto": "No photo",
+  "coverPhotoNumber": "Photo {number}",
+  "@coverPhotoNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "saveDraft": "Save draft",
+  "saveChanges": "Save changes",
+  "listingSaved": "Listing saved as a draft.",
+  "formHasErrors": "Some fields need your attention. Check the messages above.",
+  "actionEdit": "Edit",
+  "actionSubmit": "Submit for review",
+  "actionWithdraw": "Withdraw from review",
+  "actionArchive": "Archive",
+  "actionRestore": "Restore as draft",
+  "actionDelete": "Delete draft",
+  "cancel": "Cancel",
+  "confirmSubmitTitle": "Submit for review?",
+  "confirmSubmitBody": "A MarineGo administrator will review the listing. You cannot edit it during the review unless you withdraw it.",
+  "confirmArchiveTitle": "Archive this listing?",
+  "confirmArchiveBody": "Customers will no longer see it. You can restore it later as a draft, which must be reviewed again.",
+  "confirmDeleteTitle": "Delete this draft?",
+  "confirmDeleteBody": "The draft will be deleted permanently. This cannot be undone.",
+  "listingSubmitted": "Listing submitted for review.",
+  "listingWithdrawn": "Listing moved back to drafts.",
+  "listingArchived": "Listing archived.",
+  "listingRestored": "Listing restored as a draft.",
+  "listingDeleted": "Draft deleted.",
+  "listingNotFound": "This listing no longer exists.",
+  "listingActionConflict": "This action is not available for the listing's current status. The listing has been refreshed.",
+  "listingHasBookings": "This listing has bookings and cannot be deleted. Archive it instead.",
+  "listingRejectedByServer": "The server did not accept some of the values. Check the form and try again.",
+  "errorTextNeedsLetters": "Must contain letters",
+  "errorInvalidCharacters": "Contains characters that are not allowed",
+  "errorPriceInvalid": "Enter a price greater than 0, with at most 2 decimal places",
+  "errorPriceTooHigh": "The price cannot be more than {max} SAR",
+  "@errorPriceTooHigh": {
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "errorCapacityInvalid": "Enter a whole number of passengers, at least 1",
+  "errorCapacityTooHigh": "Capacity cannot be more than {max} passengers",
+  "@errorCapacityTooHigh": {
+    "placeholders": {
+      "max": {"type": "int"}
+    }
+  },
+  "errorMapsUrl": "Use a Google Maps share link starting with https://maps.app.goo.gl/",
+  "errorEndBeforeStart": "The return time must be later than the departure time on the same day",
+  "errorDurationTooShort": "The trip must last at least {minutes} minutes",
+  "@errorDurationTooShort": {
+    "placeholders": {
+      "minutes": {"type": "int"}
+    }
+  },
+  "errorDurationTooLong": "The trip cannot last more than {hours} hours",
+  "@errorDurationTooLong": {
+    "placeholders": {
+      "hours": {"type": "int"}
+    }
+  }
 }

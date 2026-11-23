@@ -43,7 +43,24 @@ uvicorn app.main:app --reload
 | `GET /me` | Signed-in user's profile and role | `200`; `404` until the profile is created |
 | `POST /me` | Create the profile once after sign-up: `full_name`, `role` (`customer` or `boat_owner`) and, for boat owners only, `business_name` | `201`; `409` if it already exists; `422` for invalid data |
 | `GET /owner/summary` | Boat owners only: verification status and listing counts by status | `200` |
+| `GET /owner/listings` | Boat owners only: the owner's own listings in every status, newest change first | `200` list |
+| `POST /owner/listings` | Create a listing as a private `draft` | `201`; `422` for invalid data |
+| `GET /owner/listings/{listing_id}` | One of the owner's listings | `200`; `404` if it does not exist or belongs to someone else |
+| `PUT /owner/listings/{listing_id}` | Edit a `draft` or `rejected` listing (a rejected one returns to `draft`) | `200`; `404`; `409` in other statuses; `422` |
+| `POST /owner/listings/{listing_id}/submit` | `draft` or `rejected` → `pending_review` | `200`; `404`; `409` |
+| `POST /owner/listings/{listing_id}/withdraw` | `pending_review` → `draft` | `200`; `404`; `409` |
+| `POST /owner/listings/{listing_id}/archive` | Any other status → `archived` (hides an approved listing) | `200`; `404`; `409` |
+| `POST /owner/listings/{listing_id}/restore` | `archived` → `draft` | `200`; `404`; `409` |
+| `DELETE /owner/listings/{listing_id}` | Permanently delete a `draft` without bookings | `204`; `404`; `409` |
 | `GET /admin/summary` | Administrators only: user counts by role and items awaiting review | `200` |
+
+### Boat owner listings (Issue #6)
+
+- Every owner endpoint loads the owner from the verified token and PostgreSQL, and every query is limited to that owner's `owner_id`. Another owner's listing is reported as `404`, the same as a listing that does not exist, so IDs cannot be probed.
+- The request body for create and edit is the same: `title`, `description`, `trip_type`, `booking_type` (`shared`: price per seat, `full_charter`: price for the whole boat), `price_sar` (string or number, more than 0, at most 100000, two decimals), `capacity` (integer 1–500), `marina_name`, `start_time` and `end_time` (`"HH:MM"`, Saudi Arabia local time, same day, 30 minutes to 12 hours), plus optional `title_en`, `description_en`, `boat_details`, `marina_name_en`, `marina_maps_url` (`https://maps.app.goo.gl/…` only) and `cover_image` (one of the photos bundled with the app). Text is trimmed, repeated spaces are collapsed, letters are required and control or text-direction override characters are refused. Unknown fields, including `status`, `owner_id` and `is_showcase`, are rejected with `422`.
+- Owners cannot approve or reject listings; no endpoint sets those statuses. Approval belongs to the administrator review of Issue #7. Only `approved` listings with a schedule appear in `GET /trips`.
+- Each listing includes `allowed_actions` (`edit`, `submit`, `withdraw`, `archive`, `restore`, `delete`) so the app shows only what the server will accept. Listings created before Issue #6 without a description, booking type or schedule must be edited before they can be submitted.
+- Showcase listings are read-only for everyone (`409 {"detail": "Showcase listings cannot be changed"}`). Deleting a listing that bookings refer to returns `409` and keeps it; archive it instead.
 
 The trips endpoints are read-only and return no personal data: no owner names, emails, Firebase IDs or passenger details, only the operator's business name. Prices are strings (`"150.00"`) to keep exact decimal values; times are Saudi Arabia local time (`"17:00:00"`) and `duration_minutes` is calculated from them. If PostgreSQL is unreachable they return `503 {"detail": "Service temporarily unavailable"}`.
 
@@ -51,7 +68,7 @@ Interactive API docs are served at `http://127.0.0.1:8000/docs` and the OpenAPI 
 
 Errors are always JSON with a `detail` message. Validation errors (`422`) also list each invalid `field` and `message`, without repeating the submitted values. Routers whose endpoints accept input pass `responses=VALIDATION_ERROR_RESPONSES` from `app/errors.py`, so OpenAPI documents this format instead of FastAPI's default. Unexpected errors return `500 {"detail": "Internal server error"}`; the traceback appears only in the server log.
 
-CORS allows `GET` and `POST` requests (with the `Authorization` and `Content-Type` headers) from `http://localhost` and `http://127.0.0.1` on any port, so the Flutter web app can call the API during local development. Other origins are rejected. Production origins must be configured explicitly when the app is deployed.
+CORS allows `GET`, `POST`, `PUT` and `DELETE` requests (with the `Authorization` and `Content-Type` headers) from `http://localhost` and `http://127.0.0.1` on any port, so the Flutter web app can call the API during local development. Other origins are rejected. Production origins must be configured explicitly when the app is deployed.
 
 ## Authentication and roles
 
@@ -105,12 +122,13 @@ backend/
 │   ├── trips.py       # Trip response models and read-only SQL queries
 │   ├── auth.py        # Firebase token verification and role checks
 │   ├── users.py       # Profile models and SQL for users, boat owners and administrators
+│   ├── listings.py    # Owner listing validation, lifecycle rules and SQL
 │   ├── grant_admin.py # Server-side command that grants the administrator role
 │   └── routers/
 │       ├── health.py  # Health endpoints
 │       ├── trips.py   # Trip listing and details endpoints
 │       ├── me.py      # Signed-in user's profile
-│       ├── owner.py   # Boat owner endpoints
+│       ├── owner.py   # Boat owner summary and listing management endpoints
 │       └── admin.py   # Administrator endpoints
 └── tests/
 ```

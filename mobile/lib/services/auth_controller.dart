@@ -163,6 +163,28 @@ class AuthController extends ChangeNotifier {
 
   Future<AdminSummary> adminSummary() async => _apiClient.fetchAdminSummary(await _service.idToken());
 
+  /// Runs a request for the signed-in user with a current ID token, for example the owner listing calls.
+  /// If Firebase or the server no longer accepts the session, the user is signed out with a notice.
+  Future<T> authorized<T>(Future<T> Function(ApiClient api, String idToken) request) async {
+    final String idToken;
+    try {
+      idToken = await _service.idToken();
+    } on AuthException catch (error) {
+      if (error.failure == AuthFailure.sessionExpired) {
+        await _expireSession();
+      }
+      rethrow;
+    }
+    try {
+      return await request(_apiClient, idToken);
+    } on ApiException catch (error) {
+      if (error.statusCode == 401) {
+        await _expireSession();
+      }
+      rethrow;
+    }
+  }
+
   Future<void> signOut() async {
     try {
       await _authService?.signOut();
