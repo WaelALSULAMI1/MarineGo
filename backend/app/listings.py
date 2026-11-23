@@ -15,6 +15,7 @@ import psycopg
 from psycopg.rows import class_row
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
+from app.documents import REQUIRED_DOCUMENT_TYPES, USABLE, DocumentType, storage_keys_for_listing
 from app.trips import BookingType, TripType
 from app.users import ListingStatus
 
@@ -174,6 +175,12 @@ class OwnerListing(BaseModel):
     is_showcase: bool
     created_at: datetime
     updated_at: datetime
+    usable_document_types: list[DocumentType] = Field(exclude=True)
+
+    @computed_field(description="Required document types not uploaded yet, or refused and waiting to be replaced.")
+    @property
+    def missing_documents(self) -> list[DocumentType]:
+        return [kind for kind in REQUIRED_DOCUMENT_TYPES if kind not in self.usable_document_types]
 
     @computed_field
     @property
@@ -199,18 +206,30 @@ class OwnerListing(BaseModel):
 
     @property
     def is_complete(self) -> bool:
-        """Listings created before Issue #6 may lack the details customers need to see."""
-        return None not in (self.description, self.booking_type, self.start_time)
+        """All details customers need (older listings may lack some) and every required document."""
+        return None not in (self.description, self.booking_type, self.start_time) and not self.missing_documents
 
 
-OWNER_COLUMNS = """
+OWNER_COLUMNS = f"""
     listing_id AS id, title, title_en, description, description_en, boat_details, trip_type, booking_type,
     price AS price_sar, capacity, marina_location AS marina_name, marina_location_en AS marina_name_en,
-    marina_maps_url, start_time, end_time, cover_image, status, is_showcase, created_at, updated_at
+    marina_maps_url, start_time, end_time, cover_image, status, is_showcase, created_at, updated_at,
+    ARRAY(
+        SELECT d.document_type FROM documents d WHERE d.listing_id = trip_listings.listing_id AND {USABLE}
+    ) AS usable_document_types
 """
 OWNED = "listing_id = %(listing_id)s AND owner_id = %(owner_id)s"
 WRITABLE = f"{OWNED} AND NOT is_showcase"
-COMPLETE = "description IS NOT NULL AND booking_type IS NOT NULL AND start_time IS NOT NULL"
+COMPLETE = f"""
+    description IS NOT NULL AND booking_type IS NOT NULL AND start_time IS NOT NULL
+    AND NOT EXISTS (
+        SELECT 1 FROM unnest(%(required)s::text[]) AS r(document_type)
+        WHERE NOT EXISTS (
+            SELECT 1 FROM documents d
+            WHERE d.listing_id = trip_listings.listing_id AND d.document_type = r.document_type AND {USABLE}
+        )
+    )
+"""
 
 INPUT_ASSIGNMENTS = """
     title = %(title)s, title_en = %(title_en)s, description = %(description)s,
@@ -294,14 +313,26 @@ def change_status(
         WHERE {WRITABLE} AND status = ANY(%(sources)s) {complete}
         RETURNING {OWNER_COLUMNS}
         """,
-        {"owner_id": owner_id, "listing_id": listing_id, "sources": list(sources), "target": target},
+        {
+            "owner_id": owner_id,
+            "listing_id": listing_id,
+            "sources": list(sources),
+            "target": target,
+            "required": list(REQUIRED_DOCUMENT_TYPES),
+        },
     )
 
 
-def delete_listing(connection: psycopg.Connection, owner_id: int, listing_id: int) -> bool:
-    """Removes a draft for good. Raises ForeignKeyViolation if bookings still refer to it."""
-    cursor = connection.execute(
-        f"DELETE FROM trip_listings WHERE {WRITABLE} AND status = ANY(%(deletable)s)",
-        {"owner_id": owner_id, "listing_id": listing_id, "deletable": list(DELETABLE)},
-    )
-    return cursor.rowcount == 1
+def delete_listing(connection: psycopg.Connection, owner_id: int, listing_id: int) -> list[str] | None:
+    """Removes a draft for good, with its document rows. Raises ForeignKeyViolation if bookings refer to it.
+
+    Returns the storage keys of the deleted documents, so the caller can delete the files after the commit,
+    or None if nothing was deleted.
+    """
+    with connection.transaction():
+        keys = storage_keys_for_listing(connection, listing_id)
+        cursor = connection.execute(
+            f"DELETE FROM trip_listings WHERE {WRITABLE} AND status = ANY(%(deletable)s)",
+            {"owner_id": owner_id, "listing_id": listing_id, "deletable": list(DELETABLE)},
+        )
+    return keys if cursor.rowcount == 1 else None

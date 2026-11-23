@@ -1,6 +1,6 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql) and owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql) and listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql).
 
 ## Listing details (migration 0002)
 
@@ -39,6 +39,21 @@ any status except archived ──archive──▶ archived ──restore──�
 ```
 
 Owners may edit only `draft` and `rejected` listings, delete only `draft` listings, and can never set `approved` or `rejected`. The schedule stays a usual daily departure and return time; the departure date is chosen per booking (`bookings.departure_at`). These rules are enforced by the API in `backend/app/listings.py`, because the database cannot tell an owner from an administrator. The database still enforces value ranges, the schedule order, that only `approved` listings accept bookings, that showcase listings are never booked, and that listings with bookings cannot be deleted.
+
+## Listing document files (migration 0004, Issue #6)
+
+Owners upload their listing documents through the API; the files are kept in private backend storage, not in PostgreSQL (see [backend/README.md](../backend/README.md#document-storage)). Migration 0004 adds the file metadata to the existing `documents` table:
+
+| Column | Purpose |
+|---|---|
+| `storage_key` | Random 32-character hex name of the file in private storage. Unique. Never returned to clients. |
+| `file_name` | The owner's original file name, for display only (1–150 characters). |
+| `content_type` | `application/pdf`, `image/jpeg` or `image/png`, checked against the file content by the API. |
+| `size_bytes` | File size, more than 0. |
+
+The four columns are either all set or all `NULL` (demo seed rows have no file). A unique index on `(listing_id, document_type)` keeps one current document of each type per listing; uploading again replaces it, clears `reviewed_by_admin_id` and `reviewed_at`, and sets `validation_status` back to `pending_review`. Deleting a listing still deletes its document rows (`ON DELETE CASCADE`); the API removes the files.
+
+A listing can be submitted for review only when every type in `REQUIRED_DOCUMENT_TYPES` (currently all four) has a file whose status is `pending_review` or `approved`. Documents can change only while the listing is `draft` or `rejected`. The administrator decision itself belongs to Issue #7, and it is a manual review, not a government verification.
 
 ## Accounts and roles (Issue #5)
 
@@ -124,6 +139,7 @@ Allowed values for each status and type column are listed in the migration's `CH
 ## Open questions for later issues
 
 - **Pricing:** the ERD has one `price` per listing. Since migration 0003, `booking_type` says whether that price is per seat (`shared`) or for the whole boat (`full_charter`). The booking issue should only accept bookings of the listing's type, and decide how listings with `NULL` (created earlier) are priced.
-- **Listing photos and documents:** owners currently pick an illustrative photo bundled with the app. Uploading their own photos and listing documents needs a storage service and is left for later issues.
+- **Listing photos:** owners currently pick an illustrative photo bundled with the app. Uploading their own photos is left for a later issue.
+- **Document storage in production:** documents are on the backend server's local disk (migration 0004). A real deployment needs durable shared storage, backups, encryption at rest and a retention policy.
 - **Passenger identity data:** `national_id` and `date_of_birth` are personal data. Before real use, decide on access control, retention period and column-level encryption.
 - The ERD's rain forecast and the captain details mentioned in the report are not stored (boat details are free text in `boat_details` since migration 0003). Add them when those features are implemented.

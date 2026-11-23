@@ -1465,6 +1465,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The trip cannot last more than {hours} hours'**
   String errorDurationTooLong(int hours);
+
+  /// No description provided for @listSeparator.
+  ///
+  /// In en, this message translates to:
+  /// **', '**
+  String get listSeparator;
+
+  /// No description provided for @documentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get documentsTitle;
+
+  /// No description provided for @documentsReviewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'MarineGo administrators review these documents manually. This is not an official government verification.'**
+  String get documentsReviewNote;
+
+  /// No description provided for @documentsFormatsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF, JPEG or PNG files up to {maxMb} MB. All four documents are needed before submitting for review.'**
+  String documentsFormatsHint(int maxMb);
+
+  /// No description provided for @documentsLockedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents can only be changed while the listing is a draft or rejected. Withdraw it from review, or restore it as a draft, to change them.'**
+  String get documentsLockedNotice;
+
+  /// No description provided for @documentsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the documents.'**
+  String get documentsLoadFailed;
+
+  /// No description provided for @documentOwnerId.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner ID (national ID or Iqama)'**
+  String get documentOwnerId;
+
+  /// No description provided for @documentCaptainLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Captain licence'**
+  String get documentCaptainLicense;
+
+  /// No description provided for @documentBoatLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat licence'**
+  String get documentBoatLicense;
+
+  /// No description provided for @documentBoatRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'Boat registration'**
+  String get documentBoatRegistration;
+
+  /// No description provided for @documentStatusFormatInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid format – replace it'**
+  String get documentStatusFormatInvalid;
+
+  /// No description provided for @documentStatusPendingReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting review'**
+  String get documentStatusPendingReview;
+
+  /// No description provided for @documentStatusApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted by an administrator'**
+  String get documentStatusApproved;
+
+  /// No description provided for @documentStatusRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not accepted – replace it'**
+  String get documentStatusRejected;
+
+  /// No description provided for @documentNotUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not uploaded'**
+  String get documentNotUploaded;
+
+  /// No description provided for @documentUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get documentUpload;
+
+  /// No description provided for @documentReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get documentReplace;
+
+  /// No description provided for @documentView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get documentView;
+
+  /// No description provided for @documentDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get documentDownload;
+
+  /// No description provided for @documentDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get documentDelete;
+
+  /// No description provided for @documentExpiryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiry date on the document (optional)'**
+  String get documentExpiryLabel;
+
+  /// No description provided for @documentChooseExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date'**
+  String get documentChooseExpiry;
+
+  /// No description provided for @documentReplaceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The new file replaces the current one and will be reviewed again.'**
+  String get documentReplaceNote;
+
+  /// No description provided for @documentExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String documentExpires(String date);
+
+  /// No description provided for @documentUploadedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded {date}'**
+  String documentUploadedOn(String date);
+
+  /// No description provided for @documentUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Document uploaded.'**
+  String get documentUploaded;
+
+  /// No description provided for @documentReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Document replaced. It will be reviewed again.'**
+  String get documentReplaced;
+
+  /// No description provided for @documentDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Document deleted.'**
+  String get documentDeleted;
+
+  /// No description provided for @documentSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Document saved.'**
+  String get documentSaved;
+
+  /// No description provided for @confirmDocumentDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this document?'**
+  String get confirmDocumentDeleteTitle;
+
+  /// No description provided for @confirmDocumentDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The uploaded file for \"{type}\" will be deleted permanently.'**
+  String confirmDocumentDeleteBody(String type);
+
+  /// No description provided for @missingDocumentsNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload these documents before submitting for review: {documents}.'**
+  String missingDocumentsNotice(String documents);
+
+  /// No description provided for @documentErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is empty.'**
+  String get documentErrorEmpty;
+
+  /// No description provided for @documentErrorTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is too large. The maximum size is {maxMb} MB.'**
+  String documentErrorTooLarge(int maxMb);
+
+  /// No description provided for @documentErrorUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Only PDF, JPEG and PNG files can be uploaded.'**
+  String get documentErrorUnsupported;
+
+  /// No description provided for @documentErrorContentMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is damaged or is not really a PDF, JPEG or PNG file.'**
+  String get documentErrorContentMismatch;
+
+  /// No description provided for @documentErrorStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'The document could not be stored right now. Please try again later.'**
+  String get documentErrorStorage;
+
+  /// No description provided for @documentNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This document is no longer available.'**
+  String get documentNotFound;
+
+  /// No description provided for @documentPreviewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This image cannot be shown here. Download it to open it.'**
+  String get documentPreviewUnavailable;
+
+  /// No description provided for @fileSizeKb.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} KB'**
+  String fileSizeKb(int size);
+
+  /// No description provided for @fileSizeMb.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String fileSizeMb(String size);
 }
 
 class _AppLocalizationsDelegate

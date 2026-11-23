@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:marinego/models/listing_document.dart';
 import 'package:marinego/models/owner_listing.dart';
 import 'package:marinego/models/trip.dart';
 import 'package:marinego/models/user_profile.dart';
@@ -232,8 +233,9 @@ void main() {
       expect(created.status, ListingStatus.draft);
       expect(created.bookingType, BookingType.fullCharter);
       expect(created.price, '1200.50');
-      expect(created.allowedActions, {ListingAction.edit, ListingAction.submit, ListingAction.archive,
-          ListingAction.delete});
+      // Submitting waits until the required documents are uploaded.
+      expect(created.allowedActions, {ListingAction.edit, ListingAction.archive, ListingAction.delete});
+      expect(created.missingDocuments, DocumentType.values);
     });
 
     test('report the server detail with the status code', () async {

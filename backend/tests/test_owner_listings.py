@@ -8,6 +8,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from app.documents import REQUIRED_DOCUMENT_TYPES
 from app.migrations import DEMO_SEED_FILE, SHOWCASE_SEED_FILE, load_seed
 from tests.test_auth import (  # noqa: F401  (trusted_certificates is an autouse fixture)
     CUSTOMER_UID,
@@ -67,6 +68,18 @@ def set_status(db: psycopg.Connection, listing_id: int, status: str) -> None:
     db.execute("UPDATE trip_listings SET status = %s WHERE listing_id = %s", (status, listing_id))
 
 
+def add_required_documents(db: psycopg.Connection, listing_id: int) -> None:
+    """Document rows as an upload creates them (test_documents.py covers real uploads and files)."""
+    for index, document_type in enumerate(REQUIRED_DOCUMENT_TYPES):
+        db.execute(
+            """
+            INSERT INTO documents (listing_id, document_type, storage_key, file_name, content_type, size_bytes)
+            VALUES (%s, %s, %s, 'scan.pdf', 'application/pdf', 100)
+            """,
+            (listing_id, document_type, f"{listing_id:016x}{index:016x}"),
+        )
+
+
 def listing_count(db: psycopg.Connection) -> int:
     return db.execute("SELECT count(*) FROM trip_listings").fetchone()[0]
 
@@ -124,7 +137,9 @@ def test_owner_creates_a_private_draft(client: TestClient, db: psycopg.Connectio
     assert listing["is_showcase"] is False
     assert listing["price_sar"] == "175.50"
     assert listing["duration_minutes"] == 120
-    assert listing["allowed_actions"] == ["edit", "submit", "archive", "delete"]
+    # Submitting waits for the required documents.
+    assert listing["allowed_actions"] == ["edit", "archive", "delete"]
+    assert listing["missing_documents"] == ["owner_id", "captain_license", "boat_license", "boat_registration"]
     row = db.execute(
         """
         SELECT u.firebase_uid, l.title, l.booking_type, l.price, l.capacity, l.start_time::text, l.status,
@@ -144,11 +159,13 @@ def test_owner_creates_a_private_draft(client: TestClient, db: psycopg.Connectio
 
 
 def test_response_hides_internal_identifiers(client: TestClient) -> None:
-    text = client.post("/owner/listings", headers=OWNER, json=valid_body()).text + client.get(
-        "/owner/listings", headers=OWNER
-    ).text
+    created = client.post("/owner/listings", headers=OWNER, json=valid_body())
+    listed = client.get("/owner/listings", headers=OWNER)
+    text = created.text + listed.text
 
-    for private_value in [OWNER_UID, "owner_id", "user_id", "firebase", "owner.test@example.com"]:
+    # "owner_id" is also the name of a document type, so the field names are checked rather than the text.
+    assert not {"owner_id", "user_id", "usable_document_types"} & (created.json().keys() | listed.json()[0].keys())
+    for private_value in [OWNER_UID, "user_id", "firebase", "owner.test@example.com"]:
         assert private_value not in text
 
 
@@ -350,6 +367,7 @@ def test_invalid_edit_changes_nothing(client: TestClient, db: psycopg.Connection
 
 def test_review_lifecycle_and_public_visibility(client: TestClient, db: psycopg.Connection) -> None:
     listing_id = create(client)["id"]
+    add_required_documents(db, listing_id)
     path = f"/owner/listings/{listing_id}"
 
     submitted = client.post(f"{path}/submit", headers=OWNER).json()
@@ -406,6 +424,7 @@ def test_transitions_not_allowed_from_the_current_status_return_409(
 
 def test_rejected_listing_can_be_resubmitted(client: TestClient, db: psycopg.Connection) -> None:
     listing = create(client)
+    add_required_documents(db, listing["id"])
     set_status(db, listing["id"], "rejected")
 
     response = client.post(f"/owner/listings/{listing['id']}/submit", headers=OWNER)
@@ -439,12 +458,18 @@ def test_incomplete_legacy_listing_cannot_be_submitted(client: TestClient, db: p
     assert listing["duration_minutes"] is None
     assert "submit" not in listing["allowed_actions"]
     assert response.status_code == 409
+    assert response.json() == {
+        "detail": "Complete the listing details and upload every required document before submitting"
+    }
     assert client.put(f"/owner/listings/{listing_id}", headers=OWNER, json=valid_body()).status_code == 200
+    assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code == 409
+    add_required_documents(db, listing_id)
     assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code == 200
 
 
-def test_summary_counts_follow_the_owners_listings(client: TestClient) -> None:
+def test_summary_counts_follow_the_owners_listings(client: TestClient, db: psycopg.Connection) -> None:
     first = create(client, title="First trip")
+    add_required_documents(db, first["id"])
     create(client, title="Second trip")
     client.post(f"/owner/listings/{first['id']}/submit", headers=OWNER)
 

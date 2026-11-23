@@ -6,6 +6,8 @@ from pydantic import Field, PostgresDsn, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+# Private directory for uploaded listing documents. Not served by any route; ignored by Git.
+DEFAULT_DOCUMENT_STORAGE_DIR = Path(__file__).resolve().parents[1] / "storage" / "documents"
 
 
 class Settings(BaseSettings):
@@ -16,6 +18,8 @@ class Settings(BaseSettings):
     app_env: Literal["development", "production"] = "production"
     firebase_project_id: str | None = Field(default=None, pattern=r"^[a-z0-9-]{4,40}$")
     firebase_auth_emulator_host: str | None = Field(default=None, pattern=r"^[A-Za-z0-9.-]+:\d{2,5}$")
+    document_storage_dir: Path = DEFAULT_DOCUMENT_STORAGE_DIR
+    max_document_bytes: int = Field(default=5 * 1024 * 1024, ge=1024, le=20 * 1024 * 1024)
 
     @model_validator(mode="after")
     def emulator_only_in_development(self) -> Self:

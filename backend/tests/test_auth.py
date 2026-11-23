@@ -255,6 +255,9 @@ def test_every_route_outside_public_browsing_requires_a_token(client: TestClient
         "/owner/listings/{listing_id}/withdraw",
         "/owner/listings/{listing_id}/archive",
         "/owner/listings/{listing_id}/restore",
+        "/owner/listings/{listing_id}/documents",
+        "/owner/listings/{listing_id}/documents/{document_type}",
+        "/owner/listings/{listing_id}/documents/{document_type}/file",
         "/admin/summary",
     }
 

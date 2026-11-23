@@ -825,4 +825,151 @@ class AppLocalizationsEn extends AppLocalizations {
   String errorDurationTooLong(int hours) {
     return 'The trip cannot last more than $hours hours';
   }
+
+  @override
+  String get listSeparator => ', ';
+
+  @override
+  String get documentsTitle => 'Documents';
+
+  @override
+  String get documentsReviewNote =>
+      'MarineGo administrators review these documents manually. This is not an official government verification.';
+
+  @override
+  String documentsFormatsHint(int maxMb) {
+    return 'PDF, JPEG or PNG files up to $maxMb MB. All four documents are needed before submitting for review.';
+  }
+
+  @override
+  String get documentsLockedNotice =>
+      'Documents can only be changed while the listing is a draft or rejected. Withdraw it from review, or restore it as a draft, to change them.';
+
+  @override
+  String get documentsLoadFailed => 'Could not load the documents.';
+
+  @override
+  String get documentOwnerId => 'Owner ID (national ID or Iqama)';
+
+  @override
+  String get documentCaptainLicense => 'Captain licence';
+
+  @override
+  String get documentBoatLicense => 'Boat licence';
+
+  @override
+  String get documentBoatRegistration => 'Boat registration';
+
+  @override
+  String get documentStatusFormatInvalid => 'Invalid format – replace it';
+
+  @override
+  String get documentStatusPendingReview => 'Awaiting review';
+
+  @override
+  String get documentStatusApproved => 'Accepted by an administrator';
+
+  @override
+  String get documentStatusRejected => 'Not accepted – replace it';
+
+  @override
+  String get documentNotUploaded => 'Not uploaded';
+
+  @override
+  String get documentUpload => 'Upload';
+
+  @override
+  String get documentReplace => 'Replace';
+
+  @override
+  String get documentView => 'View';
+
+  @override
+  String get documentDownload => 'Download';
+
+  @override
+  String get documentDelete => 'Delete';
+
+  @override
+  String get documentExpiryLabel => 'Expiry date on the document (optional)';
+
+  @override
+  String get documentChooseExpiry => 'Choose date';
+
+  @override
+  String get documentReplaceNote =>
+      'The new file replaces the current one and will be reviewed again.';
+
+  @override
+  String documentExpires(String date) {
+    return 'Expires $date';
+  }
+
+  @override
+  String documentUploadedOn(String date) {
+    return 'Uploaded $date';
+  }
+
+  @override
+  String get documentUploaded => 'Document uploaded.';
+
+  @override
+  String get documentReplaced =>
+      'Document replaced. It will be reviewed again.';
+
+  @override
+  String get documentDeleted => 'Document deleted.';
+
+  @override
+  String get documentSaved => 'Document saved.';
+
+  @override
+  String get confirmDocumentDeleteTitle => 'Delete this document?';
+
+  @override
+  String confirmDocumentDeleteBody(String type) {
+    return 'The uploaded file for \"$type\" will be deleted permanently.';
+  }
+
+  @override
+  String missingDocumentsNotice(String documents) {
+    return 'Upload these documents before submitting for review: $documents.';
+  }
+
+  @override
+  String get documentErrorEmpty => 'The file is empty.';
+
+  @override
+  String documentErrorTooLarge(int maxMb) {
+    return 'The file is too large. The maximum size is $maxMb MB.';
+  }
+
+  @override
+  String get documentErrorUnsupported =>
+      'Only PDF, JPEG and PNG files can be uploaded.';
+
+  @override
+  String get documentErrorContentMismatch =>
+      'The file is damaged or is not really a PDF, JPEG or PNG file.';
+
+  @override
+  String get documentErrorStorage =>
+      'The document could not be stored right now. Please try again later.';
+
+  @override
+  String get documentNotFound => 'This document is no longer available.';
+
+  @override
+  String get documentPreviewUnavailable =>
+      'This image cannot be shown here. Download it to open it.';
+
+  @override
+  String fileSizeKb(int size) {
+    return '$size KB';
+  }
+
+  @override
+  String fileSizeMb(String size) {
+    return '$size MB';
+  }
 }

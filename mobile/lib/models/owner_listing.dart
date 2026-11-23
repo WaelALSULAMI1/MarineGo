@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'listing_document.dart';
 import 'trip.dart';
 
 enum ListingStatus {
@@ -96,7 +97,10 @@ class OwnerListing {
         updatedAt = DateTime.parse(json['updated_at'] as String),
         allowedActions = {
           for (final name in json['allowed_actions'] as List) ListingAction.values.byName(name as String),
-        };
+        },
+        missingDocuments = [
+          for (final type in json['missing_documents'] as List) DocumentType.fromApi(type as String),
+        ];
 
   final int id;
   final String title;
@@ -121,6 +125,9 @@ class OwnerListing {
   final bool isShowcase;
   final DateTime updatedAt;
   final Set<ListingAction> allowedActions;
+
+  /// Required documents not uploaded yet, or refused and waiting to be replaced. Submitting needs none missing.
+  final List<DocumentType> missingDocuments;
 
   num get priceSar => num.parse(price);
 

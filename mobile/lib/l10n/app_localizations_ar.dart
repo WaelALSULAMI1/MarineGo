@@ -828,4 +828,150 @@ class AppLocalizationsAr extends AppLocalizations {
   String errorDurationTooLong(int hours) {
     return 'يجب ألا تزيد مدة الرحلة على $hours ساعة';
   }
+
+  @override
+  String get listSeparator => '، ';
+
+  @override
+  String get documentsTitle => 'المستندات';
+
+  @override
+  String get documentsReviewNote =>
+      'يراجع مشرفو MarineGo هذه المستندات يدويًا، وهذه ليست مراجعة حكومية رسمية.';
+
+  @override
+  String documentsFormatsHint(int maxMb) {
+    return 'ملفات PDF أو JPEG أو PNG بحجم $maxMb م.ب كحد أقصى. يجب رفع المستندات الأربعة قبل إرسال الإعلان للمراجعة.';
+  }
+
+  @override
+  String get documentsLockedNotice =>
+      'لا يمكن تغيير المستندات إلا عندما يكون الإعلان مسودة أو مرفوضًا. اسحبه من المراجعة، أو استعده كمسودة، لتغييرها.';
+
+  @override
+  String get documentsLoadFailed => 'تعذّر تحميل المستندات.';
+
+  @override
+  String get documentOwnerId => 'هوية المالك (الهوية الوطنية أو الإقامة)';
+
+  @override
+  String get documentCaptainLicense => 'رخصة القبطان';
+
+  @override
+  String get documentBoatLicense => 'رخصة القارب';
+
+  @override
+  String get documentBoatRegistration => 'تسجيل القارب';
+
+  @override
+  String get documentStatusFormatInvalid => 'صيغة غير صالحة – استبدله';
+
+  @override
+  String get documentStatusPendingReview => 'بانتظار المراجعة';
+
+  @override
+  String get documentStatusApproved => 'قبله المشرف';
+
+  @override
+  String get documentStatusRejected => 'لم يُقبل – استبدله';
+
+  @override
+  String get documentNotUploaded => 'لم يُرفع';
+
+  @override
+  String get documentUpload => 'رفع';
+
+  @override
+  String get documentReplace => 'استبدال';
+
+  @override
+  String get documentView => 'عرض';
+
+  @override
+  String get documentDownload => 'تنزيل';
+
+  @override
+  String get documentDelete => 'حذف';
+
+  @override
+  String get documentExpiryLabel =>
+      'تاريخ الانتهاء المكتوب على المستند (اختياري)';
+
+  @override
+  String get documentChooseExpiry => 'اختر التاريخ';
+
+  @override
+  String get documentReplaceNote =>
+      'سيحل الملف الجديد محل الملف الحالي وستتم مراجعته من جديد.';
+
+  @override
+  String documentExpires(String date) {
+    return 'ينتهي في $date';
+  }
+
+  @override
+  String documentUploadedOn(String date) {
+    return 'رُفع في $date';
+  }
+
+  @override
+  String get documentUploaded => 'رُفع المستند.';
+
+  @override
+  String get documentReplaced => 'استُبدل المستند، وستتم مراجعته من جديد.';
+
+  @override
+  String get documentDeleted => 'حُذف المستند.';
+
+  @override
+  String get documentSaved => 'حُفظ المستند.';
+
+  @override
+  String get confirmDocumentDeleteTitle => 'حذف هذا المستند؟';
+
+  @override
+  String confirmDocumentDeleteBody(String type) {
+    return 'سيُحذف الملف المرفوع لـ «$type» نهائيًا.';
+  }
+
+  @override
+  String missingDocumentsNotice(String documents) {
+    return 'ارفع هذه المستندات قبل إرسال الإعلان للمراجعة: $documents.';
+  }
+
+  @override
+  String get documentErrorEmpty => 'الملف فارغ.';
+
+  @override
+  String documentErrorTooLarge(int maxMb) {
+    return 'الملف كبير جدًا. الحد الأقصى $maxMb م.ب.';
+  }
+
+  @override
+  String get documentErrorUnsupported => 'يمكن رفع ملفات PDF وJPEG وPNG فقط.';
+
+  @override
+  String get documentErrorContentMismatch =>
+      'الملف تالف أو ليس ملف PDF أو JPEG أو PNG حقيقيًا.';
+
+  @override
+  String get documentErrorStorage =>
+      'تعذّر حفظ المستند حاليًا. يرجى المحاولة لاحقًا.';
+
+  @override
+  String get documentNotFound => 'هذا المستند لم يعد متاحًا.';
+
+  @override
+  String get documentPreviewUnavailable =>
+      'لا يمكن عرض هذه الصورة هنا. نزّلها لفتحها.';
+
+  @override
+  String fileSizeKb(int size) {
+    return '$size ك.ب';
+  }
+
+  @override
+  String fileSizeMb(String size) {
+    return '$size م.ب';
+  }
 }

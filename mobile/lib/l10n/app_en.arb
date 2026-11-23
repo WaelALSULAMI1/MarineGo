@@ -325,5 +325,86 @@
     "placeholders": {
       "hours": {"type": "int"}
     }
+  },
+  "listSeparator": ", ",
+  "documentsTitle": "Documents",
+  "documentsReviewNote": "MarineGo administrators review these documents manually. This is not an official government verification.",
+  "documentsFormatsHint": "PDF, JPEG or PNG files up to {maxMb} MB. All four documents are needed before submitting for review.",
+  "@documentsFormatsHint": {
+    "placeholders": {
+      "maxMb": {"type": "int"}
+    }
+  },
+  "documentsLockedNotice": "Documents can only be changed while the listing is a draft or rejected. Withdraw it from review, or restore it as a draft, to change them.",
+  "documentsLoadFailed": "Could not load the documents.",
+  "documentOwnerId": "Owner ID (national ID or Iqama)",
+  "documentCaptainLicense": "Captain licence",
+  "documentBoatLicense": "Boat licence",
+  "documentBoatRegistration": "Boat registration",
+  "documentStatusFormatInvalid": "Invalid format – replace it",
+  "documentStatusPendingReview": "Awaiting review",
+  "documentStatusApproved": "Accepted by an administrator",
+  "documentStatusRejected": "Not accepted – replace it",
+  "documentNotUploaded": "Not uploaded",
+  "documentUpload": "Upload",
+  "documentReplace": "Replace",
+  "documentView": "View",
+  "documentDownload": "Download",
+  "documentDelete": "Delete",
+  "documentExpiryLabel": "Expiry date on the document (optional)",
+  "documentChooseExpiry": "Choose date",
+  "documentReplaceNote": "The new file replaces the current one and will be reviewed again.",
+  "documentExpires": "Expires {date}",
+  "@documentExpires": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "documentUploadedOn": "Uploaded {date}",
+  "@documentUploadedOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "documentUploaded": "Document uploaded.",
+  "documentReplaced": "Document replaced. It will be reviewed again.",
+  "documentDeleted": "Document deleted.",
+  "documentSaved": "Document saved.",
+  "confirmDocumentDeleteTitle": "Delete this document?",
+  "confirmDocumentDeleteBody": "The uploaded file for \"{type}\" will be deleted permanently.",
+  "@confirmDocumentDeleteBody": {
+    "placeholders": {
+      "type": {"type": "String"}
+    }
+  },
+  "missingDocumentsNotice": "Upload these documents before submitting for review: {documents}.",
+  "@missingDocumentsNotice": {
+    "placeholders": {
+      "documents": {"type": "String"}
+    }
+  },
+  "documentErrorEmpty": "The file is empty.",
+  "documentErrorTooLarge": "The file is too large. The maximum size is {maxMb} MB.",
+  "@documentErrorTooLarge": {
+    "placeholders": {
+      "maxMb": {"type": "int"}
+    }
+  },
+  "documentErrorUnsupported": "Only PDF, JPEG and PNG files can be uploaded.",
+  "documentErrorContentMismatch": "The file is damaged or is not really a PDF, JPEG or PNG file.",
+  "documentErrorStorage": "The document could not be stored right now. Please try again later.",
+  "documentNotFound": "This document is no longer available.",
+  "documentPreviewUnavailable": "This image cannot be shown here. Download it to open it.",
+  "fileSizeKb": "{size} KB",
+  "@fileSizeKb": {
+    "placeholders": {
+      "size": {"type": "int"}
+    }
+  },
+  "fileSizeMb": "{size} MB",
+  "@fileSizeMb": {
+    "placeholders": {
+      "size": {"type": "String"}
+    }
   }
 }

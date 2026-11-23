@@ -12,6 +12,7 @@ import '../widgets/auth_fields.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/icon_label.dart';
 import '../widgets/language_button.dart';
+import '../widgets/listing_documents_section.dart';
 import '../widgets/listing_status_badge.dart';
 import '../widgets/notice_banner.dart';
 import '../widgets/owner_gate.dart';
@@ -38,6 +39,9 @@ class OwnerListingScreen extends StatefulWidget {
 
 class _OwnerListingScreenState extends State<OwnerListingScreen> {
   late OwnerListing _listing = widget.listing;
+
+  /// Keeps the documents section's state when the layout switches between phone and desktop.
+  final _documentsKey = GlobalKey();
   bool _busy = false;
   String? _failure;
 
@@ -210,7 +214,11 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
             NoticeBanner(message: l10n.showcaseReadOnly),
           ] else if (!listing.can(ListingAction.submit) && listing.can(ListingAction.edit)) ...[
             const SizedBox(height: AppSpacing.sm),
-            NoticeBanner(message: l10n.listingIncompleteNotice),
+            NoticeBanner(
+              message: listing.missingDocuments.isEmpty
+                  ? l10n.listingIncompleteNotice
+                  : l10n.missingDocumentsNotice(listing.missingDocuments.map((type) => type.label(l10n)).join(l10n.listSeparator)),
+            ),
           ],
           const SizedBox(height: AppSpacing.md),
           _Actions(listing: listing, busy: _busy, onEdit: _edit, onAction: _perform),
@@ -246,11 +254,19 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
     final boat = listing.boatDetails == null
         ? null
         : _Section(title: l10n.boatDetailsTitle, child: Text(listing.boatDetails!));
+    final documents = ListingDocumentsSection(
+      key: _documentsKey,
+      auth: widget.auth,
+      listing: listing,
+      onChanged: _refresh,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < Breakpoints.desktop) {
-          return _Stack(children: [heading, status, image, facts, if (about != null) about, if (boat != null) boat]);
+          return _Stack(
+            children: [heading, status, documents, image, facts, if (about != null) about, if (boat != null) boat],
+          );
         }
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -260,7 +276,7 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
               child: _Stack(children: [image, heading, if (about != null) about, if (boat != null) boat]),
             ),
             const SizedBox(width: AppSpacing.lg),
-            Expanded(flex: 2, child: _Stack(children: [status, facts])),
+            Expanded(flex: 2, child: _Stack(children: [status, documents, facts])),
           ],
         );
       },

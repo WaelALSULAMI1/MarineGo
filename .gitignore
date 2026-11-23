@@ -62,3 +62,6 @@ Thumbs.db
 *.sql.gz
 *.dump
 *.bak
+
+# Uploaded listing documents (private, local development storage)
+backend/storage/
