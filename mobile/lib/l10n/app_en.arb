@@ -160,7 +160,6 @@
   "adminAdministrators": "Administrators",
   "adminListingsPending": "Listings awaiting review",
   "adminDocumentsPending": "Documents awaiting review",
-  "adminToolsComingSoon": "Document review tools will be added in a later release.",
   "customerAreaHint": "Trip booking will be available in a later release.",
   "sectionLoadFailed": "Could not load this section.",
   "errorRequired": "This field is required",
@@ -406,5 +405,163 @@
     "placeholders": {
       "size": {"type": "String"}
     }
-  }
+  },
+  "documentReviewNote": "Administrator note: {note}",
+  "@documentReviewNote": {
+    "placeholders": {
+      "note": {"type": "String"}
+    }
+  },
+  "rejectionReasonTitle": "Reason given by the administrator",
+  "previousReviewFeedback": "Feedback from the review on {date}",
+  "@previousReviewFeedback": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "adminOnlyTitle": "This page is for administrators",
+  "adminOnlyHint": "Sign in with an administrator account to review listings.",
+  "adminDashboardTitle": "Review dashboard",
+  "openReviewDashboard": "Open review dashboard",
+  "adminRoleLine": "MarineGo administrator · {email}",
+  "@adminRoleLine": {
+    "placeholders": {
+      "email": {"type": "String"}
+    }
+  },
+  "reviewDisclaimer": "Automatic checks cover only the file format and dates. Approval is an administrative decision, not a government verification.",
+  "adminCountPending": "Awaiting review",
+  "adminCountApproved": "Approved",
+  "adminCountRejected": "Rejected",
+  "adminCountDocuments": "Documents to review",
+  "reviewQueueTitle": "Review queue",
+  "filterListingStatus": "Listing status",
+  "filterDocuments": "Documents",
+  "filterAwaitingReview": "Awaiting review",
+  "filterRejectedDocuments": "Rejected",
+  "filterIncomplete": "Missing",
+  "filterAllApproved": "All approved",
+  "loadingQueue": "Loading the review queue…",
+  "queueLoadFailed": "Could not load the review queue",
+  "queueEmpty": "Nothing to review",
+  "queueEmptyHint": "No submitted listings match these filters.",
+  "submittedOn": "Submitted {date}",
+  "@submittedOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "reviewedOn": "Reviewed {date}",
+  "@reviewedOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "queueDocumentCounts": "Documents: {approved} approved · {pending} awaiting · {rejected} rejected · {missing} missing",
+  "@queueDocumentCounts": {
+    "placeholders": {
+      "approved": {"type": "int"},
+      "pending": {"type": "int"},
+      "rejected": {"type": "int"},
+      "missing": {"type": "int"}
+    }
+  },
+  "loadingReview": "Loading the listing…",
+  "reviewLoadFailed": "Could not load this listing",
+  "operatorTitle": "Boat owner and operator",
+  "ownerNameLabel": "Owner",
+  "businessNameLabel": "Business",
+  "contactNumberLabel": "Contact number",
+  "tripDetailsTitle": "Trip details",
+  "requiredDocumentsTitle": "Required documents",
+  "adminDocPending": "Awaiting manual review",
+  "adminDocApproved": "Administratively approved",
+  "adminDocRejected": "Rejected — correction required",
+  "adminDocFormatInvalid": "Invalid format — correction required",
+  "formatChecksPassed": "Format checks passed",
+  "formatChecksWarning": "Format checks passed — see notes",
+  "formatChecksFailed": "Format checks failed",
+  "checkFileStored": "File stored",
+  "checkFileMissing": "File missing — the owner must upload it again",
+  "checkTypeMatches": "Content matches the file type",
+  "checkTypeMismatch": "Content does not match the file type — the file may be damaged",
+  "checkSizeOk": "Size within the limit",
+  "checkSizeMismatch": "Size does not match the upload",
+  "expiryNotProvided": "No expiry date entered — check the document itself",
+  "expiryRequired": "An expiry date is required for this document",
+  "expiryValid": "Valid until {date}",
+  "@expiryValid": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "expiryExpiringSoon": "Expires soon: {date}",
+  "@expiryExpiringSoon": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "expiryExpired": "Expired on {date}",
+  "@expiryExpired": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "reviewedByOn": "Reviewed by {name} on {date}",
+  "@reviewedByOn": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "date": {"type": "String"}
+    }
+  },
+  "actionApprove": "Approve",
+  "actionReject": "Reject",
+  "confirmDocumentApproveTitle": "Approve this document?",
+  "confirmDocumentApproveBody": "{document} will be marked as administratively approved. This is not a government verification.",
+  "@confirmDocumentApproveBody": {
+    "placeholders": {
+      "document": {"type": "String"}
+    }
+  },
+  "optionalNoteLabel": "Note for the owner (optional)",
+  "rejectDocumentTitle": "Reject: {document}",
+  "@rejectDocumentTitle": {
+    "placeholders": {
+      "document": {"type": "String"}
+    }
+  },
+  "rejectionNoteLabel": "What must the owner correct?",
+  "rejectionNoteRequired": "Explain the reason in at least 5 characters, including letters.",
+  "documentApprovedMessage": "Document approved.",
+  "documentRejectedMessage": "Document rejected. The owner will see your note.",
+  "decisionTitle": "Decision",
+  "approveListing": "Approve and publish",
+  "rejectListing": "Reject listing",
+  "confirmApproveListingTitle": "Approve and publish this listing?",
+  "confirmApproveListingBody": "Customers will see it in the app. All required documents are administratively approved.",
+  "rejectListingTitle": "Reject this listing",
+  "rejectionReasonLabel": "Reason shown to the owner",
+  "listingApprovedMessage": "Listing approved and published.",
+  "listingRejectedMessage": "Listing rejected. The owner can correct it and submit it again.",
+  "blockerNotPending": "Only listings waiting for review can be decided.",
+  "blockerDocumentsMissing": "Some required documents have not been uploaded.",
+  "blockerDocumentsNotApproved": "Approve every document before approving the listing.",
+  "blockerDocumentsFailedChecks": "Some documents fail the file or date checks.",
+  "lastReviewTitle": "Latest decision",
+  "historyTitle": "Review history",
+  "historyEmpty": "No decisions yet.",
+  "historyWholeListing": "Whole listing",
+  "historyUpload": "{document} (upload of {date})",
+  "@historyUpload": {
+    "placeholders": {
+      "document": {"type": "String"},
+      "date": {"type": "String"}
+    }
+  },
+  "decisionApproved": "Approved",
+  "decisionRejected": "Rejected",
+  "reviewChanged": "This item changed since you opened it. It has been reloaded; please review it again.",
+  "reviewNotAvailable": "This listing is no longer waiting for review.",
+  "reviewFileMissing": "The document file is missing. Reject the document so the owner uploads it again.",
+  "reviewFileDamaged": "The stored file is damaged and cannot be opened."
 }

@@ -48,6 +48,31 @@ enum ListingStatus {
       };
 }
 
+/// An administrator's decision on a listing or a document (Issue #7). Not a government verification.
+enum ReviewDecision {
+  approved('approved'),
+  rejected('rejected');
+
+  const ReviewDecision(this.apiValue);
+
+  final String apiValue;
+
+  static ReviewDecision? fromApi(String? value) {
+    if (value == null) {
+      return null;
+    }
+    return values.firstWhere(
+      (decision) => decision.apiValue == value,
+      orElse: () => throw FormatException('Unknown review decision: $value'),
+    );
+  }
+
+  String label(AppLocalizations l10n) => switch (this) {
+        ReviewDecision.approved => l10n.decisionApproved,
+        ReviewDecision.rejected => l10n.decisionRejected,
+      };
+}
+
 /// What the owner may do with a listing. The server decides this and sends it with every listing.
 enum ListingAction { edit, submit, withdraw, archive, restore, delete }
 
@@ -61,7 +86,8 @@ const coverImageChoices = [
   'diving_reef_yacht.jpg',
 ];
 
-TimeOfDay? _parseTime(Object? value) {
+/// "17:00:00" from the API, or null.
+TimeOfDay? parseApiTime(Object? value) {
   if (value == null) {
     return null;
   }
@@ -88,8 +114,8 @@ class OwnerListing {
         marinaName = json['marina_name'] as String,
         marinaNameEn = json['marina_name_en'] as String?,
         marinaMapsUrl = json['marina_maps_url'] as String?,
-        startTime = _parseTime(json['start_time']),
-        endTime = _parseTime(json['end_time']),
+        startTime = parseApiTime(json['start_time']),
+        endTime = parseApiTime(json['end_time']),
         durationMinutes = json['duration_minutes'] as int?,
         coverImage = json['cover_image'] as String?,
         status = ListingStatus.fromApi(json['status'] as String),
@@ -100,7 +126,10 @@ class OwnerListing {
         },
         missingDocuments = [
           for (final type in json['missing_documents'] as List) DocumentType.fromApi(type as String),
-        ];
+        ],
+        reviewDecision = ReviewDecision.fromApi(json['review_decision'] as String?),
+        reviewNote = json['review_note'] as String?,
+        reviewedAt = json['reviewed_at'] == null ? null : DateTime.parse(json['reviewed_at'] as String);
 
   final int id;
   final String title;
@@ -128,6 +157,18 @@ class OwnerListing {
 
   /// Required documents not uploaded yet, or refused and waiting to be replaced. Submitting needs none missing.
   final List<DocumentType> missingDocuments;
+
+  /// The latest administrator decision and its reason. Kept after the owner edits or resubmits the listing.
+  final ReviewDecision? reviewDecision;
+  final String? reviewNote;
+  final DateTime? reviewedAt;
+
+  /// The reason of a rejection the owner still has to act on: shown while the listing is rejected or being
+  /// corrected as a draft, but not once it is waiting for a new review or has been decided again.
+  String? get rejectionToAddress =>
+      reviewDecision == ReviewDecision.rejected && (status == ListingStatus.rejected || status == ListingStatus.draft)
+          ? reviewNote
+          : null;
 
   num get priceSar => num.parse(price);
 

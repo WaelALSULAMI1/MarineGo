@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../models/admin_review.dart';
 import '../models/listing_document.dart';
 import '../models/owner_listing.dart';
 import '../models/trip.dart';
@@ -155,6 +156,60 @@ class ApiClient {
   Future<void> deleteDocument(String idToken, int listingId, DocumentType type) async {
     await _request('DELETE', '/owner/listings/$listingId/documents/${type.apiValue}', idToken: idToken);
   }
+
+  /// Submitted listings for administrators, optionally filtered by listing status and document state.
+  Future<List<QueueItem>> fetchReviewQueue(String idToken, {ListingStatus? status, DocumentFilter? documents}) {
+    final query = Uri(queryParameters: {
+      if (status != null) 'status': status.apiValue,
+      if (documents != null) 'documents': documents.apiValue,
+    }).query;
+    return _parse('/admin/listings${query.isEmpty ? '' : '?$query'}', (body) => [
+          for (final item in body as List) QueueItem.fromJson(item as Map<String, dynamic>),
+        ], idToken: idToken);
+  }
+
+  Future<AdminListing> fetchReviewListing(String idToken, int id) {
+    return _parse('/admin/listings/$id', _reviewListingFromJson, idToken: idToken);
+  }
+
+  Future<Uint8List> downloadReviewDocument(String idToken, int listingId, DocumentType type) async {
+    final response = await _request(
+      'GET',
+      '/admin/listings/$listingId/documents/${type.apiValue}/file',
+      idToken: idToken,
+      timeout: uploadTimeout,
+    );
+    return response.bodyBytes;
+  }
+
+  /// [expectedVersion] is the document version on screen; the server refuses the decision if it changed.
+  Future<AdminDocument> reviewDocument(
+    String idToken,
+    int listingId,
+    DocumentType type, {
+    required ReviewDecision decision,
+    required int expectedVersion,
+    String? note,
+  }) {
+    return _parse(
+      '/admin/listings/$listingId/documents/${type.apiValue}/review',
+      (body) => AdminDocument.fromJson(body as Map<String, dynamic>),
+      idToken: idToken,
+      body: {'decision': decision.apiValue, 'note': note, 'expected_version': expectedVersion},
+    );
+  }
+
+  Future<AdminListing> approveListing(String idToken, int id, {required int expectedVersion}) {
+    return _parse('/admin/listings/$id/approve', _reviewListingFromJson,
+        idToken: idToken, body: {'expected_version': expectedVersion});
+  }
+
+  Future<AdminListing> rejectListing(String idToken, int id, {required String reason, required int expectedVersion}) {
+    return _parse('/admin/listings/$id/reject', _reviewListingFromJson,
+        idToken: idToken, body: {'reason': reason, 'expected_version': expectedVersion});
+  }
+
+  static AdminListing _reviewListingFromJson(Object? body) => AdminListing.fromJson(body as Map<String, dynamic>);
 
   static UserProfile _profileFromJson(Object? body) => UserProfile.fromJson(body as Map<String, dynamic>);
 

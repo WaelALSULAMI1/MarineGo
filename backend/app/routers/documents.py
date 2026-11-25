@@ -7,7 +7,7 @@ belongs to the signed-in owner.
 
 import os
 import unicodedata
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from typing import Annotated, Any
 from urllib.parse import unquote
 
@@ -53,7 +53,6 @@ STORAGE_UNAVAILABLE = "Document storage is unavailable"
 
 FILE_NAME_MAX_LENGTH = 150
 EXPIRY_MAX_DAYS = 20 * 366
-SAUDI_TIME = timezone(timedelta(hours=3))
 ALL_EXTENSIONS = {extension for extensions in EXTENSIONS.values() for extension in extensions}
 # Downloads are attachments that browsers must not sniff, cache or run as a page.
 PRIVATE_FILE_HEADERS = {
@@ -107,7 +106,7 @@ def _display_name(raw: str | None, document_type: DocumentType, declared: Docume
 def _check_expiry(expiry_date: date | None) -> None:
     if expiry_date is None:
         return
-    today = datetime.now(SAUDI_TIME).date()
+    today = documents.saudi_today()
     if not today <= expiry_date <= today + timedelta(days=EXPIRY_MAX_DAYS):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, INVALID_EXPIRY)
 

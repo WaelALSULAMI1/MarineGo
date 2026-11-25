@@ -81,3 +81,25 @@ def test_demo_seed_is_idempotent_and_fictional(db: psycopg.Connection) -> None:
     assert all(count > 0 for count in first_counts)
     assert db.execute("SELECT bool_and(email LIKE '%@example.com') FROM users").fetchone() == (True,)
     assert db.execute("SELECT bool_and(national_id LIKE 'DEMO%') FROM passenger_info").fetchone() == (True,)
+
+
+def test_admin_review_migration_keeps_existing_data(connect: ConnectionFactory) -> None:
+    migrations = discover_migrations()
+    with connect() as connection:
+        apply_migrations(connection, [migration for migration in migrations if migration.version < "0005"])
+        load_seed(connection)
+
+        assert [m.version for m in apply_migrations(connection, migrations)] == ["0005"]
+
+        listings = connection.execute(
+            """
+            SELECT status, submitted_at = updated_at, version, review_decision
+            FROM trip_listings ORDER BY listing_id
+            """
+        ).fetchall()
+        assert listings == [
+            ("approved", None, 1, None),
+            ("approved", None, 1, None),
+            ("pending_review", True, 1, None),
+        ]
+        assert connection.execute("SELECT count(*), min(version), max(version) FROM documents").fetchone() == (3, 1, 1)

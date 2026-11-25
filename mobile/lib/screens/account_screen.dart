@@ -14,6 +14,7 @@ import '../widgets/language_button.dart';
 import '../widgets/notice_banner.dart';
 import '../widgets/status_message.dart';
 import 'auth_forms.dart';
+import 'admin_dashboard_screen.dart';
 import 'owner_dashboard_screen.dart';
 
 /// Sign-in, sign-up, profile setup and the signed-in account, depending on the session state.
@@ -43,17 +44,21 @@ class _AccountScreenState extends State<AccountScreen> {
     super.dispose();
   }
 
-  /// A boat owner who signs in or finishes sign-up here continues to their dashboard.
+  /// A boat owner or administrator who signs in or finishes sign-up here continues to their dashboard.
   void _onSessionChanged() {
     final signedIn = widget.auth.status == SessionStatus.signedIn;
     final justSignedIn = signedIn && !_wasSignedIn;
     _wasSignedIn = signedIn;
-    if (justSignedIn && widget.auth.profile?.role == UserRole.boatOwner && mounted) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (context) => OwnerDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
-        ),
-      );
+    if (!justSignedIn || !mounted) {
+      return;
+    }
+    final Widget? dashboard = switch (widget.auth.profile?.role) {
+      UserRole.boatOwner => OwnerDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+      UserRole.administrator => AdminDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+      _ => null,
+    };
+    if (dashboard != null) {
+      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (context) => dashboard));
     }
   }
 
@@ -298,7 +303,7 @@ class _ProfileViewState extends State<_ProfileView> {
         switch (profile.role) {
           UserRole.customer => NoticeBanner(message: l10n.customerAreaHint),
           UserRole.boatOwner => _OwnerSection(auth: auth, onToggleLanguage: widget.onToggleLanguage),
-          UserRole.administrator => _AdminSection(auth: auth),
+          UserRole.administrator => _AdminSection(auth: auth, onToggleLanguage: widget.onToggleLanguage),
         },
         const SizedBox(height: AppSpacing.lg),
         OutlinedButton.icon(
@@ -360,16 +365,28 @@ class _OwnerSectionState extends State<_OwnerSection> {
 }
 
 class _AdminSection extends StatefulWidget {
-  const _AdminSection({required this.auth});
+  const _AdminSection({required this.auth, required this.onToggleLanguage});
 
   final AuthController auth;
+  final VoidCallback onToggleLanguage;
 
   @override
   State<_AdminSection> createState() => _AdminSectionState();
 }
 
 class _AdminSectionState extends State<_AdminSection> {
-  late final Future<AdminSummary> _summary = widget.auth.adminSummary();
+  late Future<AdminSummary> _summary = widget.auth.adminSummary();
+
+  Future<void> _openDashboard() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => AdminDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+      ),
+    );
+    if (mounted) {
+      setState(() => _summary = widget.auth.adminSummary());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -377,7 +394,11 @@ class _AdminSectionState extends State<_AdminSection> {
     return _SummaryCard<AdminSummary>(
       title: l10n.adminAreaTitle,
       future: _summary,
-      footer: l10n.adminToolsComingSoon,
+      action: FilledButton.icon(
+        onPressed: _openDashboard,
+        icon: const Icon(Icons.fact_check_outlined),
+        label: Text(l10n.openReviewDashboard),
+      ),
       builder: (summary) => [
         _CountRow(label: l10n.adminCustomers, count: summary.usersByRole['customer'] ?? 0),
         _CountRow(label: l10n.adminBoatOwners, count: summary.usersByRole['boat_owner'] ?? 0),

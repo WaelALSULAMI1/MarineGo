@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     firebase_auth_emulator_host: str | None = Field(default=None, pattern=r"^[A-Za-z0-9.-]+:\d{2,5}$")
     document_storage_dir: Path = DEFAULT_DOCUMENT_STORAGE_DIR
     max_document_bytes: int = Field(default=5 * 1024 * 1024, ge=1024, le=20 * 1024 * 1024)
+    # Documents expiring within this many days are flagged for the reviewer. A project choice, not a regulation.
+    document_expiry_warning_days: int = Field(default=30, ge=0, le=365)
 
     @model_validator(mode="after")
     def emulator_only_in_development(self) -> Self:

@@ -13,6 +13,52 @@ import '../theme/app_theme.dart';
 import 'auth_fields.dart';
 import 'notice_banner.dart';
 
+/// Shows an image document in a zoomable dialog. PDF files are downloaded instead.
+Future<void> showDocumentPreview(BuildContext context, String fileName, Uint8List image) {
+  return showDialog<void>(
+    context: context,
+    builder: (context) => Dialog(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Text(fileName, style: Theme.of(context).textTheme.titleMedium),
+          ),
+          Flexible(
+            child: InteractiveViewer(
+              child: Image.memory(
+                image,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Text(AppLocalizations.of(context).documentPreviewUnavailable),
+                ),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Icon and colour for a document's review state; a missing file looks the same as no document.
+(IconData, Color) documentStatusStyle(DocumentReviewStatus? status, {required bool hasFile}) {
+  if (status == null || !hasFile) {
+    return (Icons.upload_file, AppColors.muted);
+  }
+  return switch (status) {
+    DocumentReviewStatus.pendingReview => (Icons.hourglass_top, AppColors.gold),
+    DocumentReviewStatus.approved => (Icons.task_alt, const Color(0xFF0B7A5B)),
+    DocumentReviewStatus.rejected || DocumentReviewStatus.formatInvalid => (Icons.error_outline, AppColors.error),
+  };
+}
+
 /// The listing's documents: one row per required type, with upload, replace, view, download and delete.
 /// Changes are only offered while the server allows editing the listing (draft or rejected).
 class ListingDocumentsSection extends StatefulWidget {
@@ -172,36 +218,7 @@ class _ListingDocumentsSectionState extends State<ListingDocumentsSection> {
     if (image == null || !mounted) {
       return;
     }
-    await showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.md),
-              child: Text(document.fileName!, style: Theme.of(context).textTheme.titleMedium),
-            ),
-            Flexible(
-              child: InteractiveViewer(
-                child: Image.memory(
-                  image,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => Padding(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    child: Text(AppLocalizations.of(context).documentPreviewUnavailable),
-                  ),
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(MaterialLocalizations.of(context).closeButtonLabel),
-            ),
-          ],
-        ),
-      ),
-    );
+    await showDocumentPreview(context, document.fileName!, image);
   }
 
   @override
@@ -307,24 +324,13 @@ class _DocumentRow extends StatelessWidget {
   final VoidCallback onDownload;
   final VoidCallback onView;
 
-  static (IconData, Color) _style(ListingDocument? document) {
-    if (document == null || !document.hasFile) {
-      return (Icons.upload_file, AppColors.muted);
-    }
-    return switch (document.status) {
-      DocumentReviewStatus.pendingReview => (Icons.hourglass_top, AppColors.gold),
-      DocumentReviewStatus.approved => (Icons.task_alt, const Color(0xFF0B7A5B)),
-      DocumentReviewStatus.rejected || DocumentReviewStatus.formatInvalid => (Icons.error_outline, AppColors.error),
-    };
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     final current = document;
     final hasFile = current != null && current.hasFile;
-    final (icon, color) = _style(current);
+    final (icon, color) = documentStatusStyle(current?.status, hasFile: hasFile);
     final dateFormat = DateFormat.yMMMd(l10n.localeName);
     final details = [
       if (hasFile) current.fileName!,
@@ -354,6 +360,11 @@ class _DocumentRow extends StatelessWidget {
                     ),
                     for (final line in details)
                       Text(line, style: textTheme.bodySmall, overflow: TextOverflow.ellipsis, maxLines: 2),
+                    if (hasFile && current.reviewNote != null)
+                      Text(
+                        l10n.documentReviewNote(current.reviewNote!),
+                        style: textTheme.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w600),
+                      ),
                   ],
                 ),
               ),

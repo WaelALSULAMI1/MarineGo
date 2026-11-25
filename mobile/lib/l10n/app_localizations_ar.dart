@@ -273,7 +273,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fullNameLabel => 'الاسم الكامل';
 
   @override
-  String get businessNameLabel => 'اسم النشاط التجاري';
+  String get businessNameLabel => 'النشاط التجاري';
 
   @override
   String get accountTypeLabel => 'نوع الحساب';
@@ -399,10 +399,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adminDocumentsPending => 'وثائق بانتظار المراجعة';
-
-  @override
-  String get adminToolsComingSoon =>
-      'ستُضاف أدوات مراجعة الوثائق في إصدار لاحق.';
 
   @override
   String get customerAreaHint => 'سيتوفر حجز الرحلات في إصدار لاحق.';
@@ -974,4 +970,303 @@ class AppLocalizationsAr extends AppLocalizations {
   String fileSizeMb(String size) {
     return '$size م.ب';
   }
+
+  @override
+  String documentReviewNote(String note) {
+    return 'ملاحظة المشرف: $note';
+  }
+
+  @override
+  String get rejectionReasonTitle => 'السبب الذي ذكره المشرف';
+
+  @override
+  String previousReviewFeedback(String date) {
+    return 'ملاحظات المراجعة بتاريخ $date';
+  }
+
+  @override
+  String get adminOnlyTitle => 'هذه الصفحة للمشرفين';
+
+  @override
+  String get adminOnlyHint => 'سجّل الدخول بحساب مشرف لمراجعة الإعلانات.';
+
+  @override
+  String get adminDashboardTitle => 'لوحة المراجعة';
+
+  @override
+  String get openReviewDashboard => 'فتح لوحة المراجعة';
+
+  @override
+  String adminRoleLine(String email) {
+    return 'مشرف MarineGo · $email';
+  }
+
+  @override
+  String get reviewDisclaimer =>
+      'الفحوصات الآلية تتحقق من صيغة الملف والتواريخ فقط. الاعتماد قرار إداري وليس تحققًا حكوميًا.';
+
+  @override
+  String get adminCountPending => 'بانتظار المراجعة';
+
+  @override
+  String get adminCountApproved => 'معتمدة';
+
+  @override
+  String get adminCountRejected => 'مرفوضة';
+
+  @override
+  String get adminCountDocuments => 'وثائق للمراجعة';
+
+  @override
+  String get reviewQueueTitle => 'قائمة المراجعة';
+
+  @override
+  String get filterListingStatus => 'حالة الإعلان';
+
+  @override
+  String get filterDocuments => 'الوثائق';
+
+  @override
+  String get filterAwaitingReview => 'بانتظار المراجعة';
+
+  @override
+  String get filterRejectedDocuments => 'مرفوضة';
+
+  @override
+  String get filterIncomplete => 'ناقصة';
+
+  @override
+  String get filterAllApproved => 'كلها معتمدة';
+
+  @override
+  String get loadingQueue => 'جارٍ تحميل قائمة المراجعة…';
+
+  @override
+  String get queueLoadFailed => 'تعذّر تحميل قائمة المراجعة';
+
+  @override
+  String get queueEmpty => 'لا يوجد ما يُراجع';
+
+  @override
+  String get queueEmptyHint => 'لا توجد إعلانات مُرسلة تطابق هذه التصفية.';
+
+  @override
+  String submittedOn(String date) {
+    return 'أُرسل في $date';
+  }
+
+  @override
+  String reviewedOn(String date) {
+    return 'رُوجع في $date';
+  }
+
+  @override
+  String queueDocumentCounts(
+      int approved, int pending, int rejected, int missing) {
+    return 'الوثائق: $approved معتمدة · $pending بانتظار المراجعة · $rejected مرفوضة · $missing ناقصة';
+  }
+
+  @override
+  String get loadingReview => 'جارٍ تحميل الإعلان…';
+
+  @override
+  String get reviewLoadFailed => 'تعذّر تحميل هذا الإعلان';
+
+  @override
+  String get operatorTitle => 'مالك القارب والمشغّل';
+
+  @override
+  String get ownerNameLabel => 'المالك';
+
+  @override
+  String get contactNumberLabel => 'رقم التواصل';
+
+  @override
+  String get tripDetailsTitle => 'تفاصيل الرحلة';
+
+  @override
+  String get requiredDocumentsTitle => 'الوثائق المطلوبة';
+
+  @override
+  String get adminDocPending => 'بانتظار المراجعة اليدوية';
+
+  @override
+  String get adminDocApproved => 'معتمد إداريًا';
+
+  @override
+  String get adminDocRejected => 'مرفوض — يلزم التصحيح';
+
+  @override
+  String get adminDocFormatInvalid => 'صيغة غير صالحة — يلزم التصحيح';
+
+  @override
+  String get formatChecksPassed => 'اجتاز فحوصات الصيغة';
+
+  @override
+  String get formatChecksWarning => 'اجتاز فحوصات الصيغة — راجع الملاحظات';
+
+  @override
+  String get formatChecksFailed => 'لم يجتز فحوصات الصيغة';
+
+  @override
+  String get checkFileStored => 'الملف محفوظ';
+
+  @override
+  String get checkFileMissing => 'الملف مفقود — يجب أن يرفعه المالك مرة أخرى';
+
+  @override
+  String get checkTypeMatches => 'المحتوى يطابق نوع الملف';
+
+  @override
+  String get checkTypeMismatch =>
+      'المحتوى لا يطابق نوع الملف — قد يكون الملف تالفًا';
+
+  @override
+  String get checkSizeOk => 'الحجم ضمن الحد المسموح';
+
+  @override
+  String get checkSizeMismatch => 'الحجم لا يطابق الملف المرفوع';
+
+  @override
+  String get expiryNotProvided =>
+      'لم يُدخل تاريخ انتهاء — تحقّق منه في الوثيقة نفسها';
+
+  @override
+  String get expiryRequired => 'تاريخ الانتهاء مطلوب لهذه الوثيقة';
+
+  @override
+  String expiryValid(String date) {
+    return 'سارية حتى $date';
+  }
+
+  @override
+  String expiryExpiringSoon(String date) {
+    return 'تنتهي قريبًا: $date';
+  }
+
+  @override
+  String expiryExpired(String date) {
+    return 'انتهت في $date';
+  }
+
+  @override
+  String reviewedByOn(String name, String date) {
+    return 'راجعها $name في $date';
+  }
+
+  @override
+  String get actionApprove => 'اعتماد';
+
+  @override
+  String get actionReject => 'رفض';
+
+  @override
+  String get confirmDocumentApproveTitle => 'اعتماد هذه الوثيقة؟';
+
+  @override
+  String confirmDocumentApproveBody(String document) {
+    return 'سيُسجَّل «$document» معتمدًا إداريًا. هذا ليس تحققًا حكوميًا.';
+  }
+
+  @override
+  String get optionalNoteLabel => 'ملاحظة للمالك (اختيارية)';
+
+  @override
+  String rejectDocumentTitle(String document) {
+    return 'رفض: $document';
+  }
+
+  @override
+  String get rejectionNoteLabel => 'ما الذي يجب على المالك تصحيحه؟';
+
+  @override
+  String get rejectionNoteRequired =>
+      'اذكر السبب في 5 أحرف على الأقل، مع كلمات واضحة.';
+
+  @override
+  String get documentApprovedMessage => 'اعتُمدت الوثيقة.';
+
+  @override
+  String get documentRejectedMessage => 'رُفضت الوثيقة. سيرى المالك ملاحظتك.';
+
+  @override
+  String get decisionTitle => 'القرار';
+
+  @override
+  String get approveListing => 'اعتماد ونشر';
+
+  @override
+  String get rejectListing => 'رفض الإعلان';
+
+  @override
+  String get confirmApproveListingTitle => 'اعتماد هذا الإعلان ونشره؟';
+
+  @override
+  String get confirmApproveListingBody =>
+      'سيظهر للعملاء في التطبيق. جميع الوثائق المطلوبة معتمدة إداريًا.';
+
+  @override
+  String get rejectListingTitle => 'رفض هذا الإعلان';
+
+  @override
+  String get rejectionReasonLabel => 'السبب الذي سيظهر للمالك';
+
+  @override
+  String get listingApprovedMessage => 'اعتُمد الإعلان ونُشر.';
+
+  @override
+  String get listingRejectedMessage =>
+      'رُفض الإعلان. يمكن للمالك تصحيحه وإرساله مرة أخرى.';
+
+  @override
+  String get blockerNotPending =>
+      'لا يمكن البتّ إلا في الإعلانات التي تنتظر المراجعة.';
+
+  @override
+  String get blockerDocumentsMissing => 'لم تُرفع بعض الوثائق المطلوبة.';
+
+  @override
+  String get blockerDocumentsNotApproved =>
+      'اعتمد كل الوثائق قبل اعتماد الإعلان.';
+
+  @override
+  String get blockerDocumentsFailedChecks =>
+      'بعض الوثائق لا تجتاز فحوصات الملف أو التاريخ.';
+
+  @override
+  String get lastReviewTitle => 'آخر قرار';
+
+  @override
+  String get historyTitle => 'سجل المراجعة';
+
+  @override
+  String get historyEmpty => 'لا توجد قرارات بعد.';
+
+  @override
+  String get historyWholeListing => 'الإعلان كاملًا';
+
+  @override
+  String historyUpload(String document, String date) {
+    return '$document (المرفوعة في $date)';
+  }
+
+  @override
+  String get decisionApproved => 'معتمد';
+
+  @override
+  String get decisionRejected => 'مرفوض';
+
+  @override
+  String get reviewChanged =>
+      'تغيّر هذا العنصر منذ فتحه. أُعيد تحميله؛ يرجى مراجعته مرة أخرى.';
+
+  @override
+  String get reviewNotAvailable => 'هذا الإعلان لم يعد بانتظار المراجعة.';
+
+  @override
+  String get reviewFileMissing =>
+      'ملف الوثيقة مفقود. ارفض الوثيقة ليرفعها المالك مرة أخرى.';
+
+  @override
+  String get reviewFileDamaged => 'الملف المحفوظ تالف ولا يمكن فتحه.';
 }
