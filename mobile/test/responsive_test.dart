@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:marinego/screens/home_screen.dart';
+import 'package:marinego/widgets/booking_panel.dart';
 import 'package:marinego/widgets/language_button.dart';
 import 'package:marinego/widgets/marina_location_card.dart';
 import 'package:marinego/widgets/trip_card.dart';
@@ -54,13 +55,14 @@ void main() {
       await tester.tap(find.byType(TripCard).first);
       await tester.pumpAndSettle();
 
+      // The booking panel heads the side column, beside the photo.
       final image = tester.getRect(find.byType(TripImage));
-      final location = tester.getRect(find.byType(MarinaLocationCard));
-      expect(location.top, lessThan(image.bottom));
+      final booking = tester.getRect(find.byType(BookingPanel));
+      expect(booking.top, lessThan(image.bottom));
       if (language == 'ar') {
-        expect(location.right, lessThan(image.left));
+        expect(booking.right, lessThan(image.left));
       } else {
-        expect(location.left, greaterThan(image.right));
+        expect(booking.left, greaterThan(image.right));
       }
       expect(tester.takeException(), isNull);
     });

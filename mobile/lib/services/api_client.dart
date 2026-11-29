@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../models/admin_review.dart';
+import '../models/booking.dart';
 import '../models/listing_document.dart';
 import '../models/owner_listing.dart';
 import '../models/trip.dart';
@@ -56,15 +57,54 @@ class ApiClient {
     }
   }
 
-  Future<List<Trip>> fetchTrips() {
-    return _parse('/trips', (body) => [
+  /// Visible trips, filtered by the server. Without [filters], every visible trip.
+  Future<List<Trip>> fetchTrips([TripFilters filters = const TripFilters()]) {
+    final query = Uri(queryParameters: filters.toQuery()).query;
+    return _parse('/trips${query.isEmpty ? '' : '?$query'}', (body) => [
           for (final item in body as List) Trip.fromJson(item as Map<String, dynamic>),
         ]);
+  }
+
+  Future<TripFilterOptions> fetchTripFilterOptions() {
+    return _parse('/trips/filters', (body) => TripFilterOptions.fromJson(body as Map<String, dynamic>));
   }
 
   Future<TripDetails> fetchTrip(int id) {
     return _parse('/trips/$id', (body) => TripDetails.fromJson(body as Map<String, dynamic>));
   }
+
+  /// Seats left on the departure of [date] (the first bookable day when null) and, with [seats], the price.
+  Future<DepartureAvailability> fetchAvailability(int tripId, {DateTime? date, int? seats}) {
+    final query = Uri(queryParameters: {
+      if (date != null) 'date': apiDate(date),
+      if (seats != null) 'seats': '$seats',
+    }).query;
+    return _parse(
+      '/trips/$tripId/availability${query.isEmpty ? '' : '?$query'}',
+      (body) => DepartureAvailability.fromJson(body as Map<String, dynamic>),
+    );
+  }
+
+  /// Books a departure. Returns the existing booking when the same [BookingDraft.requestId] was sent before.
+  Future<Booking> createBooking(String idToken, BookingDraft draft) {
+    return _parse('/bookings', _bookingFromJson, idToken: idToken, method: 'POST', body: draft.toJson());
+  }
+
+  Future<List<Booking>> fetchBookings(String idToken) {
+    return _parse('/bookings', (body) => [
+          for (final item in body as List) Booking.fromJson(item as Map<String, dynamic>),
+        ], idToken: idToken);
+  }
+
+  Future<Booking> fetchBooking(String idToken, int id) {
+    return _parse('/bookings/$id', _bookingFromJson, idToken: idToken);
+  }
+
+  Future<Booking> cancelBooking(String idToken, int id) {
+    return _parse('/bookings/$id/cancel', _bookingFromJson, idToken: idToken, method: 'POST');
+  }
+
+  static Booking _bookingFromJson(Object? body) => Booking.fromJson(body as Map<String, dynamic>);
 
   Future<UserProfile> fetchProfile(String idToken) {
     return _parse('/me', _profileFromJson, idToken: idToken);

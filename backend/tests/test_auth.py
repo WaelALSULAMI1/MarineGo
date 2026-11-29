@@ -266,6 +266,9 @@ def test_every_route_outside_public_browsing_requires_a_token(client: TestClient
         "/admin/listings/{listing_id}/documents/{document_type}",
         "/admin/listings/{listing_id}/documents/{document_type}/file",
         "/admin/listings/{listing_id}/documents/{document_type}/review",
+        "/bookings",
+        "/bookings/{booking_id}",
+        "/bookings/{booking_id}/cancel",
     }
 
 

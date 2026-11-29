@@ -15,14 +15,24 @@ import '../widgets/notice_banner.dart';
 import '../widgets/status_message.dart';
 import 'auth_forms.dart';
 import 'admin_dashboard_screen.dart';
+import 'my_bookings_screen.dart';
 import 'owner_dashboard_screen.dart';
 
 /// Sign-in, sign-up, profile setup and the signed-in account, depending on the session state.
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key, required this.auth, required this.onToggleLanguage});
+  const AccountScreen({
+    super.key,
+    required this.auth,
+    required this.onToggleLanguage,
+    this.returnToCaller = false,
+  });
 
   final AuthController auth;
   final VoidCallback onToggleLanguage;
+
+  /// Set when a guest was sent here to sign in before booking: a customer who signs in or finishes
+  /// sign-up goes straight back to the trip instead of staying on the account page.
+  final bool returnToCaller;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -50,6 +60,10 @@ class _AccountScreenState extends State<AccountScreen> {
     final justSignedIn = signedIn && !_wasSignedIn;
     _wasSignedIn = signedIn;
     if (!justSignedIn || !mounted) {
+      return;
+    }
+    if (widget.returnToCaller && widget.auth.profile?.role == UserRole.customer) {
+      Navigator.of(context).pop();
       return;
     }
     final Widget? dashboard = switch (widget.auth.profile?.role) {
@@ -301,7 +315,22 @@ class _ProfileViewState extends State<_ProfileView> {
         ),
         const SizedBox(height: AppSpacing.md),
         switch (profile.role) {
-          UserRole.customer => NoticeBanner(message: l10n.customerAreaHint),
+          UserRole.customer => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                NoticeBanner(message: l10n.customerAreaHint),
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (context) => MyBookingsScreen(auth: auth, onToggleLanguage: widget.onToggleLanguage),
+                    ),
+                  ),
+                  icon: const Icon(Icons.confirmation_number_outlined),
+                  label: Text(l10n.myBookings),
+                ),
+              ],
+            ),
           UserRole.boatOwner => _OwnerSection(auth: auth, onToggleLanguage: widget.onToggleLanguage),
           UserRole.administrator => _AdminSection(auth: auth, onToggleLanguage: widget.onToggleLanguage),
         },

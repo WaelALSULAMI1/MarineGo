@@ -347,14 +347,8 @@ abstract class AppLocalizations {
   /// No description provided for @bookingUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Booking not available yet'**
+  /// **'Not available for booking'**
   String get bookingUnavailable;
-
-  /// No description provided for @bookingUnavailableHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Online booking and protected payment will be added in a later release.'**
-  String get bookingUnavailableHint;
 
   /// No description provided for @locationTitle.
   ///
@@ -749,7 +743,7 @@ abstract class AppLocalizations {
   /// No description provided for @customerAreaHint.
   ///
   /// In en, this message translates to:
-  /// **'Trip booking will be available in a later release.'**
+  /// **'Your trips are listed under My bookings.'**
   String get customerAreaHint;
 
   /// No description provided for @sectionLoadFailed.
@@ -2443,6 +2437,522 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The stored file is damaged and cannot be opened.'**
   String get reviewFileDamaged;
+
+  /// No description provided for @filtersButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get filtersButton;
+
+  /// No description provided for @filterSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter trips'**
+  String get filterSheetTitle;
+
+  /// No description provided for @filterMarina.
+  ///
+  /// In en, this message translates to:
+  /// **'Marina'**
+  String get filterMarina;
+
+  /// No description provided for @filterAnyMarina.
+  ///
+  /// In en, this message translates to:
+  /// **'Any marina'**
+  String get filterAnyMarina;
+
+  /// No description provided for @filterBookingType.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking type'**
+  String get filterBookingType;
+
+  /// No description provided for @filterPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Price (SAR)'**
+  String get filterPrice;
+
+  /// No description provided for @filterPriceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared trips are priced per person; full charters are priced for the whole boat.'**
+  String get filterPriceNote;
+
+  /// No description provided for @filterMinCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum passengers'**
+  String get filterMinCapacity;
+
+  /// No description provided for @filterAnyCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Any size'**
+  String get filterAnyCapacity;
+
+  /// No description provided for @filterApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Show results'**
+  String get filterApply;
+
+  /// No description provided for @filterReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get filterReset;
+
+  /// No description provided for @clearAllFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get clearAllFilters;
+
+  /// No description provided for @removeFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove filter'**
+  String get removeFilter;
+
+  /// No description provided for @chipPriceRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{min}–{max} SAR'**
+  String chipPriceRange(String min, String max);
+
+  /// No description provided for @chipMinCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}+ passengers'**
+  String chipMinCapacity(int count);
+
+  /// No description provided for @chipSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'“{query}”'**
+  String chipSearch(String query);
+
+  /// No description provided for @filterOptionsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the filters. Please try again.'**
+  String get filterOptionsFailed;
+
+  /// No description provided for @myBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'My bookings'**
+  String get myBookings;
+
+  /// No description provided for @bookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Book this trip'**
+  String get bookTitle;
+
+  /// No description provided for @departureDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Departure date'**
+  String get departureDateLabel;
+
+  /// No description provided for @changeDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Change date'**
+  String get changeDate;
+
+  /// No description provided for @seatsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Seats'**
+  String get seatsLabel;
+
+  /// No description provided for @partySizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Party size'**
+  String get partySizeLabel;
+
+  /// No description provided for @seatsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The price is per person.'**
+  String get seatsHint;
+
+  /// No description provided for @partySizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One price for the whole boat, for up to {capacity} passengers.'**
+  String partySizeHint(int capacity);
+
+  /// No description provided for @fewerSeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer'**
+  String get fewerSeats;
+
+  /// No description provided for @moreSeats.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get moreSeats;
+
+  /// No description provided for @seatsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No seats left} =1{1 seat left} other{{count} seats left}}'**
+  String seatsLeft(int count);
+
+  /// No description provided for @boatAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole boat is available on this date.'**
+  String get boatAvailable;
+
+  /// No description provided for @departureSoldOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sold out on this date.'**
+  String get departureSoldOut;
+
+  /// No description provided for @departureNotEnoughSeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough seats are left for this many passengers.'**
+  String get departureNotEnoughSeats;
+
+  /// No description provided for @departureChartered.
+  ///
+  /// In en, this message translates to:
+  /// **'The whole boat is booked on this date.'**
+  String get departureChartered;
+
+  /// No description provided for @departureHasPassengers.
+  ///
+  /// In en, this message translates to:
+  /// **'Seats are already booked on this date, so the boat cannot be chartered.'**
+  String get departureHasPassengers;
+
+  /// No description provided for @tryAnotherDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another date.'**
+  String get tryAnotherDate;
+
+  /// No description provided for @priceTimesSeats.
+  ///
+  /// In en, this message translates to:
+  /// **'{price} × {count}'**
+  String priceTimesSeats(String price, int count);
+
+  /// No description provided for @priceWholeBoat.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole boat'**
+  String get priceWholeBoat;
+
+  /// No description provided for @totalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get totalLabel;
+
+  /// No description provided for @continueBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get continueBooking;
+
+  /// No description provided for @signInToBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to book'**
+  String get signInToBook;
+
+  /// No description provided for @signInToBookHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You will come back to this trip after signing in.'**
+  String get signInToBookHint;
+
+  /// No description provided for @customersOnlyBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking is available to customer accounts.'**
+  String get customersOnlyBooking;
+
+  /// No description provided for @tripNotBookable.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip is not open for booking.'**
+  String get tripNotBookable;
+
+  /// No description provided for @availabilityLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check availability.'**
+  String get availabilityLoadFailed;
+
+  /// No description provided for @saudiTimeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'All times are Saudi Arabia time.'**
+  String get saudiTimeNote;
+
+  /// No description provided for @availabilityRecheckNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Seats are checked again when you confirm.'**
+  String get availabilityRecheckNote;
+
+  /// No description provided for @confirmBookingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review your booking'**
+  String get confirmBookingTitle;
+
+  /// No description provided for @confirmBookingButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm booking'**
+  String get confirmBookingButton;
+
+  /// No description provided for @bookingSubmitting.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking…'**
+  String get bookingSubmitting;
+
+  /// No description provided for @bookingNoPaymentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No payment is taken now. Your seats are held as a pending booking; passenger details and payment will be requested in a later step.'**
+  String get bookingNoPaymentNote;
+
+  /// No description provided for @bookingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the booking.'**
+  String get bookingFailed;
+
+  /// No description provided for @bookingNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not reach MarineGo. Try again: if the booking was already saved, you will not be booked twice.'**
+  String get bookingNetworkError;
+
+  /// No description provided for @departureNoLongerAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This departure is no longer available'**
+  String get departureNoLongerAvailable;
+
+  /// No description provided for @chooseAnotherDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another date'**
+  String get chooseAnotherDate;
+
+  /// No description provided for @bookingCreatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking received'**
+  String get bookingCreatedTitle;
+
+  /// No description provided for @bookingCreatedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your seats are reserved. No payment has been taken.'**
+  String get bookingCreatedBody;
+
+  /// No description provided for @bookingDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking details'**
+  String get bookingDetailsTitle;
+
+  /// No description provided for @bookingNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking #{id}'**
+  String bookingNumber(int id);
+
+  /// No description provided for @bookingStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get bookingStatusPending;
+
+  /// No description provided for @bookingStatusConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get bookingStatusConfirmed;
+
+  /// No description provided for @bookingStatusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get bookingStatusCancelled;
+
+  /// No description provided for @bookingStatusCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get bookingStatusCompleted;
+
+  /// No description provided for @bookingStatusPendingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your seats are reserved. Passenger details and payment will be requested later; nothing has been charged.'**
+  String get bookingStatusPendingHint;
+
+  /// No description provided for @bookingStatusConfirmedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your booking is confirmed.'**
+  String get bookingStatusConfirmedHint;
+
+  /// No description provided for @bookingStatusCancelledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This booking was cancelled and its seats were released.'**
+  String get bookingStatusCancelledHint;
+
+  /// No description provided for @bookingStatusCompletedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip has taken place.'**
+  String get bookingStatusCompletedHint;
+
+  /// No description provided for @cancelBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel booking'**
+  String get cancelBooking;
+
+  /// No description provided for @confirmCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this booking?'**
+  String get confirmCancelTitle;
+
+  /// No description provided for @confirmCancelBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your seats will be released for other customers. This cannot be undone.'**
+  String get confirmCancelBody;
+
+  /// No description provided for @keepBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep booking'**
+  String get keepBooking;
+
+  /// No description provided for @bookingCancelledMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking cancelled.'**
+  String get bookingCancelledMessage;
+
+  /// No description provided for @cancelFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not cancel the booking.'**
+  String get cancelFailed;
+
+  /// No description provided for @cannotCancelAnymore.
+  ///
+  /// In en, this message translates to:
+  /// **'This booking can no longer be cancelled.'**
+  String get cannotCancelAnymore;
+
+  /// No description provided for @loadingBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your bookings…'**
+  String get loadingBookings;
+
+  /// No description provided for @bookingsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your bookings.'**
+  String get bookingsLoadFailed;
+
+  /// No description provided for @bookingLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this booking.'**
+  String get bookingLoadFailed;
+
+  /// No description provided for @myBookingsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No bookings yet'**
+  String get myBookingsEmpty;
+
+  /// No description provided for @myBookingsEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse trips and book your first sea trip.'**
+  String get myBookingsEmptyHint;
+
+  /// No description provided for @browseTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse trips'**
+  String get browseTrips;
+
+  /// No description provided for @upcomingBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get upcomingBookings;
+
+  /// No description provided for @pastBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'Past and cancelled'**
+  String get pastBookings;
+
+  /// No description provided for @viewMyBookings.
+  ///
+  /// In en, this message translates to:
+  /// **'View my bookings'**
+  String get viewMyBookings;
+
+  /// No description provided for @bookedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked {date}'**
+  String bookedOn(String date);
+
+  /// No description provided for @cancelledOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled {date}'**
+  String cancelledOn(String date);
+
+  /// No description provided for @priceNotRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recorded'**
+  String get priceNotRecorded;
+
+  /// No description provided for @customerOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is for customers'**
+  String get customerOnlyTitle;
+
+  /// No description provided for @customerOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with a customer account to see bookings.'**
+  String get customerOnlyHint;
 }
 
 class _AppLocalizationsDelegate

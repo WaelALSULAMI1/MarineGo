@@ -38,8 +38,10 @@ uvicorn app.main:app --reload
 |---|---|---|
 | `GET /health` | Service is running | `200 {"status": "ok"}` |
 | `GET /health/db` | PostgreSQL connection works | `200 {"status": "ok", "database": "connected"}`, otherwise `503` |
-| `GET /trips` | Approved, scheduled trip listings (summary) | `200` list, `[]` when there are none |
+| `GET /trips` | Approved, scheduled trip listings (summary), bookable trips first. Optional filters: `q` (title or marina, up to 100 characters), `marina`, `trip_type`, `booking_type`, `min_price`, `max_price`, `min_capacity` | `200` list, `[]` when none match; `422` for invalid values or `min_price > max_price` |
+| `GET /trips/filters` | Marinas, trip types, price range and largest capacity among visible trips, for the browse filters | `200` |
 | `GET /trips/{trip_id}` | One visible trip with description, operator name and Google Maps link | `200`; `404` if not visible; `422` for an invalid id |
+| `GET /trips/{trip_id}/availability` | Seats left on one departure; optional `?date=YYYY-MM-DD` (default: first bookable day) and `?seats=n` for a price quote | `200`; `404` if not visible; `409` for showcase trips; `422` outside the booking window or for a party larger than the boat |
 | `GET /me` | Signed-in user's profile and role | `200`; `404` until the profile is created |
 | `POST /me` | Create the profile once after sign-up: `full_name`, `role` (`customer` or `boat_owner`) and, for boat owners only, `business_name` | `201`; `409` if it already exists; `422` for invalid data |
 | `GET /owner/summary` | Boat owners only: verification status and listing counts by status | `200` |
@@ -64,6 +66,10 @@ uvicorn app.main:app --reload
 | `POST /admin/listings/{listing_id}/documents/{document_type}/review` | `{"decision": "approved"\|"rejected", "note": …, "expected_version": n}` | `200`; `404`; `409`; `422` |
 | `POST /admin/listings/{listing_id}/approve` | `{"expected_version": n}`: `pending_review` → `approved` | `200`; `404`; `409`; `422` |
 | `POST /admin/listings/{listing_id}/reject` | `{"reason": …, "expected_version": n}`: `pending_review` → `rejected` | `200`; `404`; `409`; `422` |
+| `POST /bookings` | Customers only: `{"trip_id", "departure_date", "seat_count", "booking_type", "request_id"}` books a departure as `pending` | `201`; `200` when the same `request_id` was sent before; `404`; `409` unavailable, not bookable or wrong type; `422`; `503` if the departure stays locked |
+| `GET /bookings` | Customers only: their own bookings, latest departure first | `200` list |
+| `GET /bookings/{booking_id}` | One of the customer's bookings | `200`; `404` (also for other customers' bookings) |
+| `POST /bookings/{booking_id}/cancel` | Cancels an upcoming `pending` or `confirmed` booking and releases its seats; repeating it changes nothing | `200`; `404`; `409` once departed or completed |
 
 ### Boat owner listings (Issue #6)
 
@@ -97,6 +103,17 @@ Administrators review submitted listings by hand in `app/admin_review.py`. Nothi
 - **Concurrency**: every decision locks the listing row in a transaction, as the owner's document changes do, and is checked again under the lock. `documents.version` and `trip_listings.version` increase on every change (database trigger); a decision with an older `expected_version` returns `409`, so a decision taken on an outdated screen, or on a document that was replaced since, never applies.
 - **Audit**: the reviewer (`reviewed_by_admin_id`) and time (`reviewed_at`, database clock) are stored on the document or listing, and every decision is added to `review_events`, which keeps earlier decisions after a document is replaced or a listing is reviewed again. Clients cannot send a reviewer or a time (`422`).
 - **Downloads** use the same private headers as the owner download. Owners, other owners and customers get `403` on every `/admin` route.
+
+### Trip search and booking (Issue #8)
+
+- **Search** happens in PostgreSQL. Each filter adds a fixed SQL condition and only its value is sent as a parameter; the text search uses `strpos` instead of `LIKE`, so `%` and `_` match literally. Only approved listings with a schedule are returned; showcase trips stay visible for development but come last and have `is_bookable: false`.
+- **Availability policy** (`app/bookings.py`): a listing's `start_time`/`end_time` is a daily schedule in Saudi time (UTC+03:00, no daylight saving). Every day from tomorrow (Saudi date) to 60 days ahead has one departure at `start_time`; a booking is for one of those departures. Bookable means approved, scheduled, not showcase and with a `booking_type`.
+- **Strategy pattern** (`app/booking_strategies.py`): `SharedSeatBookingStrategy` and `FullCharterBookingStrategy` own the rules that differ: party size, price (seats × price, or the boat price) and whether a departure can take the booking given what is already reserved. The booking service picks the strategy from the listing's booking type and never branches on the type itself.
+- **Price and status** are set by the server. The request model forbids extra fields, so a client cannot send a price, status, user or payment state (`422`). The unit and total price are stored on the booking.
+- **Lifecycle and payment**: a new booking is `pending`. It holds its seats at once but is neither paid nor confirmed; no payment is taken or recorded. Passenger details (Issue #9) and simulated payment protection (Issue #11) will move it to `confirmed`. Customers can cancel `pending` and `confirmed` bookings until departure. Every status except `cancelled` holds seats.
+- **Repeated requests**: the app sends a `request_id` (UUID) per booking attempt and reuses it on retries. A request with a known `request_id` returns the first booking (`200`) instead of booking again; reusing it for a different booking returns `409`. The unique constraint `(user_id, request_id)` backs this up when copies arrive at the same moment.
+- **Concurrency**: booking and cancelling run in one READ COMMITTED transaction that first locks the listing row (`SELECT … FOR NO KEY UPDATE`, `lock_timeout` 5 s), then reads what is reserved and inserts. Bookings for one listing are therefore checked one at a time, and each sees every booking committed before it. Each transaction locks only the listing and then its own booking row, always in that order, so they cannot deadlock. The `bookings_enforce_capacity` trigger repeats the capacity, charter and booking-type checks inside the insert, so the database refuses an oversold departure even without this code. `tests/test_bookings.py` races 8 independent PostgreSQL connections, and 8 HTTP clients, against the same departure.
+- Owners and administrators get `403` on `/bookings`; another customer's booking is reported as `404`.
 
 ### Document storage
 
@@ -174,15 +191,18 @@ backend/
 │   ├── listings.py    # Owner listing validation, lifecycle rules and SQL
 │   ├── documents.py   # Listing document metadata models and SQL
 │   ├── admin_review.py # Administrator review: document checks, queue, decisions and history
+│   ├── booking_strategies.py # Shared-seat and full-charter booking rules (Strategy pattern)
+│   ├── bookings.py    # Availability policy, booking transactions, history and cancellation
 │   ├── document_storage.py # Private file storage and PDF/JPEG/PNG content checks
 │   ├── grant_admin.py # Server-side command that grants the administrator role
 │   └── routers/
 │       ├── health.py  # Health endpoints
-│       ├── trips.py   # Trip listing and details endpoints
+│       ├── trips.py   # Trip search, details, filter options and availability endpoints
 │       ├── me.py      # Signed-in user's profile
 │       ├── owner.py   # Boat owner summary and listing management endpoints
 │       ├── documents.py # Listing document upload, download and delete endpoints
-│       └── admin.py   # Administrator dashboard, review queue and decision endpoints
+│       ├── admin.py   # Administrator dashboard, review queue and decision endpoints
+│       └── bookings.py # Customer booking endpoints
 └── tests/
 ```
 

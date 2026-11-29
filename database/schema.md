@@ -100,7 +100,9 @@ All primary keys are `bigint` identity columns. Every foreign key column is inde
 - `shared`: the customer reserves `seat_count` seats on a departure that other customers can also book.
 - `full_charter`: the customer reserves the whole boat for a departure. No other booking can exist for that departure.
 
-**Booking statuses**: `pending` → `confirmed` → `completed`, or `cancelled` from `pending` or `confirmed`. Every status except `cancelled` holds seats.
+**Booking statuses**: `pending` → `confirmed` → `completed`, or `cancelled` from `pending` or `confirmed`. Every status except `cancelled` holds seats. Since Issue #8 the booking API creates bookings as `pending` (seats reserved, not paid, not confirmed); passenger details (Issue #9) and simulated payment (Issue #11) will confirm them.
+
+**Since migration 0006**: `unit_price` and `total_price` record the price calculated by the server when the booking was made (per seat for `shared`, for the whole boat for `full_charter`); it is not a payment. `request_id` is a client-generated UUID, unique per user, so a retried request returns the first booking. `cancelled_at` records when the customer cancelled. Rows created before 0006 keep `NULL` in all four.
 
 **Capacity**: for each listing and `departure_at`, the sum of `seat_count` over non-cancelled bookings must not exceed `trip_listings.capacity`.
 
@@ -113,6 +115,9 @@ All primary keys are `bigint` identity columns. Every foreign key column is inde
 | New bookings only for `approved` listings | `bookings_enforce_capacity` trigger (on insert) |
 | Concurrent bookings cannot oversell | The trigger locks the listing row (`FOR NO KEY UPDATE`), so bookings for the same listing are checked one at a time; covered by a two-session test |
 | Re-activating a cancelled booking re-checks capacity | Trigger also runs on status, seat, departure, type and listing updates |
+| A new booking uses the listing's booking type (when the listing has one) | `bookings_enforce_capacity` trigger (on insert, migration 0006) |
+| One booking per customer and request ID | Unique `(user_id, request_id)` |
+| A price is stored complete; a cancellation time only on cancelled bookings | `bookings_price_complete`, `bookings_cancelled_at_only_when_cancelled` checks |
 | Passenger records never exceed `seat_count`; no duplicate ID within a booking | `passenger_info_enforce_limit` trigger, unique `(booking_id, national_id)` |
 | Only participants of a `completed` booking can review it, once each | `rating_reviews_enforce_verified` trigger, unique `(booking_id, user_id)` |
 | Role tables match the user's role | Composite foreign key `(user_id, role)` |
@@ -123,7 +128,7 @@ Violations raise SQLSTATE `23514` (`check_violation`) with a descriptive message
 
 ### Left to the backend booking logic
 
-- Departure must be in the future, and booking-status transitions must follow the order above.
+- Departure must be in the bookable window and match the listing's daily schedule (see `backend/app/bookings.py`), and booking-status transitions must follow the order above.
 - Shared trips: each passenger submits their own details. Full charters: the booking user submits for the group. The table records `submitted_by_user_id`, but who may submit is an authorisation decision.
 - A booking may only be confirmed once passenger details exist for every seat.
 - Lowering a listing's `capacity`, or a booking's `seat_count`, below what is already booked or submitted.

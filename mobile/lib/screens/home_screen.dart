@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../l10n/booking_messages.dart';
+import '../l10n/formatters.dart';
+import '../models/booking.dart';
 import '../models/trip.dart';
 import '../models/user_profile.dart';
 import '../services/api_client.dart';
 import '../services/auth_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/admin_ui.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/connection_status_card.dart';
 import '../widgets/language_button.dart';
@@ -14,8 +20,12 @@ import '../widgets/status_message.dart';
 import '../widgets/trip_card.dart';
 import 'account_screen.dart';
 import 'admin_dashboard_screen.dart';
+import 'my_bookings_screen.dart';
 import 'owner_dashboard_screen.dart';
 import 'trip_details_screen.dart';
+
+/// Typing pauses this long before the search is sent, so each keystroke does not query the server.
+const searchDebounce = Duration(milliseconds: 400);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -35,24 +45,63 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _searchController = TextEditingController();
-  late Future<List<Trip>> _trips = widget.apiClient.fetchTrips();
-  TripCategory? _category;
+  TripFilters _filters = const TripFilters();
+  late Future<List<Trip>> _trips = _loadTrips(_filters);
+  late Future<TripFilterOptions> _options = _loadOptions();
+  Timer? _debounce;
+
+  // A request can fail before the next frame subscribes its FutureBuilder. Marking the future as handled
+  // keeps that from being reported as an uncaught error; the FutureBuilder still receives the error.
+  Future<List<Trip>> _loadTrips(TripFilters filters) => widget.apiClient.fetchTrips(filters)..ignore();
+
+  Future<TripFilterOptions> _loadOptions() => widget.apiClient.fetchTripFilterOptions()..ignore();
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
 
   void _reload() {
     setState(() {
-      _trips = widget.apiClient.fetchTrips();
+      _trips = _loadTrips(_filters);
+      _options = _loadOptions();
     });
   }
 
-  void _clearFilters() {
-    _searchController.clear();
-    setState(() => _category = null);
+  /// The server does all searching and filtering; the app only sends the chosen values.
+  void _apply(TripFilters filters) {
+    _debounce?.cancel();
+    if (filters.query != _searchController.text) {
+      _searchController.text = filters.query;
+    }
+    setState(() {
+      _filters = filters;
+      _trips = _loadTrips(filters);
+    });
+  }
+
+  void _onSearchChanged(String text) {
+    _debounce?.cancel();
+    _debounce = Timer(searchDebounce, () => _apply(_filters.copyWith(query: text)));
+    setState(() {}); // Shows or hides the clear button.
+  }
+
+  void _clearFilters() => _apply(const TripFilters());
+
+  Future<void> _openFilterSheet() async {
+    final chosen = await showModalBottomSheet<TripFilters>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (context) => FilterSheet(filters: _filters, options: _options),
+    );
+    if (chosen != null) {
+      _apply(chosen);
+    }
   }
 
   void _openTrip(Trip trip) {
@@ -61,6 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context) => TripDetailsScreen(
           trip: trip,
           apiClient: widget.apiClient,
+          auth: widget.auth,
           onToggleLanguage: widget.onToggleLanguage,
         ),
       ),
@@ -71,6 +121,14 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => AccountScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+      ),
+    );
+  }
+
+  void _openMyBookings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => MyBookingsScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
       ),
     );
   }
@@ -103,6 +161,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ListenableBuilder(
             listenable: widget.auth,
             builder: (context, _) => switch (widget.auth.profile?.role) {
+              UserRole.customer => IconButton(
+                  tooltip: l10n.myBookings,
+                  color: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.confirmation_number_outlined),
+                  onPressed: _openMyBookings,
+                ),
               UserRole.boatOwner => IconButton(
                   tooltip: l10n.ownerDashboardTitle,
                   color: Colors.white,
@@ -152,7 +217,9 @@ class _HomeScreenState extends State<HomeScreen> {
           _SearchHeader(
             auth: widget.auth,
             controller: _searchController,
-            onChanged: (_) => setState(() {}),
+            onChanged: _onSearchChanged,
+            onSubmitted: (text) => _apply(_filters.copyWith(query: text)),
+            onClear: () => _apply(_filters.copyWith(query: '')),
           ),
           const SizedBox(height: AppSpacing.md),
           CenteredContent(
@@ -160,6 +227,23 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ConnectionStatusCard(apiClient: widget.apiClient),
+                const SizedBox(height: AppSpacing.md),
+                FutureBuilder<TripFilterOptions>(
+                  future: _options,
+                  builder: (context, snapshot) => _CategoryFilter(
+                    // Without the options, every category is offered; the server still filters correctly.
+                    categories: snapshot.hasData ? snapshot.requireData.tripTypes : TripCategory.values,
+                    selected: _filters.category,
+                    onSelected: (category) => _apply(_filters.copyWith(category: () => category)),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                _ActiveFilters(
+                  filters: _filters,
+                  options: _options,
+                  onChanged: _apply,
+                  onOpenSheet: _openFilterSheet,
+                ),
                 const SizedBox(height: AppSpacing.md),
                 FutureBuilder<List<Trip>>(
                   future: _trips,
@@ -178,19 +262,30 @@ class _HomeScreenState extends State<HomeScreen> {
                     }
                     final trips = snapshot.requireData;
                     if (trips.isEmpty) {
-                      return StatusMessage(
-                        icon: Icons.directions_boat_outlined,
-                        title: l10n.noTripsAvailable,
-                        message: l10n.noTripsAvailableHint,
-                      );
+                      return _filters.isEmpty
+                          ? StatusMessage(
+                              icon: Icons.directions_boat_outlined,
+                              title: l10n.noTripsAvailable,
+                              message: l10n.noTripsAvailableHint,
+                            )
+                          : StatusMessage(
+                              icon: Icons.search_off,
+                              title: l10n.noTripsFound,
+                              actionLabel: l10n.clearFilters,
+                              onAction: _clearFilters,
+                            );
                     }
-                    return _TripResults(
-                      trips: trips,
-                      query: _searchController.text,
-                      category: _category,
-                      onCategorySelected: (category) => setState(() => _category = category),
-                      onClearFilters: _clearFilters,
-                      onTripSelected: _openTrip,
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (trips.any((trip) => trip.isShowcase)) ...[
+                          NoticeBanner(message: l10n.showcaseNotice),
+                          const SizedBox(height: AppSpacing.md),
+                        ],
+                        Text(l10n.tripsFound(trips.length), style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: AppSpacing.md),
+                        TripGrid(trips: trips, onTripSelected: _openTrip),
+                      ],
                     );
                   },
                 ),
@@ -203,63 +298,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _TripResults extends StatelessWidget {
-  const _TripResults({
-    required this.trips,
-    required this.query,
-    required this.category,
-    required this.onCategorySelected,
-    required this.onClearFilters,
-    required this.onTripSelected,
-  });
-
-  final List<Trip> trips;
-  final String query;
-  final TripCategory? category;
-  final ValueChanged<TripCategory?> onCategorySelected;
-  final VoidCallback onClearFilters;
-  final ValueChanged<Trip> onTripSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final categories = TripCategory.values.where((value) => trips.any((trip) => trip.category == value));
-    final visible = trips
-        .where((trip) => category == null || trip.category == category)
-        .where((trip) => trip.matches(query, l10n.localeName))
-        .toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _CategoryFilter(categories: categories, selected: category, onSelected: onCategorySelected),
-        if (trips.any((trip) => trip.isShowcase)) ...[
-          const SizedBox(height: AppSpacing.md),
-          NoticeBanner(message: l10n.showcaseNotice),
-        ],
-        const SizedBox(height: AppSpacing.lg),
-        Text(l10n.tripsFound(visible.length), style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: AppSpacing.md),
-        if (visible.isEmpty)
-          StatusMessage(
-            icon: Icons.search_off,
-            title: l10n.noTripsFound,
-            actionLabel: l10n.clearFilters,
-            onAction: onClearFilters,
-          )
-        else
-          TripGrid(trips: visible, onTripSelected: onTripSelected),
-      ],
-    );
-  }
-}
-
 class _SearchHeader extends StatelessWidget {
-  const _SearchHeader({required this.auth, required this.controller, required this.onChanged});
+  const _SearchHeader({
+    required this.auth,
+    required this.controller,
+    required this.onChanged,
+    required this.onSubmitted,
+    required this.onClear,
+  });
 
   final AuthController auth;
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -305,10 +357,20 @@ class _SearchHeader extends StatelessWidget {
               TextField(
                 controller: controller,
                 onChanged: onChanged,
+                onSubmitted: onSubmitted,
                 textInputAction: TextInputAction.search,
+                maxLength: 100,
                 decoration: InputDecoration(
                   hintText: l10n.searchHint,
+                  counterText: '',
                   prefixIcon: const Icon(Icons.search),
+                  suffixIcon: controller.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: l10n.removeFilter,
+                          icon: const Icon(Icons.close),
+                          onPressed: onClear,
+                        ),
                 ),
               ),
             ],
@@ -332,6 +394,8 @@ class _CategoryFilter extends StatelessWidget {
     final options = <(TripCategory?, String)>[
       (null, l10n.categoryAll),
       for (final category in categories) (category, category.label(l10n)),
+      // A chosen category stays visible even if the options no longer list it.
+      if (selected != null && !categories.contains(selected)) (selected, selected!.label(l10n)),
     ];
 
     return Wrap(
@@ -347,6 +411,288 @@ class _CategoryFilter extends StatelessWidget {
               color: selected == category ? Colors.white : AppColors.navy,
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// The filters button with the number of filters set, a removable chip for each one, and "clear all".
+class _ActiveFilters extends StatelessWidget {
+  const _ActiveFilters({
+    required this.filters,
+    required this.options,
+    required this.onChanged,
+    required this.onOpenSheet,
+  });
+
+  final TripFilters filters;
+  final Future<TripFilterOptions> options;
+  final ValueChanged<TripFilters> onChanged;
+  final VoidCallback onOpenSheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
+    final count = filters.sheetFilterCount;
+    return FutureBuilder<TripFilterOptions>(
+      future: options,
+      builder: (context, snapshot) {
+        final marinaName = snapshot.data?.marinas
+                .where((marina) => marina.name == filters.marina)
+                .map((marina) => marina.localizedName(locale))
+                .firstOrNull ??
+            filters.marina;
+        final chips = <(String, TripFilters)>[
+          if (filters.query.trim().isNotEmpty) (l10n.chipSearch(filters.query.trim()), filters.copyWith(query: '')),
+          if (marinaName != null) (marinaName, filters.copyWith(marina: () => null)),
+          if (filters.bookingType != null)
+            (filters.bookingType!.label(l10n), filters.copyWith(bookingType: () => null)),
+          if (filters.hasPriceRange)
+            (
+              l10n.chipPriceRange(
+                formatPrice(filters.minPrice ?? 0, locale),
+                filters.maxPrice == null ? '∞' : formatPrice(filters.maxPrice!, locale),
+              ),
+              filters.copyWith(priceRange: (null, null)),
+            ),
+          if (filters.minCapacity != null)
+            (l10n.chipMinCapacity(filters.minCapacity!), filters.copyWith(minCapacity: () => null)),
+        ];
+        return Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Badge(
+              isLabelVisible: count > 0,
+              label: Text('$count'),
+              backgroundColor: AppColors.teal,
+              child: OutlinedButton.icon(
+                onPressed: onOpenSheet,
+                style: OutlinedButton.styleFrom(minimumSize: const Size(48, 44)),
+                icon: const Icon(Icons.tune),
+                label: Text(l10n.filtersButton),
+              ),
+            ),
+            for (final (label, without) in chips)
+              InputChip(
+                label: Text(label),
+                onDeleted: () => onChanged(without),
+                deleteButtonTooltipMessage: l10n.removeFilter,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+              ),
+            if (chips.length > 1 || (chips.isNotEmpty && filters.category != null))
+              TextButton(
+                onPressed: () => onChanged(const TripFilters()),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+                child: Text(l10n.clearAllFilters),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Marina, booking type, price range and minimum passengers. Returns the chosen filters, or null if dismissed.
+class FilterSheet extends StatefulWidget {
+  const FilterSheet({super.key, required this.filters, required this.options});
+
+  final TripFilters filters;
+  final Future<TripFilterOptions> options;
+
+  @override
+  State<FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<FilterSheet> {
+  late TripFilters _draft = widget.filters;
+
+  static const _capacitySteps = [2, 4, 6, 10, 20];
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return FutureBuilder<TripFilterOptions>(
+      future: widget.options,
+      builder: (context, snapshot) {
+        final options = snapshot.data;
+        final Widget body;
+        if (snapshot.connectionState != ConnectionState.done) {
+          body = StatusMessage.loading(message: l10n.loadingTrips);
+        } else if (options == null) {
+          body = StatusMessage(icon: Icons.cloud_off_outlined, title: l10n.filterOptionsFailed);
+        } else {
+          body = _fields(options, l10n);
+        }
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.lg + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.filterSheetTitle, style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: AppSpacing.md),
+                body,
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(
+                        () => _draft = TripFilters(query: _draft.query, category: _draft.category),
+                      ),
+                      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                      child: Text(l10n.filterReset),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(context).pop(_draft),
+                        style: FilledButton.styleFrom(backgroundColor: AppColors.teal),
+                        child: Text(l10n.filterApply),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _fields(TripFilterOptions options, AppLocalizations l10n) {
+    final textTheme = Theme.of(context).textTheme;
+    final locale = l10n.localeName;
+    final minPrice = options.minPriceSar?.floorToDouble();
+    final maxPrice = options.maxPriceSar?.ceilToDouble();
+    final maxCapacity = options.maxCapacity ?? 0;
+    final steps = _capacitySteps.where((step) => step <= maxCapacity).toList();
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: Text(text, style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        heading(l10n.filterMarina),
+        DropdownButtonFormField<String?>(
+          initialValue: options.marinas.any((marina) => marina.name == _draft.marina) ? _draft.marina : null,
+          isExpanded: true,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.place_outlined),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+          ),
+          items: [
+            DropdownMenuItem(value: null, child: Text(l10n.filterAnyMarina)),
+            for (final marina in options.marinas)
+              DropdownMenuItem(
+                value: marina.name,
+                child: Text(marina.localizedName(locale), overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (value) => setState(() => _draft = _draft.copyWith(marina: () => value)),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        heading(l10n.filterBookingType),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final (value, label) in <(BookingType?, String)>[
+              (null, l10n.categoryAll),
+              (BookingType.shared, l10n.bookingShared),
+              (BookingType.fullCharter, l10n.bookingFullCharter),
+            ])
+              FilterPill(
+                label: label,
+                selected: _draft.bookingType == value,
+                onSelected: () => setState(() => _draft = _draft.copyWith(bookingType: () => value)),
+              ),
+          ],
+        ),
+        if (minPrice != null && maxPrice != null && maxPrice > minPrice) ...[
+          const SizedBox(height: AppSpacing.lg),
+          heading(l10n.filterPrice),
+          _PriceRange(
+            min: minPrice,
+            max: maxPrice,
+            draft: _draft,
+            onChanged: (range) => setState(() => _draft = _draft.copyWith(priceRange: range)),
+          ),
+        ],
+        if (steps.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          heading(l10n.filterMinCapacity),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              FilterPill(
+                label: l10n.filterAnyCapacity,
+                selected: _draft.minCapacity == null,
+                onSelected: () => setState(() => _draft = _draft.copyWith(minCapacity: () => null)),
+              ),
+              for (final step in steps)
+                FilterPill(
+                  label: l10n.chipMinCapacity(step),
+                  selected: _draft.minCapacity == step,
+                  onSelected: () => setState(() => _draft = _draft.copyWith(minCapacity: () => step)),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A price range slider over the visible trips' prices. The full range means no price filter at all.
+class _PriceRange extends StatelessWidget {
+  const _PriceRange({required this.min, required this.max, required this.draft, required this.onChanged});
+
+  final double min;
+  final double max;
+  final TripFilters draft;
+  final ValueChanged<(num?, num?)> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final locale = l10n.localeName;
+    final textTheme = Theme.of(context).textTheme;
+    final values = RangeValues(
+      (draft.minPrice?.toDouble() ?? min).clamp(min, max),
+      (draft.maxPrice?.toDouble() ?? max).clamp(min, max),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.chipPriceRange(formatPrice(values.start.round(), locale), formatPrice(values.end.round(), locale)),
+          style: textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        RangeSlider(
+          values: values,
+          min: min,
+          max: max,
+          divisions: ((max - min) / 10).ceil().clamp(1, 200),
+          labels: RangeLabels(sar(values.start.round(), l10n), sar(values.end.round(), l10n)),
+          onChanged: (range) {
+            final start = range.start.roundToDouble();
+            final end = range.end.roundToDouble();
+            onChanged((start <= min ? null : start.round(), end >= max ? null : end.round()));
+          },
+        ),
+        Text(l10n.filterPriceNote, style: textTheme.bodyMedium?.copyWith(color: AppColors.muted)),
       ],
     );
   }

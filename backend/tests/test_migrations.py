@@ -89,7 +89,8 @@ def test_admin_review_migration_keeps_existing_data(connect: ConnectionFactory) 
         apply_migrations(connection, [migration for migration in migrations if migration.version < "0005"])
         load_seed(connection)
 
-        assert [m.version for m in apply_migrations(connection, migrations)] == ["0005"]
+        up_to_0005 = [migration for migration in migrations if migration.version <= "0005"]
+        assert [m.version for m in apply_migrations(connection, up_to_0005)] == ["0005"]
 
         listings = connection.execute(
             """
@@ -103,3 +104,24 @@ def test_admin_review_migration_keeps_existing_data(connect: ConnectionFactory) 
             ("pending_review", True, 1, None),
         ]
         assert connection.execute("SELECT count(*), min(version), max(version) FROM documents").fetchone() == (3, 1, 1)
+
+
+def test_customer_bookings_migration_keeps_existing_bookings(connect: ConnectionFactory) -> None:
+    migrations = discover_migrations()
+    with connect() as connection:
+        apply_migrations(connection, [migration for migration in migrations if migration.version < "0006"])
+        load_seed(connection)
+        before = connection.execute(
+            "SELECT booking_id, status, seat_count, departure_at FROM bookings ORDER BY booking_id"
+        ).fetchall()
+
+        assert [m.version for m in apply_migrations(connection, migrations)] == ["0006"]
+
+        after = connection.execute(
+            "SELECT booking_id, status, seat_count, departure_at FROM bookings ORDER BY booking_id"
+        ).fetchall()
+        assert after == before
+        # Older bookings have no stored price, request ID or cancellation time.
+        assert connection.execute(
+            "SELECT bool_and(total_price IS NULL AND request_id IS NULL AND cancelled_at IS NULL) FROM bookings"
+        ).fetchone() == (True,)
