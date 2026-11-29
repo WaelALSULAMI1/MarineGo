@@ -5,12 +5,13 @@ import '../l10n/formatters.dart';
 import '../l10n/listing_messages.dart';
 import '../models/trip.dart';
 import '../services/api_client.dart';
+import '../services/auth_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/booking_panel.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/icon_label.dart';
 import '../widgets/language_button.dart';
 import '../widgets/marina_location_card.dart';
-import '../widgets/notice_banner.dart';
 import '../widgets/status_message.dart';
 import '../widgets/trip_card.dart';
 import '../widgets/trip_image.dart';
@@ -20,11 +21,13 @@ class TripDetailsScreen extends StatefulWidget {
     super.key,
     required this.trip,
     required this.apiClient,
+    required this.auth,
     required this.onToggleLanguage,
   });
 
   final Trip trip;
   final ApiClient apiClient;
+  final AuthController auth;
   final VoidCallback onToggleLanguage;
 
   @override
@@ -67,7 +70,16 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   onAction: _reload,
                 );
               }
-              return _TripDetailsContent(trip: snapshot.requireData);
+              final trip = snapshot.requireData;
+              return _TripDetailsContent(
+                trip: trip,
+                booking: BookingPanel(
+                  trip: trip,
+                  apiClient: widget.apiClient,
+                  auth: widget.auth,
+                  onToggleLanguage: widget.onToggleLanguage,
+                ),
+              );
             },
           ),
         ),
@@ -77,9 +89,10 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 }
 
 class _TripDetailsContent extends StatelessWidget {
-  const _TripDetailsContent({required this.trip});
+  const _TripDetailsContent({required this.trip, required this.booking});
 
   final TripDetails trip;
+  final Widget booking;
 
   @override
   Widget build(BuildContext context) {
@@ -123,33 +136,13 @@ class _TripDetailsContent extends StatelessWidget {
       marinaName: trip.localizedMarina(locale),
       mapsUrl: trip.marinaMapsUrl,
     );
-    final booking = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (trip.isShowcase) ...[
-          NoticeBanner(message: l10n.showcaseTripNotice),
-          const SizedBox(height: AppSpacing.md),
-        ],
-        FilledButton.icon(
-          onPressed: null,
-          icon: const Icon(Icons.lock_clock_outlined),
-          label: Text(l10n.bookingUnavailable),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          l10n.bookingUnavailableHint,
-          textAlign: TextAlign.center,
-          style: textTheme.bodySmall?.copyWith(color: AppColors.muted),
-        ),
-      ],
-    );
-
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < Breakpoints.desktop) {
+          // On phones the booking comes right after the key facts, before the longer descriptions.
           return _Sections(
             children: [
-              image, heading, facts, if (about != null) about, if (boat != null) boat, weather, location, booking,
+              image, heading, facts, booking, if (about != null) about, if (boat != null) boat, weather, location,
             ],
           );
         }
@@ -163,7 +156,7 @@ class _TripDetailsContent extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.lg),
-            Expanded(flex: 2, child: _Sections(children: [facts, location, booking])),
+            Expanded(flex: 2, child: _Sections(children: [booking, facts, location])),
           ],
         );
       },

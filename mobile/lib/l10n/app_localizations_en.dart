@@ -179,11 +179,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Marine weather recommendations will appear here before each trip. No live weather data is shown in this version.';
 
   @override
-  String get bookingUnavailable => 'Booking not available yet';
-
-  @override
-  String get bookingUnavailableHint =>
-      'Online booking and protected payment will be added in a later release.';
+  String get bookingUnavailable => 'Not available for booking';
 
   @override
   String get locationTitle => 'Marina location';
@@ -396,8 +392,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminDocumentsPending => 'Documents awaiting review';
 
   @override
-  String get customerAreaHint =>
-      'Trip booking will be available in a later release.';
+  String get customerAreaHint => 'Your trips are listed under My bookings.';
 
   @override
   String get sectionLoadFailed => 'Could not load this section.';
@@ -1408,4 +1403,303 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reviewFileDamaged =>
       'The stored file is damaged and cannot be opened.';
+
+  @override
+  String get filtersButton => 'Filters';
+
+  @override
+  String get filterSheetTitle => 'Filter trips';
+
+  @override
+  String get filterMarina => 'Marina';
+
+  @override
+  String get filterAnyMarina => 'Any marina';
+
+  @override
+  String get filterBookingType => 'Booking type';
+
+  @override
+  String get filterPrice => 'Price (SAR)';
+
+  @override
+  String get filterPriceNote =>
+      'Shared trips are priced per person; full charters are priced for the whole boat.';
+
+  @override
+  String get filterMinCapacity => 'Minimum passengers';
+
+  @override
+  String get filterAnyCapacity => 'Any size';
+
+  @override
+  String get filterApply => 'Show results';
+
+  @override
+  String get filterReset => 'Reset';
+
+  @override
+  String get clearAllFilters => 'Clear all';
+
+  @override
+  String get removeFilter => 'Remove filter';
+
+  @override
+  String chipPriceRange(String min, String max) {
+    return '$min–$max SAR';
+  }
+
+  @override
+  String chipMinCapacity(int count) {
+    return '$count+ passengers';
+  }
+
+  @override
+  String chipSearch(String query) {
+    return '“$query”';
+  }
+
+  @override
+  String get filterOptionsFailed =>
+      'Could not load the filters. Please try again.';
+
+  @override
+  String get myBookings => 'My bookings';
+
+  @override
+  String get bookTitle => 'Book this trip';
+
+  @override
+  String get departureDateLabel => 'Departure date';
+
+  @override
+  String get changeDate => 'Change date';
+
+  @override
+  String get seatsLabel => 'Seats';
+
+  @override
+  String get partySizeLabel => 'Party size';
+
+  @override
+  String get seatsHint => 'The price is per person.';
+
+  @override
+  String partySizeHint(int capacity) {
+    return 'One price for the whole boat, for up to $capacity passengers.';
+  }
+
+  @override
+  String get fewerSeats => 'Fewer';
+
+  @override
+  String get moreSeats => 'More';
+
+  @override
+  String seatsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seats left',
+      one: '1 seat left',
+      zero: 'No seats left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get boatAvailable => 'The whole boat is available on this date.';
+
+  @override
+  String get departureSoldOut => 'Sold out on this date.';
+
+  @override
+  String get departureNotEnoughSeats =>
+      'Not enough seats are left for this many passengers.';
+
+  @override
+  String get departureChartered => 'The whole boat is booked on this date.';
+
+  @override
+  String get departureHasPassengers =>
+      'Seats are already booked on this date, so the boat cannot be chartered.';
+
+  @override
+  String get tryAnotherDate => 'Try another date.';
+
+  @override
+  String priceTimesSeats(String price, int count) {
+    return '$price × $count';
+  }
+
+  @override
+  String get priceWholeBoat => 'Whole boat';
+
+  @override
+  String get totalLabel => 'Total';
+
+  @override
+  String get continueBooking => 'Continue';
+
+  @override
+  String get signInToBook => 'Sign in to book';
+
+  @override
+  String get signInToBookHint =>
+      'You will come back to this trip after signing in.';
+
+  @override
+  String get customersOnlyBooking =>
+      'Booking is available to customer accounts.';
+
+  @override
+  String get tripNotBookable => 'This trip is not open for booking.';
+
+  @override
+  String get availabilityLoadFailed => 'Could not check availability.';
+
+  @override
+  String get saudiTimeNote => 'All times are Saudi Arabia time.';
+
+  @override
+  String get availabilityRecheckNote =>
+      'Seats are checked again when you confirm.';
+
+  @override
+  String get confirmBookingTitle => 'Review your booking';
+
+  @override
+  String get confirmBookingButton => 'Confirm booking';
+
+  @override
+  String get bookingSubmitting => 'Booking…';
+
+  @override
+  String get bookingNoPaymentNote =>
+      'No payment is taken now. Your seats are held as a pending booking; passenger details and payment will be requested in a later step.';
+
+  @override
+  String get bookingFailed => 'Could not complete the booking.';
+
+  @override
+  String get bookingNetworkError =>
+      'We could not reach MarineGo. Try again: if the booking was already saved, you will not be booked twice.';
+
+  @override
+  String get departureNoLongerAvailable =>
+      'This departure is no longer available';
+
+  @override
+  String get chooseAnotherDate => 'Choose another date';
+
+  @override
+  String get bookingCreatedTitle => 'Booking received';
+
+  @override
+  String get bookingCreatedBody =>
+      'Your seats are reserved. No payment has been taken.';
+
+  @override
+  String get bookingDetailsTitle => 'Booking details';
+
+  @override
+  String bookingNumber(int id) {
+    return 'Booking #$id';
+  }
+
+  @override
+  String get bookingStatusPending => 'Pending';
+
+  @override
+  String get bookingStatusConfirmed => 'Confirmed';
+
+  @override
+  String get bookingStatusCancelled => 'Cancelled';
+
+  @override
+  String get bookingStatusCompleted => 'Completed';
+
+  @override
+  String get bookingStatusPendingHint =>
+      'Your seats are reserved. Passenger details and payment will be requested later; nothing has been charged.';
+
+  @override
+  String get bookingStatusConfirmedHint => 'Your booking is confirmed.';
+
+  @override
+  String get bookingStatusCancelledHint =>
+      'This booking was cancelled and its seats were released.';
+
+  @override
+  String get bookingStatusCompletedHint => 'This trip has taken place.';
+
+  @override
+  String get cancelBooking => 'Cancel booking';
+
+  @override
+  String get confirmCancelTitle => 'Cancel this booking?';
+
+  @override
+  String get confirmCancelBody =>
+      'Your seats will be released for other customers. This cannot be undone.';
+
+  @override
+  String get keepBooking => 'Keep booking';
+
+  @override
+  String get bookingCancelledMessage => 'Booking cancelled.';
+
+  @override
+  String get cancelFailed => 'Could not cancel the booking.';
+
+  @override
+  String get cannotCancelAnymore => 'This booking can no longer be cancelled.';
+
+  @override
+  String get loadingBookings => 'Loading your bookings…';
+
+  @override
+  String get bookingsLoadFailed => 'Could not load your bookings.';
+
+  @override
+  String get bookingLoadFailed => 'Could not load this booking.';
+
+  @override
+  String get myBookingsEmpty => 'No bookings yet';
+
+  @override
+  String get myBookingsEmptyHint =>
+      'Browse trips and book your first sea trip.';
+
+  @override
+  String get browseTrips => 'Browse trips';
+
+  @override
+  String get upcomingBookings => 'Upcoming';
+
+  @override
+  String get pastBookings => 'Past and cancelled';
+
+  @override
+  String get viewMyBookings => 'View my bookings';
+
+  @override
+  String bookedOn(String date) {
+    return 'Booked $date';
+  }
+
+  @override
+  String cancelledOn(String date) {
+    return 'Cancelled $date';
+  }
+
+  @override
+  String get priceNotRecorded => 'Not recorded';
+
+  @override
+  String get customerOnlyTitle => 'This page is for customers';
+
+  @override
+  String get customerOnlyHint =>
+      'Sign in with a customer account to see bookings.';
 }

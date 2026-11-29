@@ -186,11 +186,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'ستظهر هنا توصيات الطقس البحري قبل كل رحلة. لا تُعرض بيانات طقس مباشرة في هذا الإصدار.';
 
   @override
-  String get bookingUnavailable => 'الحجز غير متاح بعد';
-
-  @override
-  String get bookingUnavailableHint =>
-      'سيُضاف الحجز الإلكتروني والدفع المضمون في إصدار لاحق.';
+  String get bookingUnavailable => 'غير متاحة للحجز';
 
   @override
   String get locationTitle => 'موقع المرسى';
@@ -401,7 +397,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adminDocumentsPending => 'وثائق بانتظار المراجعة';
 
   @override
-  String get customerAreaHint => 'سيتوفر حجز الرحلات في إصدار لاحق.';
+  String get customerAreaHint => 'تجد رحلاتك في صفحة حجوزاتي.';
 
   @override
   String get sectionLoadFailed => 'تعذّر تحميل هذا القسم.';
@@ -1405,4 +1401,299 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get reviewFileDamaged => 'الملف المحفوظ تالف ولا يمكن فتحه.';
+
+  @override
+  String get filtersButton => 'التصفية';
+
+  @override
+  String get filterSheetTitle => 'تصفية الرحلات';
+
+  @override
+  String get filterMarina => 'المرسى';
+
+  @override
+  String get filterAnyMarina => 'كل المراسي';
+
+  @override
+  String get filterBookingType => 'نوع الحجز';
+
+  @override
+  String get filterPrice => 'السعر (ر.س)';
+
+  @override
+  String get filterPriceNote =>
+      'سعر الرحلات المشتركة للشخص الواحد، وسعر التأجير الكامل للقارب كاملًا.';
+
+  @override
+  String get filterMinCapacity => 'أقل عدد من الركاب';
+
+  @override
+  String get filterAnyCapacity => 'أي عدد';
+
+  @override
+  String get filterApply => 'عرض النتائج';
+
+  @override
+  String get filterReset => 'إعادة الضبط';
+
+  @override
+  String get clearAllFilters => 'مسح الكل';
+
+  @override
+  String get removeFilter => 'إزالة عامل التصفية';
+
+  @override
+  String chipPriceRange(String min, String max) {
+    return '$min–$max ر.س';
+  }
+
+  @override
+  String chipMinCapacity(int count) {
+    return '$count+ ركاب';
+  }
+
+  @override
+  String chipSearch(String query) {
+    return '«$query»';
+  }
+
+  @override
+  String get filterOptionsFailed =>
+      'تعذّر تحميل خيارات التصفية. حاول مرة أخرى.';
+
+  @override
+  String get myBookings => 'حجوزاتي';
+
+  @override
+  String get bookTitle => 'احجز هذه الرحلة';
+
+  @override
+  String get departureDateLabel => 'تاريخ الرحلة';
+
+  @override
+  String get changeDate => 'تغيير التاريخ';
+
+  @override
+  String get seatsLabel => 'عدد المقاعد';
+
+  @override
+  String get partySizeLabel => 'عدد أفراد المجموعة';
+
+  @override
+  String get seatsHint => 'السعر للشخص الواحد.';
+
+  @override
+  String partySizeHint(int capacity) {
+    return 'سعر واحد للقارب كاملًا، لما يصل إلى $capacity راكبًا.';
+  }
+
+  @override
+  String get fewerSeats => 'أقل';
+
+  @override
+  String get moreSeats => 'أكثر';
+
+  @override
+  String seatsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مقعد متبقٍ',
+      many: '$count مقعدًا متبقيًا',
+      few: '$count مقاعد متبقية',
+      two: 'مقعدان متبقيان',
+      one: 'مقعد واحد متبقٍ',
+      zero: 'لا توجد مقاعد متبقية',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get boatAvailable => 'القارب متاح بالكامل في هذا التاريخ.';
+
+  @override
+  String get departureSoldOut => 'نفدت المقاعد في هذا التاريخ.';
+
+  @override
+  String get departureNotEnoughSeats => 'المقاعد المتبقية لا تكفي لهذا العدد.';
+
+  @override
+  String get departureChartered => 'القارب محجوز بالكامل في هذا التاريخ.';
+
+  @override
+  String get departureHasPassengers =>
+      'توجد مقاعد محجوزة في هذا التاريخ، لذا لا يمكن تأجير القارب كاملًا.';
+
+  @override
+  String get tryAnotherDate => 'جرّب تاريخًا آخر.';
+
+  @override
+  String priceTimesSeats(String price, int count) {
+    return '$price × $count';
+  }
+
+  @override
+  String get priceWholeBoat => 'القارب كاملًا';
+
+  @override
+  String get totalLabel => 'الإجمالي';
+
+  @override
+  String get continueBooking => 'متابعة';
+
+  @override
+  String get signInToBook => 'سجّل الدخول للحجز';
+
+  @override
+  String get signInToBookHint => 'ستعود إلى هذه الرحلة بعد تسجيل الدخول.';
+
+  @override
+  String get customersOnlyBooking => 'الحجز متاح لحسابات العملاء فقط.';
+
+  @override
+  String get tripNotBookable => 'هذه الرحلة غير متاحة للحجز.';
+
+  @override
+  String get availabilityLoadFailed => 'تعذّر التحقق من المقاعد المتاحة.';
+
+  @override
+  String get saudiTimeNote => 'جميع الأوقات بتوقيت السعودية.';
+
+  @override
+  String get availabilityRecheckNote =>
+      'يُتحقق من المقاعد مرة أخرى عند تأكيد الحجز.';
+
+  @override
+  String get confirmBookingTitle => 'مراجعة الحجز';
+
+  @override
+  String get confirmBookingButton => 'تأكيد الحجز';
+
+  @override
+  String get bookingSubmitting => 'جارٍ الحجز…';
+
+  @override
+  String get bookingNoPaymentNote =>
+      'لن يُخصم أي مبلغ الآن. ستُحجز مقاعدك كحجز قيد الانتظار، وستُطلب بيانات الركاب والدفع في خطوة لاحقة.';
+
+  @override
+  String get bookingFailed => 'تعذّر إتمام الحجز.';
+
+  @override
+  String get bookingNetworkError =>
+      'تعذّر الاتصال بـ MarineGo. حاول مرة أخرى، ولن يتكرر الحجز إذا كان قد حُفظ بالفعل.';
+
+  @override
+  String get departureNoLongerAvailable => 'لم يعد هذا الموعد متاحًا';
+
+  @override
+  String get chooseAnotherDate => 'اختر تاريخًا آخر';
+
+  @override
+  String get bookingCreatedTitle => 'تم استلام حجزك';
+
+  @override
+  String get bookingCreatedBody => 'تم حجز مقاعدك، ولم يُخصم أي مبلغ.';
+
+  @override
+  String get bookingDetailsTitle => 'تفاصيل الحجز';
+
+  @override
+  String bookingNumber(int id) {
+    return 'حجز رقم $id';
+  }
+
+  @override
+  String get bookingStatusPending => 'قيد الانتظار';
+
+  @override
+  String get bookingStatusConfirmed => 'مؤكد';
+
+  @override
+  String get bookingStatusCancelled => 'ملغى';
+
+  @override
+  String get bookingStatusCompleted => 'مكتمل';
+
+  @override
+  String get bookingStatusPendingHint =>
+      'مقاعدك محجوزة. ستُطلب بيانات الركاب والدفع لاحقًا، ولم يُخصم أي مبلغ.';
+
+  @override
+  String get bookingStatusConfirmedHint => 'حجزك مؤكد.';
+
+  @override
+  String get bookingStatusCancelledHint =>
+      'أُلغي هذا الحجز وأُتيحت مقاعده لعملاء آخرين.';
+
+  @override
+  String get bookingStatusCompletedHint => 'انتهت هذه الرحلة.';
+
+  @override
+  String get cancelBooking => 'إلغاء الحجز';
+
+  @override
+  String get confirmCancelTitle => 'إلغاء هذا الحجز؟';
+
+  @override
+  String get confirmCancelBody =>
+      'ستُتاح مقاعدك لعملاء آخرين، ولا يمكن التراجع عن ذلك.';
+
+  @override
+  String get keepBooking => 'الإبقاء على الحجز';
+
+  @override
+  String get bookingCancelledMessage => 'تم إلغاء الحجز.';
+
+  @override
+  String get cancelFailed => 'تعذّر إلغاء الحجز.';
+
+  @override
+  String get cannotCancelAnymore => 'لم يعد بالإمكان إلغاء هذا الحجز.';
+
+  @override
+  String get loadingBookings => 'جارٍ تحميل حجوزاتك…';
+
+  @override
+  String get bookingsLoadFailed => 'تعذّر تحميل حجوزاتك.';
+
+  @override
+  String get bookingLoadFailed => 'تعذّر تحميل هذا الحجز.';
+
+  @override
+  String get myBookingsEmpty => 'لا توجد حجوزات بعد';
+
+  @override
+  String get myBookingsEmptyHint => 'تصفّح الرحلات واحجز رحلتك البحرية الأولى.';
+
+  @override
+  String get browseTrips => 'تصفّح الرحلات';
+
+  @override
+  String get upcomingBookings => 'القادمة';
+
+  @override
+  String get pastBookings => 'السابقة والملغاة';
+
+  @override
+  String get viewMyBookings => 'عرض حجوزاتي';
+
+  @override
+  String bookedOn(String date) {
+    return 'حُجز في $date';
+  }
+
+  @override
+  String cancelledOn(String date) {
+    return 'أُلغي في $date';
+  }
+
+  @override
+  String get priceNotRecorded => 'غير مسجّل';
+
+  @override
+  String get customerOnlyTitle => 'هذه الصفحة للعملاء';
+
+  @override
+  String get customerOnlyHint => 'سجّل الدخول بحساب عميل لعرض الحجوزات.';
 }

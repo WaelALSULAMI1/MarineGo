@@ -31,9 +31,12 @@ Map<String, dynamic> tripJson({
   int duration = 180,
   String? coverImage = 'leisure_sunset_sailboat.jpg',
   bool isShowcase = true,
+  String? bookingType,
 }) {
   return {
     'id': id,
+    'booking_type': bookingType,
+    'is_bookable': !isShowcase && bookingType != null,
     'title': title,
     'title_en': titleEn,
     'trip_type': tripType,
@@ -109,11 +112,157 @@ http.Response tripRoutes(
     return jsonResponse({'status': healthStatus == 200 ? 'ok' : 'error'}, healthStatus);
   }
   if (path == '/trips') {
-    return jsonResponse(tripsStatus == 200 ? listed : {'detail': 'Service temporarily unavailable'}, tripsStatus);
+    if (tripsStatus != 200) {
+      return jsonResponse({'detail': 'Service temporarily unavailable'}, tripsStatus);
+    }
+    return jsonResponse(searchTrips(listed, request.url.queryParameters));
   }
-  final id = int.tryParse(path.replaceFirst('/trips/', ''));
+  if (path == '/trips/filters') {
+    return jsonResponse(filterOptionsJson(listed));
+  }
+  final segments = request.url.pathSegments;
+  final id = segments.length >= 2 ? int.tryParse(segments[1]) : null;
   final match = listed.where((trip) => trip['id'] == id);
-  return match.isEmpty ? jsonResponse({'detail': 'Trip not found'}, 404) : jsonResponse(detailsJson(match.first));
+  if (match.isEmpty) {
+    return jsonResponse({'detail': 'Trip not found'}, 404);
+  }
+  if (segments.length == 3 && segments[2] == 'availability') {
+    return availabilityResponse(match.first, request.url.queryParameters, const []);
+  }
+  return jsonResponse(detailsJson(match.first));
+}
+
+/// Mirrors the filters of backend/app/trips.py, so the app's filters are tested against server behaviour.
+List<Map<String, dynamic>> searchTrips(List<Map<String, dynamic>> trips, Map<String, String> query) {
+  bool contains(Object? text, String term) => text is String && text.toLowerCase().contains(term.toLowerCase());
+  final q = query['q'];
+  return [
+    for (final trip in trips)
+      if ((q == null ||
+              contains(trip['title'], q) ||
+              contains(trip['title_en'], q) ||
+              contains(trip['marina_name'], q) ||
+              contains(trip['marina_name_en'], q)) &&
+          (query['trip_type'] == null || trip['trip_type'] == query['trip_type']) &&
+          (query['booking_type'] == null || trip['booking_type'] == query['booking_type']) &&
+          (query['marina'] == null ||
+              trip['marina_name'] == query['marina'] ||
+              trip['marina_name_en'] == query['marina']) &&
+          (query['min_price'] == null || num.parse(trip['price_sar'] as String) >= num.parse(query['min_price']!)) &&
+          (query['max_price'] == null || num.parse(trip['price_sar'] as String) <= num.parse(query['max_price']!)) &&
+          (query['min_capacity'] == null || (trip['capacity'] as int) >= int.parse(query['min_capacity']!)))
+        trip,
+  ];
+}
+
+Map<String, dynamic> filterOptionsJson(List<Map<String, dynamic>> trips) {
+  final prices = [for (final trip in trips) num.parse(trip['price_sar'] as String)]..sort();
+  final marinas = <String, Map<String, dynamic>>{
+    for (final trip in trips)
+      trip['marina_name'] as String: {'name': trip['marina_name'], 'name_en': trip['marina_name_en']},
+  };
+  return {
+    'marinas': marinas.values.toList(),
+    'trip_types': {for (final trip in trips) trip['trip_type'] as String}.toList()..sort(),
+    'min_price_sar': prices.isEmpty ? null : prices.first.toStringAsFixed(2),
+    'max_price_sar': prices.isEmpty ? null : prices.last.toStringAsFixed(2),
+    'max_capacity':
+        trips.isEmpty ? null : trips.map((trip) => trip['capacity'] as int).reduce((a, b) => a > b ? a : b),
+  };
+}
+
+/// The fake server's booking window: fixed dates, so tests do not depend on the real clock.
+final fakeBookableFrom = DateTime(2035, 12, 1);
+final fakeBookableUntil = DateTime(2036, 1, 29);
+
+String isoDate(DateTime day) =>
+    '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+
+bool _onDeparture(Map<String, dynamic> booking, int tripId, String date) =>
+    booking['trip_id'] == tripId &&
+    (booking['departure_at'] as String).startsWith(date) &&
+    booking['status'] != 'cancelled';
+
+/// Mirrors backend/app/bookings.py and its two booking strategies.
+http.Response availabilityResponse(
+  Map<String, dynamic> trip,
+  Map<String, String> query,
+  List<Map<String, dynamic>> bookings,
+) {
+  if (trip['is_bookable'] != true) {
+    return jsonResponse({'detail': 'This trip cannot be booked'}, 409);
+  }
+  final date = query['date'] ?? isoDate(fakeBookableFrom);
+  final day = DateTime.parse(date);
+  if (day.isBefore(fakeBookableFrom) || day.isAfter(fakeBookableUntil)) {
+    return jsonResponse({'detail': 'Choose a departure date in the booking window'}, 422);
+  }
+  final tripId = trip['id'] as int;
+  final capacity = trip['capacity'] as int;
+  final charter = trip['booking_type'] == 'full_charter';
+  final active = bookings.where((booking) => _onDeparture(booking, tripId, date));
+  final reserved = active.fold(0, (sum, booking) => sum + (booking['seat_count'] as int));
+  final chartered = active.any((booking) => booking['booking_type'] == 'full_charter');
+  final free = chartered ? 0 : capacity - reserved;
+  final String? reason;
+  final int maxParty;
+  if (chartered) {
+    (reason, maxParty) = ('chartered', 0);
+  } else if (charter && reserved > 0) {
+    (reason, maxParty) = ('has_shared_bookings', 0);
+  } else if (free <= 0) {
+    (reason, maxParty) = ('sold_out', 0);
+  } else {
+    (reason, maxParty) = (null, charter ? capacity : free);
+  }
+  final seats = query['seats'] == null ? null : int.parse(query['seats']!);
+  if (seats != null && (seats < 1 || seats > capacity)) {
+    return jsonResponse({'detail': 'This boat takes at most $capacity passengers'}, 422);
+  }
+  final price = num.parse(trip['price_sar'] as String);
+  return jsonResponse({
+    'trip_id': tripId,
+    'date': date,
+    'departure_at': '${date}T${trip['start_time']}+03:00',
+    'return_at': '${date}T${trip['end_time']}+03:00',
+    'booking_type': trip['booking_type'],
+    'pricing_unit': charter ? 'per_boat' : 'per_seat',
+    'unit_price_sar': price.toStringAsFixed(2),
+    'capacity': capacity,
+    'available': reason == null,
+    'remaining_seats': free < 0 ? 0 : free,
+    'max_party_size': maxParty,
+    'unavailable_reason': reason,
+    'bookable_from': isoDate(fakeBookableFrom),
+    'bookable_until': isoDate(fakeBookableUntil),
+    'quote': seats == null
+        ? null
+        : {
+            'seat_count': seats,
+            'total_price_sar': (charter ? price : price * seats).toStringAsFixed(2),
+            'can_book': reason == null && seats <= maxParty,
+          },
+  });
+}
+
+/// A bookable trip for booking tests: real (not showcase) and sold per seat unless [bookingType] says otherwise.
+Map<String, dynamic> bookableTripJson({
+  int id = 10,
+  String bookingType = 'shared',
+  int capacity = 10,
+  String price = '150.00',
+  String title = 'رحلة غروب عائلية',
+  String? titleEn = 'Family sunset cruise',
+}) {
+  return tripJson(
+    id: id,
+    title: title,
+    titleEn: titleEn,
+    price: price,
+    capacity: capacity,
+    isShowcase: false,
+    bookingType: bookingType,
+  );
 }
 
 ApiClient fakeApiClient({
@@ -257,9 +406,37 @@ Map<String, dynamic> profileJson({
 /// Fake MarineGo API for account endpoints. Like the real server, it rejects requests
 /// without the bearer token and decides access from the stored role, not from the app.
 class FakeBackend {
-  FakeBackend({this.profile});
+  FakeBackend({this.profile, List<Map<String, dynamic>>? trips}) : trips = trips ?? sampleTrips;
 
   Map<String, dynamic>? profile;
+
+  /// Trips `GET /trips` returns, filtered like the server does.
+  final List<Map<String, dynamic>> trips;
+
+  /// The signed-in customer's bookings, as the server stores them (with the request ID).
+  final bookings = <Map<String, dynamic>>[];
+
+  /// Seats booked by other customers, by "tripId/YYYY-MM-DD". They count towards availability only.
+  final otherCustomersSeats = <String, int>{};
+
+  /// Every booking request as "METHOD /path", every create body, and the query of every trip search.
+  final bookingRequests = <String>[];
+  final bookingBodies = <Map<String, dynamic>>[];
+  final tripQueries = <Map<String, String>>[];
+
+  /// Error status and detail for `POST /bookings` only.
+  int? createBookingStatus;
+  String? createBookingDetail;
+
+  /// Error status for `GET /bookings` only.
+  int? bookingsStatus;
+
+  /// Error status for `GET /trips/{id}/availability` only.
+  int? availabilityStatus;
+
+  /// Saves the next booking, then fails as if the response was lost on the way back.
+  bool loseNextBookingResponse = false;
+  var _nextBookingId = 500;
   int? profileStatus;
 
   /// Error status for `POST /me` only, to simulate a profile save that fails after the Firebase account exists.
@@ -291,9 +468,27 @@ class FakeBackend {
 
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
+    if (path.startsWith('/trips')) {
+      if (path == '/trips') {
+        tripQueries.add(request.url.queryParameters);
+      }
+      final segments = request.url.pathSegments;
+      if (segments.length == 3 && segments[2] == 'availability') {
+        final match = trips.where((trip) => trip['id'] == int.tryParse(segments[1]));
+        if (match.isEmpty) {
+          return jsonResponse({'detail': 'Trip not found'}, 404);
+        }
+        if (availabilityStatus != null) {
+          return jsonResponse({'detail': 'Service temporarily unavailable'}, availabilityStatus!);
+        }
+        return availabilityResponse(match.first, request.url.queryParameters, _allBookings(match.first['id'] as int));
+      }
+      return tripRoutes(request, trips: trips);
+    }
     if (!['/me', '/owner/summary', '/admin/summary'].contains(path) &&
         !path.startsWith('/owner/listings') &&
-        !path.startsWith('/admin/listings')) {
+        !path.startsWith('/admin/listings') &&
+        !path.startsWith('/bookings')) {
       return tripRoutes(request);
     }
     await responseGate?.future;
@@ -337,6 +532,11 @@ class FakeBackend {
           ? _reviewRoutes(request)
           : jsonResponse({'detail': 'You do not have permission for this action'}, 403);
     }
+    if (path.startsWith('/bookings')) {
+      return current['role'] == 'customer'
+          ? _bookingRoutes(request)
+          : jsonResponse({'detail': 'You do not have permission for this action'}, 403);
+    }
     return switch (path) {
       '/me' => jsonResponse({...current, 'email_verified': current['email_verified'] == true || emailVerified}),
       '/owner/summary' when current['role'] == 'boat_owner' => jsonResponse({
@@ -349,6 +549,122 @@ class FakeBackend {
       _ => jsonResponse({'detail': 'You do not have permission for this action'}, 403),
     };
   }
+
+  /// The customer's bookings plus the seats other customers hold, for availability.
+  List<Map<String, dynamic>> _allBookings(int tripId) {
+    final bookingType = trips.firstWhere((trip) => trip['id'] == tripId)['booking_type'];
+    return [
+      ...bookings,
+      for (final MapEntry(:key, :value) in otherCustomersSeats.entries)
+        if (key.startsWith('$tripId/'))
+          {
+            'trip_id': tripId,
+            'departure_at': '${key.split('/')[1]}T00:00:00+03:00',
+            'seat_count': value,
+            'status': 'pending',
+            'booking_type': bookingType,
+          },
+    ];
+  }
+
+  /// Mirrors backend/app/routers/bookings.py: the price and status are set here, never taken from the app.
+  http.Response _bookingRoutes(http.Request request) {
+    final segments = request.url.pathSegments;
+    bookingRequests.add('${request.method} ${request.url.path}');
+    if (segments.length == 1 && request.method == 'GET') {
+      if (bookingsStatus != null) {
+        return jsonResponse({'detail': 'error'}, bookingsStatus!);
+      }
+      final sorted = [...bookings]
+        ..sort((a, b) => (b['departure_at'] as String).compareTo(a['departure_at'] as String));
+      return jsonResponse([for (final booking in sorted) _publicBooking(booking)]);
+    }
+    if (segments.length == 1) {
+      return _createBooking(jsonDecode(request.body) as Map<String, dynamic>);
+    }
+    final id = int.tryParse(segments[1]);
+    final booking = bookings.where((item) => item['id'] == id).firstOrNull;
+    if (booking == null) {
+      return jsonResponse({'detail': 'Booking not found'}, 404);
+    }
+    if (segments.length == 3 && segments[2] == 'cancel' && booking['status'] != 'cancelled') {
+      if (booking['can_cancel'] != true) {
+        return jsonResponse({'detail': 'Only upcoming pending or confirmed bookings can be cancelled'}, 409);
+      }
+      booking
+        ..['status'] = 'cancelled'
+        ..['cancelled_at'] = '2026-11-29T12:00:00Z'
+        ..['can_cancel'] = false;
+    }
+    return jsonResponse(_publicBooking(booking));
+  }
+
+  http.Response _createBooking(Map<String, dynamic> body) {
+    bookingBodies.add(body);
+    if (createBookingStatus != null) {
+      return jsonResponse({'detail': createBookingDetail ?? 'error'}, createBookingStatus!);
+    }
+    final previous = bookings.where((booking) => booking['request_id'] == body['request_id']).firstOrNull;
+    if (previous != null) {
+      return jsonResponse(_publicBooking(previous));
+    }
+    final trip = trips.where((item) => item['id'] == body['trip_id']).firstOrNull;
+    if (trip == null) {
+      return jsonResponse({'detail': 'Trip not found'}, 404);
+    }
+    final checked = availabilityResponse(
+      trip,
+      {'date': body['departure_date'] as String, 'seats': '${body['seat_count']}'},
+      _allBookings(trip['id'] as int),
+    );
+    final availability = jsonDecode(checked.body) as Map<String, dynamic>;
+    if (checked.statusCode != 200) {
+      return jsonResponse(availability, checked.statusCode);
+    }
+    final quote = availability['quote'] as Map<String, dynamic>;
+    if (quote['can_book'] != true) {
+      final detail = switch (availability['unavailable_reason']) {
+        'sold_out' => 'This departure is sold out',
+        'chartered' => 'This departure has been chartered',
+        'has_shared_bookings' => 'This departure already has passengers and cannot be chartered',
+        _ => 'Not enough seats are left on this departure',
+      };
+      return jsonResponse({'detail': detail}, 409);
+    }
+    final booking = <String, dynamic>{
+      'id': _nextBookingId++,
+      'request_id': body['request_id'],
+      'trip_id': trip['id'],
+      'trip_title': trip['title'],
+      'trip_title_en': trip['title_en'],
+      'marina_name': trip['marina_name'],
+      'marina_name_en': trip['marina_name_en'],
+      'cover_image': trip['cover_image'],
+      'booking_type': trip['booking_type'],
+      'pricing_unit': availability['pricing_unit'],
+      'departure_at': availability['departure_at'],
+      'return_at': availability['return_at'],
+      'seat_count': body['seat_count'],
+      'unit_price_sar': availability['unit_price_sar'],
+      'total_price_sar': quote['total_price_sar'],
+      'status': 'pending',
+      'created_at': '2026-11-29T09:00:00Z',
+      'cancelled_at': null,
+      'can_cancel': true,
+    };
+    bookings.add(booking);
+    if (loseNextBookingResponse) {
+      loseNextBookingResponse = false;
+      throw http.ClientException('Connection reset after the booking was saved');
+    }
+    return jsonResponse(_publicBooking(booking), 201);
+  }
+
+  /// What the server returns: the request ID stays on the server.
+  static Map<String, dynamic> _publicBooking(Map<String, dynamic> booking) => {
+        for (final entry in booking.entries)
+          if (entry.key != 'request_id') entry.key: entry.value,
+      };
 
   /// Mirrors backend/app/routers/owner.py: unknown IDs are 404, actions outside the allowed ones are 409.
   http.Response _listingRoutes(http.Request request) {

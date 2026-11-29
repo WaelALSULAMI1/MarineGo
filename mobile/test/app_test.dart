@@ -26,6 +26,9 @@ class SwitchableBackend {
         tripListRequests++;
         return tripsWork ? jsonResponse(sampleTrips) : jsonResponse({'detail': 'unavailable'}, 503);
       }
+      if (path == '/trips/filters') {
+        return jsonResponse(filterOptionsJson(sampleTrips));
+      }
       return detailsWork ? jsonResponse(detailsJson(sampleTrips.first)) : jsonResponse({'detail': 'unavailable'}, 503);
     }),
   );
@@ -168,10 +171,12 @@ void main() {
       await pumpApp(tester);
 
       await tester.enterText(find.byType(TextField), 'مستورة');
+      await tester.pump(searchDebounce);
       await tester.pumpAndSettle();
       expect(find.byType(TripCard), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'xyz');
+      await tester.pump(searchDebounce);
       await tester.pumpAndSettle();
       expect(find.text(arabic.noTripsFound), findsOneWidget);
 

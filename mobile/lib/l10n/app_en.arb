@@ -83,8 +83,7 @@
   "weatherTitle": "Smart weather assistant",
   "comingSoon": "Coming soon",
   "weatherPlaceholder": "Marine weather recommendations will appear here before each trip. No live weather data is shown in this version.",
-  "bookingUnavailable": "Booking not available yet",
-  "bookingUnavailableHint": "Online booking and protected payment will be added in a later release.",
+  "bookingUnavailable": "Not available for booking",
   "locationTitle": "Marina location",
   "openInGoogleMaps": "Open in Google Maps",
   "locationLinkUnavailable": "Location link not available.",
@@ -116,7 +115,7 @@
     }
   },
   "fullNameLabel": "Full name",
-  "businessNameLabel": "Business name",
+  "businessNameLabel": "Business",
   "accountTypeLabel": "Account type",
   "roleCustomer": "Customer",
   "roleBoatOwner": "Boat owner",
@@ -160,7 +159,7 @@
   "adminAdministrators": "Administrators",
   "adminListingsPending": "Listings awaiting review",
   "adminDocumentsPending": "Documents awaiting review",
-  "customerAreaHint": "Trip booking will be available in a later release.",
+  "customerAreaHint": "Your trips are listed under My bookings.",
   "sectionLoadFailed": "Could not load this section.",
   "errorRequired": "This field is required",
   "errorInvalidEmail": "Enter a valid email address, for example name@example.com",
@@ -538,7 +537,6 @@
   "reviewLoadFailed": "Could not load this request",
   "operatorTitle": "Operator",
   "ownerNameLabel": "Owner",
-  "businessNameLabel": "Business",
   "contactNumberLabel": "Contact number",
   "tripDetailsTitle": "Trip details",
   "requiredDocumentsTitle": "Required documents",
@@ -635,5 +633,138 @@
   "reviewChanged": "This item changed since you opened it. It has been reloaded; please review it again.",
   "reviewNotAvailable": "This request is no longer waiting for review.",
   "reviewFileMissing": "The document file is missing. Reject the document so the owner uploads it again.",
-  "reviewFileDamaged": "The stored file is damaged and cannot be opened."
+  "reviewFileDamaged": "The stored file is damaged and cannot be opened.",
+  "filtersButton": "Filters",
+  "filterSheetTitle": "Filter trips",
+  "filterMarina": "Marina",
+  "filterAnyMarina": "Any marina",
+  "filterBookingType": "Booking type",
+  "filterPrice": "Price (SAR)",
+  "filterPriceNote": "Shared trips are priced per person; full charters are priced for the whole boat.",
+  "filterMinCapacity": "Minimum passengers",
+  "filterAnyCapacity": "Any size",
+  "filterApply": "Show results",
+  "filterReset": "Reset",
+  "clearAllFilters": "Clear all",
+  "removeFilter": "Remove filter",
+  "chipPriceRange": "{min}–{max} SAR",
+  "@chipPriceRange": {
+    "placeholders": {
+      "min": {"type": "String"},
+      "max": {"type": "String"}
+    }
+  },
+  "chipMinCapacity": "{count}+ passengers",
+  "@chipMinCapacity": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "chipSearch": "“{query}”",
+  "@chipSearch": {
+    "placeholders": {
+      "query": {"type": "String"}
+    }
+  },
+  "filterOptionsFailed": "Could not load the filters. Please try again.",
+  "myBookings": "My bookings",
+  "bookTitle": "Book this trip",
+  "departureDateLabel": "Departure date",
+  "changeDate": "Change date",
+  "seatsLabel": "Seats",
+  "partySizeLabel": "Party size",
+  "seatsHint": "The price is per person.",
+  "partySizeHint": "One price for the whole boat, for up to {capacity} passengers.",
+  "@partySizeHint": {
+    "placeholders": {
+      "capacity": {"type": "int"}
+    }
+  },
+  "fewerSeats": "Fewer",
+  "moreSeats": "More",
+  "seatsLeft": "{count, plural, =0{No seats left} =1{1 seat left} other{{count} seats left}}",
+  "@seatsLeft": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "boatAvailable": "The whole boat is available on this date.",
+  "departureSoldOut": "Sold out on this date.",
+  "departureNotEnoughSeats": "Not enough seats are left for this many passengers.",
+  "departureChartered": "The whole boat is booked on this date.",
+  "departureHasPassengers": "Seats are already booked on this date, so the boat cannot be chartered.",
+  "tryAnotherDate": "Try another date.",
+  "priceTimesSeats": "{price} × {count}",
+  "@priceTimesSeats": {
+    "placeholders": {
+      "price": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  },
+  "priceWholeBoat": "Whole boat",
+  "totalLabel": "Total",
+  "continueBooking": "Continue",
+  "signInToBook": "Sign in to book",
+  "signInToBookHint": "You will come back to this trip after signing in.",
+  "customersOnlyBooking": "Booking is available to customer accounts.",
+  "tripNotBookable": "This trip is not open for booking.",
+  "availabilityLoadFailed": "Could not check availability.",
+  "saudiTimeNote": "All times are Saudi Arabia time.",
+  "availabilityRecheckNote": "Seats are checked again when you confirm.",
+  "confirmBookingTitle": "Review your booking",
+  "confirmBookingButton": "Confirm booking",
+  "bookingSubmitting": "Booking…",
+  "bookingNoPaymentNote": "No payment is taken now. Your seats are held as a pending booking; passenger details and payment will be requested in a later step.",
+  "bookingFailed": "Could not complete the booking.",
+  "bookingNetworkError": "We could not reach MarineGo. Try again: if the booking was already saved, you will not be booked twice.",
+  "departureNoLongerAvailable": "This departure is no longer available",
+  "chooseAnotherDate": "Choose another date",
+  "bookingCreatedTitle": "Booking received",
+  "bookingCreatedBody": "Your seats are reserved. No payment has been taken.",
+  "bookingDetailsTitle": "Booking details",
+  "bookingNumber": "Booking #{id}",
+  "@bookingNumber": {
+    "placeholders": {
+      "id": {"type": "int"}
+    }
+  },
+  "bookingStatusPending": "Pending",
+  "bookingStatusConfirmed": "Confirmed",
+  "bookingStatusCancelled": "Cancelled",
+  "bookingStatusCompleted": "Completed",
+  "bookingStatusPendingHint": "Your seats are reserved. Passenger details and payment will be requested later; nothing has been charged.",
+  "bookingStatusConfirmedHint": "Your booking is confirmed.",
+  "bookingStatusCancelledHint": "This booking was cancelled and its seats were released.",
+  "bookingStatusCompletedHint": "This trip has taken place.",
+  "cancelBooking": "Cancel booking",
+  "confirmCancelTitle": "Cancel this booking?",
+  "confirmCancelBody": "Your seats will be released for other customers. This cannot be undone.",
+  "keepBooking": "Keep booking",
+  "bookingCancelledMessage": "Booking cancelled.",
+  "cancelFailed": "Could not cancel the booking.",
+  "cannotCancelAnymore": "This booking can no longer be cancelled.",
+  "loadingBookings": "Loading your bookings…",
+  "bookingsLoadFailed": "Could not load your bookings.",
+  "bookingLoadFailed": "Could not load this booking.",
+  "myBookingsEmpty": "No bookings yet",
+  "myBookingsEmptyHint": "Browse trips and book your first sea trip.",
+  "browseTrips": "Browse trips",
+  "upcomingBookings": "Upcoming",
+  "pastBookings": "Past and cancelled",
+  "viewMyBookings": "View my bookings",
+  "bookedOn": "Booked {date}",
+  "@bookedOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "cancelledOn": "Cancelled {date}",
+  "@cancelledOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "priceNotRecorded": "Not recorded",
+  "customerOnlyTitle": "This page is for customers",
+  "customerOnlyHint": "Sign in with a customer account to see bookings."
 }
