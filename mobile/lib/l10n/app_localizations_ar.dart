@@ -997,37 +997,131 @@ class AppLocalizationsAr extends AppLocalizations {
   String get openReviewDashboard => 'فتح لوحة المراجعة';
 
   @override
-  String adminRoleLine(String email) {
-    return 'مشرف MarineGo · $email';
+  String get adminConsoleLabel => 'لوحة الإدارة';
+
+  @override
+  String get navBrowseTrips => 'تصفّح الرحلات';
+
+  @override
+  String adminWelcome(String name) {
+    return 'مرحبًا، $name';
   }
 
   @override
+  String get adminSubtitleDefault => 'إليك ما يحتاج إلى متابعتك اليوم.';
+
+  @override
+  String get priorityTitle => 'طلبات تحتاج مراجعتك';
+
+  @override
+  String get startReviewing => 'ابدأ المراجعة';
+
+  @override
+  String nextRequest(String title) {
+    return 'التالي: $title';
+  }
+
+  @override
+  String get heroAllClear => 'لا توجد طلبات بانتظار مراجعتك الآن.';
+
+  @override
+  String get pendingLoadFailed => 'تعذّر تحميل الطلبات المنتظرة.';
+
+  @override
+  String get chartTitle => 'الإعلانات حسب الحالة';
+
+  @override
+  String get chartHint =>
+      'اختر حالة لتصفية قائمة الطلبات، واخترها مرة أخرى لعرض الكل.';
+
+  @override
+  String get chartTotal => 'إجمالي الإعلانات';
+
+  @override
+  String get chartEmpty => 'لم تُرسل أي إعلانات بعد.';
+
+  @override
+  String chartPercent(int value) {
+    return '$value٪';
+  }
+
+  @override
+  String get chartShowAll => 'عرض الكل';
+
+  @override
+  String chartSemantics(int pending, int approved, int rejected, int total) {
+    return 'الإعلانات حسب الحالة: $pending بانتظار المراجعة، و$approved منشورة، و$rejected مرفوضة، من أصل $total.';
+  }
+
+  @override
+  String get metricOwnersHint => 'حسابات ملاك القوارب المسجّلة';
+
+  @override
+  String get metricCustomersHint => 'حسابات العملاء المسجّلة';
+
+  @override
+  String get filtersTitle => 'تصفية الطلبات';
+
+  @override
+  String get overviewTitle => 'نظرة عامة';
+
+  @override
+  String get overviewHint => 'اختر أي رقم لتصفية قائمة الطلبات.';
+
+  @override
+  String get summaryLoadFailed => 'تعذّر تحميل النظرة العامة.';
+
+  @override
   String get reviewDisclaimer =>
-      'الفحوصات الآلية تتحقق من صيغة الملف والتواريخ فقط. الاعتماد قرار إداري وليس تحققًا حكوميًا.';
+      'الفحوصات التلقائية تتحقق من صيغة الملف وتواريخه فقط، والاعتماد قرار إداري من MarineGo وليس تحققًا حكوميًا.';
 
   @override
-  String get adminCountPending => 'بانتظار المراجعة';
+  String get adminCountPending => 'طلبات بانتظار المراجعة';
 
   @override
-  String get adminCountApproved => 'معتمدة';
+  String get adminCountApproved => 'إعلانات منشورة';
 
   @override
-  String get adminCountRejected => 'مرفوضة';
+  String get adminCountRejected => 'إعلانات مرفوضة';
 
   @override
-  String get adminCountDocuments => 'وثائق للمراجعة';
+  String get adminCountDocuments => 'مستندات بانتظار القرار';
 
   @override
-  String get reviewQueueTitle => 'قائمة المراجعة';
+  String get metricDocumentsHint => 'رفعها الملاك ولم تُعتمد أو تُرفض بعد';
 
   @override
-  String get filterListingStatus => 'حالة الإعلان';
+  String get metricApprovedHint => 'معتمدة ويراها العملاء';
 
   @override
-  String get filterDocuments => 'الوثائق';
+  String get metricRejectedHint => 'أُعيدت إلى الملاك للتعديل';
 
   @override
-  String get filterAwaitingReview => 'بانتظار المراجعة';
+  String get reviewQueueTitle => 'قائمة الطلبات';
+
+  @override
+  String queueResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طلب',
+      many: '$count طلبًا',
+      few: '$count طلبات',
+      two: 'طلبان',
+      one: 'طلب واحد',
+      zero: 'لا توجد طلبات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get filterListingStatus => 'حالة الطلب';
+
+  @override
+  String get filterDocuments => 'المستندات';
+
+  @override
+  String get filterAwaitingReview => 'بانتظار القرار';
 
   @override
   String get filterRejectedDocuments => 'مرفوضة';
@@ -1036,19 +1130,52 @@ class AppLocalizationsAr extends AppLocalizations {
   String get filterIncomplete => 'ناقصة';
 
   @override
-  String get filterAllApproved => 'كلها معتمدة';
+  String get filterAllApproved => 'مكتملة الاعتماد';
 
   @override
-  String get loadingQueue => 'جارٍ تحميل قائمة المراجعة…';
+  String get loadingQueue => 'جارٍ تحميل الطلبات…';
 
   @override
-  String get queueLoadFailed => 'تعذّر تحميل قائمة المراجعة';
+  String get queueLoadFailed => 'تعذّر تحميل الطلبات. حاول مرة أخرى.';
 
   @override
-  String get queueEmpty => 'لا يوجد ما يُراجع';
+  String get queueEmpty => 'لا توجد طلبات تطابق هذه التصفية';
 
   @override
-  String get queueEmptyHint => 'لا توجد إعلانات مُرسلة تطابق هذه التصفية.';
+  String get queueEmptyHint => 'جرّب حالة أخرى أو اعرض جميع الطلبات.';
+
+  @override
+  String get queueAllCaughtUp => 'لا توجد طلبات معلّقة';
+
+  @override
+  String get queueAllCaughtUpHint =>
+      'ستظهر هنا الطلبات الجديدة فور إرسالها من الملاك.';
+
+  @override
+  String get reviewRequest => 'مراجعة الطلب';
+
+  @override
+  String get viewRequest => 'عرض التفاصيل';
+
+  @override
+  String queueDocsApproved(int approved, int total) {
+    return 'المستندات المعتمدة: $approved من $total';
+  }
+
+  @override
+  String queueDocsPending(int count) {
+    return '$count بانتظار القرار';
+  }
+
+  @override
+  String queueDocsRejected(int count) {
+    return '$count مرفوضة';
+  }
+
+  @override
+  String queueDocsMissing(int count) {
+    return '$count ناقصة';
+  }
 
   @override
   String submittedOn(String date) {
@@ -1061,19 +1188,13 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String queueDocumentCounts(
-      int approved, int pending, int rejected, int missing) {
-    return 'الوثائق: $approved معتمدة · $pending بانتظار المراجعة · $rejected مرفوضة · $missing ناقصة';
-  }
+  String get loadingReview => 'جارٍ تحميل الطلب…';
 
   @override
-  String get loadingReview => 'جارٍ تحميل الإعلان…';
+  String get reviewLoadFailed => 'تعذّر تحميل هذا الطلب';
 
   @override
-  String get reviewLoadFailed => 'تعذّر تحميل هذا الإعلان';
-
-  @override
-  String get operatorTitle => 'مالك القارب والمشغّل';
+  String get operatorTitle => 'المشغّل';
 
   @override
   String get ownerNameLabel => 'المالك';
@@ -1085,28 +1206,32 @@ class AppLocalizationsAr extends AppLocalizations {
   String get tripDetailsTitle => 'تفاصيل الرحلة';
 
   @override
-  String get requiredDocumentsTitle => 'الوثائق المطلوبة';
+  String get requiredDocumentsTitle => 'المستندات المطلوبة';
 
   @override
-  String get adminDocPending => 'بانتظار المراجعة اليدوية';
+  String get requiredDocumentsHint =>
+      'افتح كل مستند وتحقّق منه، ثم اعتمده أو ارفضه مع توضيح السبب.';
+
+  @override
+  String get adminDocPending => 'بانتظار المراجعة';
 
   @override
   String get adminDocApproved => 'معتمد إداريًا';
 
   @override
-  String get adminDocRejected => 'مرفوض — يلزم التصحيح';
+  String get adminDocRejected => 'مرفوض — بانتظار تصحيح المالك';
 
   @override
-  String get adminDocFormatInvalid => 'صيغة غير صالحة — يلزم التصحيح';
+  String get adminDocFormatInvalid => 'ملف غير صالح — بانتظار تصحيح المالك';
 
   @override
-  String get formatChecksPassed => 'اجتاز فحوصات الصيغة';
+  String get formatChecksPassed => 'اجتاز الفحص التلقائي للملف';
 
   @override
-  String get formatChecksWarning => 'اجتاز فحوصات الصيغة — راجع الملاحظات';
+  String get formatChecksWarning => 'اجتاز فحص الملف مع ملاحظات';
 
   @override
-  String get formatChecksFailed => 'لم يجتز فحوصات الصيغة';
+  String get formatChecksFailed => 'لم يجتز الفحص التلقائي للملف';
 
   @override
   String get checkFileStored => 'الملف محفوظ';
@@ -1161,11 +1286,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get actionReject => 'رفض';
 
   @override
-  String get confirmDocumentApproveTitle => 'اعتماد هذه الوثيقة؟';
+  String get confirmDocumentApproveTitle => 'اعتماد هذا المستند؟';
 
   @override
   String confirmDocumentApproveBody(String document) {
-    return 'سيُسجَّل «$document» معتمدًا إداريًا. هذا ليس تحققًا حكوميًا.';
+    return 'سيُعتمد «$document» إداريًا. لا يُعد هذا تحققًا حكوميًا.';
   }
 
   @override
@@ -1173,65 +1298,76 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String rejectDocumentTitle(String document) {
-    return 'رفض: $document';
+    return 'رفض «$document»';
   }
 
   @override
-  String get rejectionNoteLabel => 'ما الذي يجب على المالك تصحيحه؟';
+  String get rejectionNoteLabel => 'ما الذي يجب تصحيحه؟';
+
+  @override
+  String get rejectionDialogHint =>
+      'ستظهر هذه الملاحظة للمالك ليتمكن من التصحيح.';
 
   @override
   String get rejectionNoteRequired =>
-      'اذكر السبب في 5 أحرف على الأقل، مع كلمات واضحة.';
+      'يرجى توضيح سبب الرفض في 5 أحرف على الأقل.';
 
   @override
-  String get documentApprovedMessage => 'اعتُمدت الوثيقة.';
+  String get documentApprovedMessage => 'تم اعتماد المستند.';
 
   @override
-  String get documentRejectedMessage => 'رُفضت الوثيقة. سيرى المالك ملاحظتك.';
+  String get documentRejectedMessage =>
+      'تم رفض المستند، وستظهر ملاحظتك للمالك.';
 
   @override
-  String get decisionTitle => 'القرار';
+  String get decisionTitle => 'القرار النهائي';
+
+  @override
+  String get decisionReady =>
+      'جميع المستندات معتمدة. يمكنك اعتماد الطلب ونشر الرحلة.';
+
+  @override
+  String get decisionBlockedTitle => 'قبل الاعتماد';
 
   @override
   String get approveListing => 'اعتماد ونشر';
 
   @override
-  String get rejectListing => 'رفض الإعلان';
+  String get rejectListing => 'رفض الطلب';
 
   @override
-  String get confirmApproveListingTitle => 'اعتماد هذا الإعلان ونشره؟';
+  String get confirmApproveListingTitle => 'اعتماد الطلب ونشر الرحلة؟';
 
   @override
   String get confirmApproveListingBody =>
-      'سيظهر للعملاء في التطبيق. جميع الوثائق المطلوبة معتمدة إداريًا.';
+      'ستظهر الرحلة للعملاء في التطبيق. جميع المستندات المطلوبة معتمدة إداريًا.';
 
   @override
-  String get rejectListingTitle => 'رفض هذا الإعلان';
+  String get rejectListingTitle => 'رفض هذا الطلب';
 
   @override
-  String get rejectionReasonLabel => 'السبب الذي سيظهر للمالك';
+  String get rejectionReasonLabel => 'سبب الرفض الذي سيظهر للمالك';
 
   @override
-  String get listingApprovedMessage => 'اعتُمد الإعلان ونُشر.';
+  String get listingApprovedMessage => 'تم اعتماد الطلب ونشر الرحلة.';
 
   @override
   String get listingRejectedMessage =>
-      'رُفض الإعلان. يمكن للمالك تصحيحه وإرساله مرة أخرى.';
+      'تم رفض الطلب، ويمكن للمالك تعديله وإرساله مرة أخرى.';
 
   @override
   String get blockerNotPending =>
-      'لا يمكن البتّ إلا في الإعلانات التي تنتظر المراجعة.';
+      'لا يمكن البتّ إلا في الطلبات التي تنتظر المراجعة.';
 
   @override
-  String get blockerDocumentsMissing => 'لم تُرفع بعض الوثائق المطلوبة.';
+  String get blockerDocumentsMissing => 'لم تُرفع بعض المستندات المطلوبة.';
 
   @override
-  String get blockerDocumentsNotApproved =>
-      'اعتمد كل الوثائق قبل اعتماد الإعلان.';
+  String get blockerDocumentsNotApproved => 'اعتمد جميع المستندات أولًا.';
 
   @override
   String get blockerDocumentsFailedChecks =>
-      'بعض الوثائق لا تجتاز فحوصات الملف أو التاريخ.';
+      'بعض المستندات لم تجتز فحص الملف أو التاريخ.';
 
   @override
   String get lastReviewTitle => 'آخر قرار';
@@ -1240,10 +1376,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get historyTitle => 'سجل المراجعة';
 
   @override
-  String get historyEmpty => 'لا توجد قرارات بعد.';
+  String get historyEmpty => 'لم تُتخذ أي قرارات بعد.';
 
   @override
-  String get historyWholeListing => 'الإعلان كاملًا';
+  String get historyWholeListing => 'الطلب كاملًا';
 
   @override
   String historyUpload(String document, String date) {
@@ -1261,11 +1397,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'تغيّر هذا العنصر منذ فتحه. أُعيد تحميله؛ يرجى مراجعته مرة أخرى.';
 
   @override
-  String get reviewNotAvailable => 'هذا الإعلان لم يعد بانتظار المراجعة.';
+  String get reviewNotAvailable => 'هذا الطلب لم يعد بانتظار المراجعة.';
 
   @override
   String get reviewFileMissing =>
-      'ملف الوثيقة مفقود. ارفض الوثيقة ليرفعها المالك مرة أخرى.';
+      'ملف المستند مفقود. ارفض المستند ليرفعه المالك مرة أخرى.';
 
   @override
   String get reviewFileDamaged => 'الملف المحفوظ تالف ولا يمكن فتحه.';

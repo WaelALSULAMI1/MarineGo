@@ -344,13 +344,8 @@ class FakeBackend {
           'verified_operator': false,
           'listing_counts': {'draft': 1, 'pending_review': 2, 'approved': 0, 'rejected': 0, 'archived': 0},
         }),
-      '/admin/summary' when current['role'] == 'administrator' => jsonResponse({
-          'users_by_role': {'customer': 7, 'boat_owner': 3, 'administrator': 1},
-          'listings_pending_review': 4,
-          'listings_approved': 6,
-          'listings_rejected': 2,
-          'documents_pending_review': 5,
-        }),
+      '/admin/summary' when current['role'] == 'administrator' =>
+        summaryStatus == null ? jsonResponse(adminSummary) : jsonResponse({'detail': 'error'}, summaryStatus!),
       _ => jsonResponse({'detail': 'You do not have permission for this action'}, 403),
     };
   }
@@ -468,6 +463,16 @@ class FakeBackend {
   /// The review queue, as `GET /admin/listings` returns it.
   final reviewQueue = <Map<String, dynamic>>[];
 
+  /// The counts `GET /admin/summary` returns, and an optional error status for it.
+  Map<String, dynamic> adminSummary = {
+    'users_by_role': {'customer': 7, 'boat_owner': 3, 'administrator': 1},
+    'listings_pending_review': 4,
+    'listings_approved': 6,
+    'listings_rejected': 2,
+    'documents_pending_review': 5,
+  };
+  int? summaryStatus;
+
   /// Listing details for administrators, by ID.
   final reviewListings = <int, Map<String, dynamic>>{};
 
@@ -493,11 +498,30 @@ class FakeBackend {
       if (queueStatus != null) {
         return jsonResponse({'detail': 'error'}, queueStatus!);
       }
+      // Filters and order as in backend/app/admin_review.py: waiting listings first, oldest submission first.
       final status = request.url.queryParameters['status'];
-      return jsonResponse([
+      final documents = request.url.queryParameters['documents'];
+      bool matchesDocuments(Map<String, dynamic> item) => switch (documents) {
+            null => true,
+            'awaiting_review' => (item['documents_pending_review'] as int) > 0,
+            'rejected' => (item['documents_rejected'] as int) > 0,
+            'incomplete' => (item['documents_missing'] as int) > 0,
+            'all_approved' => item['documents_approved'] == allDocumentTypes.length,
+            _ => throw ArgumentError(documents),
+          };
+      final items = [
         for (final item in reviewQueue)
-          if (status == null || item['status'] == status) item,
-      ]);
+          if ((status == null || item['status'] == status) && matchesDocuments(item)) item,
+      ];
+      int pendingFirst(Map<String, dynamic> item) => item['status'] == 'pending_review' ? 0 : 1;
+      items.sort((a, b) {
+        final byStatus = pendingFirst(a).compareTo(pendingFirst(b));
+        if (byStatus != 0 || pendingFirst(a) != 0) {
+          return byStatus;
+        }
+        return (a['submitted_at'] as String).compareTo(b['submitted_at'] as String);
+      });
+      return jsonResponse(items);
     }
     final id = int.parse(segments[2]);
     final listing = reviewListings[id];
@@ -663,6 +687,7 @@ Map<String, dynamic> queueItemJson({
   int pending = 3,
   int rejected = 0,
   int missing = 0,
+  String submittedAt = '2026-11-23T08:00:00Z',
 }) {
   return {
     'id': id,
@@ -675,8 +700,8 @@ Map<String, dynamic> queueItemJson({
     'business_name': 'قوارب البحر الأحمر',
     'business_name_en': 'Red Sea Boats',
     'owner_name': 'Omar Owner',
-    'submitted_at': '2026-11-23T08:00:00Z',
-    'updated_at': '2026-11-23T08:00:00Z',
+    'submitted_at': submittedAt,
+    'updated_at': submittedAt,
     'reviewed_at': status == 'pending_review' ? null : '2026-11-24T10:00:00Z',
     'documents_approved': approved,
     'documents_pending_review': pending,

@@ -996,37 +996,129 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openReviewDashboard => 'Open review dashboard';
 
   @override
-  String adminRoleLine(String email) {
-    return 'MarineGo administrator · $email';
+  String get adminConsoleLabel => 'Administration';
+
+  @override
+  String get navBrowseTrips => 'Browse trips';
+
+  @override
+  String adminWelcome(String name) {
+    return 'Welcome, $name';
   }
 
   @override
+  String get adminSubtitleDefault => 'Here is what needs your attention today.';
+
+  @override
+  String get priorityTitle => 'Requests that need your review';
+
+  @override
+  String get startReviewing => 'Start review';
+
+  @override
+  String nextRequest(String title) {
+    return 'Next: $title';
+  }
+
+  @override
+  String get heroAllClear => 'Nothing is waiting for your review right now.';
+
+  @override
+  String get pendingLoadFailed => 'Could not load the waiting requests.';
+
+  @override
+  String get chartTitle => 'Listings by status';
+
+  @override
+  String get chartHint =>
+      'Select a status to filter the review queue. Select it again to show all.';
+
+  @override
+  String get chartTotal => 'Total listings';
+
+  @override
+  String get chartEmpty => 'No listings have been submitted yet.';
+
+  @override
+  String chartPercent(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get chartShowAll => 'Show all';
+
+  @override
+  String chartSemantics(int pending, int approved, int rejected, int total) {
+    return 'Listings by status: $pending awaiting review, $approved published, $rejected rejected, out of $total.';
+  }
+
+  @override
+  String get metricOwnersHint => 'Registered boat owner accounts';
+
+  @override
+  String get metricCustomersHint => 'Registered customer accounts';
+
+  @override
+  String get filtersTitle => 'Filter requests';
+
+  @override
+  String get overviewTitle => 'Overview';
+
+  @override
+  String get overviewHint => 'Select a number to filter the queue.';
+
+  @override
+  String get summaryLoadFailed => 'Could not load the overview.';
+
+  @override
   String get reviewDisclaimer =>
-      'Automatic checks cover only the file format and dates. Approval is an administrative decision, not a government verification.';
+      'Automatic checks cover only the file format and dates. Approval is an administrative decision by MarineGo, not a government verification.';
 
   @override
-  String get adminCountPending => 'Awaiting review';
+  String get adminCountPending => 'Requests awaiting review';
 
   @override
-  String get adminCountApproved => 'Approved';
+  String get adminCountApproved => 'Published listings';
 
   @override
-  String get adminCountRejected => 'Rejected';
+  String get adminCountRejected => 'Rejected listings';
 
   @override
-  String get adminCountDocuments => 'Documents to review';
+  String get adminCountDocuments => 'Documents awaiting a decision';
+
+  @override
+  String get metricDocumentsHint =>
+      'Uploaded by owners and not yet approved or rejected';
+
+  @override
+  String get metricApprovedHint => 'Approved and visible to customers';
+
+  @override
+  String get metricRejectedHint => 'Returned to owners for changes';
 
   @override
   String get reviewQueueTitle => 'Review queue';
 
   @override
-  String get filterListingStatus => 'Listing status';
+  String queueResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count requests',
+      one: '1 request',
+      zero: 'No requests',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get filterListingStatus => 'Request status';
 
   @override
   String get filterDocuments => 'Documents';
 
   @override
-  String get filterAwaitingReview => 'Awaiting review';
+  String get filterAwaitingReview => 'Awaiting a decision';
 
   @override
   String get filterRejectedDocuments => 'Rejected';
@@ -1038,16 +1130,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterAllApproved => 'All approved';
 
   @override
-  String get loadingQueue => 'Loading the review queue…';
+  String get loadingQueue => 'Loading requests…';
 
   @override
-  String get queueLoadFailed => 'Could not load the review queue';
+  String get queueLoadFailed =>
+      'Could not load the requests. Please try again.';
 
   @override
-  String get queueEmpty => 'Nothing to review';
+  String get queueEmpty => 'No requests match these filters';
 
   @override
-  String get queueEmptyHint => 'No submitted listings match these filters.';
+  String get queueEmptyHint => 'Try another status or show all requests.';
+
+  @override
+  String get queueAllCaughtUp => 'You\'re all caught up';
+
+  @override
+  String get queueAllCaughtUpHint =>
+      'New requests appear here as soon as owners submit them.';
+
+  @override
+  String get reviewRequest => 'Review request';
+
+  @override
+  String get viewRequest => 'View details';
+
+  @override
+  String queueDocsApproved(int approved, int total) {
+    return 'Documents approved: $approved of $total';
+  }
+
+  @override
+  String queueDocsPending(int count) {
+    return '$count awaiting';
+  }
+
+  @override
+  String queueDocsRejected(int count) {
+    return '$count rejected';
+  }
+
+  @override
+  String queueDocsMissing(int count) {
+    return '$count missing';
+  }
 
   @override
   String submittedOn(String date) {
@@ -1060,19 +1186,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String queueDocumentCounts(
-      int approved, int pending, int rejected, int missing) {
-    return 'Documents: $approved approved · $pending awaiting · $rejected rejected · $missing missing';
-  }
+  String get loadingReview => 'Loading the request…';
 
   @override
-  String get loadingReview => 'Loading the listing…';
+  String get reviewLoadFailed => 'Could not load this request';
 
   @override
-  String get reviewLoadFailed => 'Could not load this listing';
-
-  @override
-  String get operatorTitle => 'Boat owner and operator';
+  String get operatorTitle => 'Operator';
 
   @override
   String get ownerNameLabel => 'Owner';
@@ -1087,25 +1207,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get requiredDocumentsTitle => 'Required documents';
 
   @override
-  String get adminDocPending => 'Awaiting manual review';
+  String get requiredDocumentsHint =>
+      'Open each document and check it, then approve it or reject it with a reason.';
+
+  @override
+  String get adminDocPending => 'Awaiting review';
 
   @override
   String get adminDocApproved => 'Administratively approved';
 
   @override
-  String get adminDocRejected => 'Rejected — correction required';
+  String get adminDocRejected => 'Rejected — waiting for the owner';
 
   @override
-  String get adminDocFormatInvalid => 'Invalid format — correction required';
+  String get adminDocFormatInvalid => 'Invalid file — waiting for the owner';
 
   @override
-  String get formatChecksPassed => 'Format checks passed';
+  String get formatChecksPassed => 'Automatic file checks passed';
 
   @override
-  String get formatChecksWarning => 'Format checks passed — see notes';
+  String get formatChecksWarning => 'File checks passed with notes';
 
   @override
-  String get formatChecksFailed => 'Format checks failed';
+  String get formatChecksFailed => 'Automatic file checks failed';
 
   @override
   String get checkFileStored => 'File stored';
@@ -1173,15 +1297,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String rejectDocumentTitle(String document) {
-    return 'Reject: $document';
+    return 'Reject $document';
   }
 
   @override
-  String get rejectionNoteLabel => 'What must the owner correct?';
+  String get rejectionNoteLabel => 'What needs to be corrected?';
+
+  @override
+  String get rejectionDialogHint =>
+      'The owner will see this note so they can fix the issue.';
 
   @override
   String get rejectionNoteRequired =>
-      'Explain the reason in at least 5 characters, including letters.';
+      'Please explain the reason in at least 5 characters.';
 
   @override
   String get documentApprovedMessage => 'Document approved.';
@@ -1191,13 +1319,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Document rejected. The owner will see your note.';
 
   @override
-  String get decisionTitle => 'Decision';
+  String get decisionTitle => 'Final decision';
+
+  @override
+  String get decisionReady =>
+      'All documents are approved. You can approve and publish this listing.';
+
+  @override
+  String get decisionBlockedTitle => 'Before you can approve';
 
   @override
   String get approveListing => 'Approve and publish';
 
   @override
-  String get rejectListing => 'Reject listing';
+  String get rejectListing => 'Reject request';
 
   @override
   String get confirmApproveListingTitle => 'Approve and publish this listing?';
@@ -1207,33 +1342,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'Customers will see it in the app. All required documents are administratively approved.';
 
   @override
-  String get rejectListingTitle => 'Reject this listing';
+  String get rejectListingTitle => 'Reject this request';
 
   @override
   String get rejectionReasonLabel => 'Reason shown to the owner';
 
   @override
-  String get listingApprovedMessage => 'Listing approved and published.';
+  String get listingApprovedMessage =>
+      'Request approved. The trip is now published.';
 
   @override
   String get listingRejectedMessage =>
-      'Listing rejected. The owner can correct it and submit it again.';
+      'Request rejected. The owner can update it and submit it again.';
 
   @override
   String get blockerNotPending =>
-      'Only listings waiting for review can be decided.';
+      'Only requests waiting for review can be decided.';
 
   @override
   String get blockerDocumentsMissing =>
       'Some required documents have not been uploaded.';
 
   @override
-  String get blockerDocumentsNotApproved =>
-      'Approve every document before approving the listing.';
+  String get blockerDocumentsNotApproved => 'Approve every document first.';
 
   @override
   String get blockerDocumentsFailedChecks =>
-      'Some documents fail the file or date checks.';
+      'Some documents failed the file or date checks.';
 
   @override
   String get lastReviewTitle => 'Latest decision';
@@ -1242,7 +1377,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyTitle => 'Review history';
 
   @override
-  String get historyEmpty => 'No decisions yet.';
+  String get historyEmpty => 'No decisions have been made yet.';
 
   @override
   String get historyWholeListing => 'Whole listing';
@@ -1264,7 +1399,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reviewNotAvailable =>
-      'This listing is no longer waiting for review.';
+      'This request is no longer waiting for review.';
 
   @override
   String get reviewFileMissing =>
