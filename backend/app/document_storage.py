@@ -88,6 +88,21 @@ class DocumentStorage:
             raise
         return StoredFile(key, size, detect_content_type(head, tail) if size else None)
 
+    def inspect(self, key: str) -> StoredFile | None:
+        """Re-reads a stored file's size and signature, so a missing or damaged file is noticed before review.
+
+        Returns None if the file is missing or cannot be read. Only the first and last bytes are read.
+        """
+        try:
+            with self.path_for(key).open("rb") as file:
+                size = os.fstat(file.fileno()).st_size
+                head = file.read(16)
+                file.seek(max(size - TAIL_BYTES, 0))
+                tail = file.read(TAIL_BYTES)
+        except OSError:
+            return None
+        return StoredFile(key, size, detect_content_type(head, tail) if size else None)
+
     def delete(self, key: str) -> None:
         self.path_for(key).unlink(missing_ok=True)
 

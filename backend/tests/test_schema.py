@@ -97,7 +97,7 @@ def test_all_erd_entities_exist(db: psycopg.Connection) -> None:
     assert tables == {
         "users", "boat_owners", "administrators", "trip_listings", "bookings", "passenger_info",
         "documents", "weather_recommendations", "payment_protections", "rating_reviews",
-        "notifications", "schema_migrations",
+        "notifications", "review_events", "schema_migrations",
     }
 
 
@@ -122,6 +122,9 @@ def test_relationships_match_erd(db: psycopg.Connection) -> None:
         ("passenger_info", "users"),
         ("documents", "trip_listings"),
         ("documents", "administrators"),
+        ("trip_listings", "administrators"),
+        ("review_events", "trip_listings"),
+        ("review_events", "administrators"),
         ("weather_recommendations", "bookings"),
         ("payment_protections", "bookings"),
         ("rating_reviews", "bookings"),

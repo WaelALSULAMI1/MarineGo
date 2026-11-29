@@ -7,10 +7,11 @@ import '../models/user_profile.dart';
 import '../services/auth_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/centered_content.dart';
+import '../widgets/count_tile.dart';
 import '../widgets/icon_label.dart';
 import '../widgets/language_button.dart';
 import '../widgets/listing_status_badge.dart';
-import '../widgets/owner_gate.dart';
+import '../widgets/role_gate.dart';
 import '../widgets/status_message.dart';
 import '../widgets/trip_image.dart';
 import 'listing_form_screen.dart';
@@ -91,8 +92,9 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
               )
             : const SizedBox.shrink(),
       ),
-      body: OwnerGate(
+      body: RoleGate(
         auth: widget.auth,
+        role: UserRole.boatOwner,
         builder: (context) => RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(
@@ -279,49 +281,11 @@ class ListingCounts extends StatelessWidget {
             for (final (label, count, icon, color) in counters)
               SizedBox(
                 width: width,
-                child: _CountTile(label: label, count: count, icon: icon, color: color),
+                child: CountTile(label: label, count: count, icon: icon, color: color),
               ),
           ],
         );
       },
-    );
-  }
-}
-
-class _CountTile extends StatelessWidget {
-  const _CountTile({required this.label, required this.count, required this.icon, required this.color});
-
-  final String label;
-  final int count;
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Semantics(
-      label: '$label: $count',
-      excludeSemantics: true,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Icon(icon, color: color),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('$count', style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.bodySmall),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

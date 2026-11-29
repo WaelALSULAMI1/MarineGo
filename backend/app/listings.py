@@ -175,6 +175,11 @@ class OwnerListing(BaseModel):
     is_showcase: bool
     created_at: datetime
     updated_at: datetime
+    review_decision: Literal["approved", "rejected"] | None = Field(
+        description="Latest administrator decision. It stays after the owner edits or resubmits the listing."
+    )
+    review_note: str | None = Field(description="Reason given with the latest decision (always set for a rejection).")
+    reviewed_at: datetime | None
     usable_document_types: list[DocumentType] = Field(exclude=True)
 
     @computed_field(description="Required document types not uploaded yet, or refused and waiting to be replaced.")
@@ -214,6 +219,7 @@ OWNER_COLUMNS = f"""
     listing_id AS id, title, title_en, description, description_en, boat_details, trip_type, booking_type,
     price AS price_sar, capacity, marina_location AS marina_name, marina_location_en AS marina_name_en,
     marina_maps_url, start_time, end_time, cover_image, status, is_showcase, created_at, updated_at,
+    review_decision, review_note, reviewed_at,
     ARRAY(
         SELECT d.document_type FROM documents d WHERE d.listing_id = trip_listings.listing_id AND {USABLE}
     ) AS usable_document_types
@@ -309,7 +315,8 @@ def change_status(
         connection,
         f"""
         UPDATE trip_listings
-        SET status = %(target)s, updated_at = now()
+        SET status = %(target)s, updated_at = now(),
+            submitted_at = CASE WHEN %(target)s = 'pending_review' THEN now() ELSE submitted_at END
         WHERE {WRITABLE} AND status = ANY(%(sources)s) {complete}
         RETURNING {OWNER_COLUMNS}
         """,

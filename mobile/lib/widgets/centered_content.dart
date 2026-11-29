@@ -5,6 +5,9 @@ import '../theme/app_theme.dart';
 abstract final class Breakpoints {
   static const double tablet = 600;
   static const double desktop = 900;
+
+  /// From this width management screens show a side navigation instead of app bar actions.
+  static const double wide = 1024;
   static const double maxContentWidth = 1200;
 }
 

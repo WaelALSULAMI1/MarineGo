@@ -1,3 +1,5 @@
+import 'package:material_ui/material_ui.dart';
+
 import '../models/owner_listing.dart';
 import '../models/trip.dart';
 import '../services/api_client.dart';
@@ -21,6 +23,28 @@ String listingScheduleText(OwnerListing listing, AppLocalizations l10n) {
     return l10n.scheduleNotSet;
   }
   return l10n.timeRange(formatTime(start, l10n), formatTime(end, l10n));
+}
+
+/// Price, how the trip is sold, capacity and schedule rows for a listing's fact card.
+List<(IconData, String, String)> tripFacts(
+  AppLocalizations l10n, {
+  required num price,
+  required BookingType? bookingType,
+  required int capacity,
+  required TimeOfDay? startTime,
+  required TimeOfDay? endTime,
+  required int? durationMinutes,
+  required String? mapsUrl,
+}) {
+  return [
+    (Icons.payments_outlined, l10n.priceLabel, priceWithUnit(price, bookingType, l10n)),
+    if (bookingType != null) (Icons.groups_outlined, l10n.bookingTypeLabel, bookingType.label(l10n)),
+    (Icons.people_outline, l10n.capacityLabel, l10n.passengers(capacity)),
+    (Icons.login, l10n.startTimeLabel, startTime == null ? l10n.scheduleNotSet : formatTime(startTime, l10n)),
+    (Icons.logout, l10n.endTimeLabel, endTime == null ? l10n.scheduleNotSet : formatTime(endTime, l10n)),
+    if (durationMinutes != null) (Icons.timelapse, l10n.durationLabel, formatDuration(l10n, durationMinutes)),
+    if (mapsUrl != null) (Icons.map_outlined, l10n.mapsUrlLabel, mapsUrl),
+  ];
 }
 
 /// Server `detail` texts for the 409 responses of the owner listing endpoints (backend/app/routers/owner.py).
@@ -118,4 +142,39 @@ String listingFailureText(Object error, AppLocalizations l10n) {
     422 => l10n.listingRejectedByServer,
     _ => l10n.authErrorUnavailable,
   };
+}
+
+/// Server `detail` texts of the administrator review endpoints (backend/app/admin_review.py, routers/admin.py).
+const reviewChangedDetails = {
+  'The listing changed since you opened it; reload it and review it again',
+  'The document changed since you opened it; reload it and review it again',
+  'Every required document must be uploaded, approved and pass the file and date checks',
+};
+const checksFailedDetail = 'The document does not pass the file and date checks, so it cannot be approved';
+const fileMissingDetail = 'The document file is missing; the owner must upload it again';
+const fileDamagedDetail = 'The stored document file is damaged and cannot be opened';
+
+/// A message for a failed administrator review request.
+String reviewFailureText(Object error, AppLocalizations l10n) {
+  if (error is ApiException) {
+    switch (error.statusCode) {
+      case 403:
+        return l10n.adminOnlyHint;
+      case 404 when error.detail == fileMissingDetail:
+        return l10n.reviewFileMissing;
+      case 404:
+        return l10n.reviewNotAvailable;
+      case 409 when reviewChangedDetails.contains(error.detail):
+        return l10n.reviewChanged;
+      case 409 when error.detail == checksFailedDetail:
+        return l10n.blockerDocumentsFailedChecks;
+      case 409 when error.detail == fileDamagedDetail:
+        return l10n.reviewFileDamaged;
+      case 409:
+        return l10n.reviewNotAvailable;
+      case 422:
+        return l10n.rejectionNoteRequired;
+    }
+  }
+  return listingFailureText(error, l10n);
 }

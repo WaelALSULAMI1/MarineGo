@@ -273,7 +273,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get fullNameLabel => 'الاسم الكامل';
 
   @override
-  String get businessNameLabel => 'اسم النشاط التجاري';
+  String get businessNameLabel => 'النشاط التجاري';
 
   @override
   String get accountTypeLabel => 'نوع الحساب';
@@ -399,10 +399,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adminDocumentsPending => 'وثائق بانتظار المراجعة';
-
-  @override
-  String get adminToolsComingSoon =>
-      'ستُضاف أدوات مراجعة الوثائق في إصدار لاحق.';
 
   @override
   String get customerAreaHint => 'سيتوفر حجز الرحلات في إصدار لاحق.';
@@ -974,4 +970,439 @@ class AppLocalizationsAr extends AppLocalizations {
   String fileSizeMb(String size) {
     return '$size م.ب';
   }
+
+  @override
+  String documentReviewNote(String note) {
+    return 'ملاحظة المشرف: $note';
+  }
+
+  @override
+  String get rejectionReasonTitle => 'السبب الذي ذكره المشرف';
+
+  @override
+  String previousReviewFeedback(String date) {
+    return 'ملاحظات المراجعة بتاريخ $date';
+  }
+
+  @override
+  String get adminOnlyTitle => 'هذه الصفحة للمشرفين';
+
+  @override
+  String get adminOnlyHint => 'سجّل الدخول بحساب مشرف لمراجعة الإعلانات.';
+
+  @override
+  String get adminDashboardTitle => 'لوحة المراجعة';
+
+  @override
+  String get openReviewDashboard => 'فتح لوحة المراجعة';
+
+  @override
+  String get adminConsoleLabel => 'لوحة الإدارة';
+
+  @override
+  String get navBrowseTrips => 'تصفّح الرحلات';
+
+  @override
+  String adminWelcome(String name) {
+    return 'مرحبًا، $name';
+  }
+
+  @override
+  String get adminSubtitleDefault => 'إليك ما يحتاج إلى متابعتك اليوم.';
+
+  @override
+  String get priorityTitle => 'طلبات تحتاج مراجعتك';
+
+  @override
+  String get startReviewing => 'ابدأ المراجعة';
+
+  @override
+  String nextRequest(String title) {
+    return 'التالي: $title';
+  }
+
+  @override
+  String get heroAllClear => 'لا توجد طلبات بانتظار مراجعتك الآن.';
+
+  @override
+  String get pendingLoadFailed => 'تعذّر تحميل الطلبات المنتظرة.';
+
+  @override
+  String get chartTitle => 'الإعلانات حسب الحالة';
+
+  @override
+  String get chartHint =>
+      'اختر حالة لتصفية قائمة الطلبات، واخترها مرة أخرى لعرض الكل.';
+
+  @override
+  String get chartTotal => 'إجمالي الإعلانات';
+
+  @override
+  String get chartEmpty => 'لم تُرسل أي إعلانات بعد.';
+
+  @override
+  String chartPercent(int value) {
+    return '$value٪';
+  }
+
+  @override
+  String get chartShowAll => 'عرض الكل';
+
+  @override
+  String chartSemantics(int pending, int approved, int rejected, int total) {
+    return 'الإعلانات حسب الحالة: $pending بانتظار المراجعة، و$approved منشورة، و$rejected مرفوضة، من أصل $total.';
+  }
+
+  @override
+  String get metricOwnersHint => 'حسابات ملاك القوارب المسجّلة';
+
+  @override
+  String get metricCustomersHint => 'حسابات العملاء المسجّلة';
+
+  @override
+  String get filtersTitle => 'تصفية الطلبات';
+
+  @override
+  String get overviewTitle => 'نظرة عامة';
+
+  @override
+  String get overviewHint => 'اختر أي رقم لتصفية قائمة الطلبات.';
+
+  @override
+  String get summaryLoadFailed => 'تعذّر تحميل النظرة العامة.';
+
+  @override
+  String get reviewDisclaimer =>
+      'الفحوصات التلقائية تتحقق من صيغة الملف وتواريخه فقط، والاعتماد قرار إداري من MarineGo وليس تحققًا حكوميًا.';
+
+  @override
+  String get adminCountPending => 'طلبات بانتظار المراجعة';
+
+  @override
+  String get adminCountApproved => 'إعلانات منشورة';
+
+  @override
+  String get adminCountRejected => 'إعلانات مرفوضة';
+
+  @override
+  String get adminCountDocuments => 'مستندات بانتظار القرار';
+
+  @override
+  String get metricDocumentsHint => 'رفعها الملاك ولم تُعتمد أو تُرفض بعد';
+
+  @override
+  String get metricApprovedHint => 'معتمدة ويراها العملاء';
+
+  @override
+  String get metricRejectedHint => 'أُعيدت إلى الملاك للتعديل';
+
+  @override
+  String get reviewQueueTitle => 'قائمة الطلبات';
+
+  @override
+  String queueResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طلب',
+      many: '$count طلبًا',
+      few: '$count طلبات',
+      two: 'طلبان',
+      one: 'طلب واحد',
+      zero: 'لا توجد طلبات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get filterListingStatus => 'حالة الطلب';
+
+  @override
+  String get filterDocuments => 'المستندات';
+
+  @override
+  String get filterAwaitingReview => 'بانتظار القرار';
+
+  @override
+  String get filterRejectedDocuments => 'مرفوضة';
+
+  @override
+  String get filterIncomplete => 'ناقصة';
+
+  @override
+  String get filterAllApproved => 'مكتملة الاعتماد';
+
+  @override
+  String get loadingQueue => 'جارٍ تحميل الطلبات…';
+
+  @override
+  String get queueLoadFailed => 'تعذّر تحميل الطلبات. حاول مرة أخرى.';
+
+  @override
+  String get queueEmpty => 'لا توجد طلبات تطابق هذه التصفية';
+
+  @override
+  String get queueEmptyHint => 'جرّب حالة أخرى أو اعرض جميع الطلبات.';
+
+  @override
+  String get queueAllCaughtUp => 'لا توجد طلبات معلّقة';
+
+  @override
+  String get queueAllCaughtUpHint =>
+      'ستظهر هنا الطلبات الجديدة فور إرسالها من الملاك.';
+
+  @override
+  String get reviewRequest => 'مراجعة الطلب';
+
+  @override
+  String get viewRequest => 'عرض التفاصيل';
+
+  @override
+  String queueDocsApproved(int approved, int total) {
+    return 'المستندات المعتمدة: $approved من $total';
+  }
+
+  @override
+  String queueDocsPending(int count) {
+    return '$count بانتظار القرار';
+  }
+
+  @override
+  String queueDocsRejected(int count) {
+    return '$count مرفوضة';
+  }
+
+  @override
+  String queueDocsMissing(int count) {
+    return '$count ناقصة';
+  }
+
+  @override
+  String submittedOn(String date) {
+    return 'أُرسل في $date';
+  }
+
+  @override
+  String reviewedOn(String date) {
+    return 'رُوجع في $date';
+  }
+
+  @override
+  String get loadingReview => 'جارٍ تحميل الطلب…';
+
+  @override
+  String get reviewLoadFailed => 'تعذّر تحميل هذا الطلب';
+
+  @override
+  String get operatorTitle => 'المشغّل';
+
+  @override
+  String get ownerNameLabel => 'المالك';
+
+  @override
+  String get contactNumberLabel => 'رقم التواصل';
+
+  @override
+  String get tripDetailsTitle => 'تفاصيل الرحلة';
+
+  @override
+  String get requiredDocumentsTitle => 'المستندات المطلوبة';
+
+  @override
+  String get requiredDocumentsHint =>
+      'افتح كل مستند وتحقّق منه، ثم اعتمده أو ارفضه مع توضيح السبب.';
+
+  @override
+  String get adminDocPending => 'بانتظار المراجعة';
+
+  @override
+  String get adminDocApproved => 'معتمد إداريًا';
+
+  @override
+  String get adminDocRejected => 'مرفوض — بانتظار تصحيح المالك';
+
+  @override
+  String get adminDocFormatInvalid => 'ملف غير صالح — بانتظار تصحيح المالك';
+
+  @override
+  String get formatChecksPassed => 'اجتاز الفحص التلقائي للملف';
+
+  @override
+  String get formatChecksWarning => 'اجتاز فحص الملف مع ملاحظات';
+
+  @override
+  String get formatChecksFailed => 'لم يجتز الفحص التلقائي للملف';
+
+  @override
+  String get checkFileStored => 'الملف محفوظ';
+
+  @override
+  String get checkFileMissing => 'الملف مفقود — يجب أن يرفعه المالك مرة أخرى';
+
+  @override
+  String get checkTypeMatches => 'المحتوى يطابق نوع الملف';
+
+  @override
+  String get checkTypeMismatch =>
+      'المحتوى لا يطابق نوع الملف — قد يكون الملف تالفًا';
+
+  @override
+  String get checkSizeOk => 'الحجم ضمن الحد المسموح';
+
+  @override
+  String get checkSizeMismatch => 'الحجم لا يطابق الملف المرفوع';
+
+  @override
+  String get expiryNotProvided =>
+      'لم يُدخل تاريخ انتهاء — تحقّق منه في الوثيقة نفسها';
+
+  @override
+  String get expiryRequired => 'تاريخ الانتهاء مطلوب لهذه الوثيقة';
+
+  @override
+  String expiryValid(String date) {
+    return 'سارية حتى $date';
+  }
+
+  @override
+  String expiryExpiringSoon(String date) {
+    return 'تنتهي قريبًا: $date';
+  }
+
+  @override
+  String expiryExpired(String date) {
+    return 'انتهت في $date';
+  }
+
+  @override
+  String reviewedByOn(String name, String date) {
+    return 'راجعها $name في $date';
+  }
+
+  @override
+  String get actionApprove => 'اعتماد';
+
+  @override
+  String get actionReject => 'رفض';
+
+  @override
+  String get confirmDocumentApproveTitle => 'اعتماد هذا المستند؟';
+
+  @override
+  String confirmDocumentApproveBody(String document) {
+    return 'سيُعتمد «$document» إداريًا. لا يُعد هذا تحققًا حكوميًا.';
+  }
+
+  @override
+  String get optionalNoteLabel => 'ملاحظة للمالك (اختيارية)';
+
+  @override
+  String rejectDocumentTitle(String document) {
+    return 'رفض «$document»';
+  }
+
+  @override
+  String get rejectionNoteLabel => 'ما الذي يجب تصحيحه؟';
+
+  @override
+  String get rejectionDialogHint =>
+      'ستظهر هذه الملاحظة للمالك ليتمكن من التصحيح.';
+
+  @override
+  String get rejectionNoteRequired =>
+      'يرجى توضيح سبب الرفض في 5 أحرف على الأقل.';
+
+  @override
+  String get documentApprovedMessage => 'تم اعتماد المستند.';
+
+  @override
+  String get documentRejectedMessage =>
+      'تم رفض المستند، وستظهر ملاحظتك للمالك.';
+
+  @override
+  String get decisionTitle => 'القرار النهائي';
+
+  @override
+  String get decisionReady =>
+      'جميع المستندات معتمدة. يمكنك اعتماد الطلب ونشر الرحلة.';
+
+  @override
+  String get decisionBlockedTitle => 'قبل الاعتماد';
+
+  @override
+  String get approveListing => 'اعتماد ونشر';
+
+  @override
+  String get rejectListing => 'رفض الطلب';
+
+  @override
+  String get confirmApproveListingTitle => 'اعتماد الطلب ونشر الرحلة؟';
+
+  @override
+  String get confirmApproveListingBody =>
+      'ستظهر الرحلة للعملاء في التطبيق. جميع المستندات المطلوبة معتمدة إداريًا.';
+
+  @override
+  String get rejectListingTitle => 'رفض هذا الطلب';
+
+  @override
+  String get rejectionReasonLabel => 'سبب الرفض الذي سيظهر للمالك';
+
+  @override
+  String get listingApprovedMessage => 'تم اعتماد الطلب ونشر الرحلة.';
+
+  @override
+  String get listingRejectedMessage =>
+      'تم رفض الطلب، ويمكن للمالك تعديله وإرساله مرة أخرى.';
+
+  @override
+  String get blockerNotPending =>
+      'لا يمكن البتّ إلا في الطلبات التي تنتظر المراجعة.';
+
+  @override
+  String get blockerDocumentsMissing => 'لم تُرفع بعض المستندات المطلوبة.';
+
+  @override
+  String get blockerDocumentsNotApproved => 'اعتمد جميع المستندات أولًا.';
+
+  @override
+  String get blockerDocumentsFailedChecks =>
+      'بعض المستندات لم تجتز فحص الملف أو التاريخ.';
+
+  @override
+  String get lastReviewTitle => 'آخر قرار';
+
+  @override
+  String get historyTitle => 'سجل المراجعة';
+
+  @override
+  String get historyEmpty => 'لم تُتخذ أي قرارات بعد.';
+
+  @override
+  String get historyWholeListing => 'الطلب كاملًا';
+
+  @override
+  String historyUpload(String document, String date) {
+    return '$document (المرفوعة في $date)';
+  }
+
+  @override
+  String get decisionApproved => 'معتمد';
+
+  @override
+  String get decisionRejected => 'مرفوض';
+
+  @override
+  String get reviewChanged =>
+      'تغيّر هذا العنصر منذ فتحه. أُعيد تحميله؛ يرجى مراجعته مرة أخرى.';
+
+  @override
+  String get reviewNotAvailable => 'هذا الطلب لم يعد بانتظار المراجعة.';
+
+  @override
+  String get reviewFileMissing =>
+      'ملف المستند مفقود. ارفض المستند ليرفعه المالك مرة أخرى.';
+
+  @override
+  String get reviewFileDamaged => 'الملف المحفوظ تالف ولا يمكن فتحه.';
 }

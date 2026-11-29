@@ -6,12 +6,12 @@ government authority.
 """
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
 import psycopg
 from psycopg.rows import class_row
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, Field, computed_field
 
 from app.document_storage import DocumentContentType
 
@@ -25,6 +25,13 @@ REQUIRED_DOCUMENT_TYPES: tuple[DocumentType, ...] = ("owner_id", "captain_licens
 # A document counts towards submission once it has a file and has not been refused; refused ones must be replaced.
 USABLE = "d.storage_key IS NOT NULL AND d.validation_status IN ('pending_review', 'approved')"
 
+# Saudi Arabia uses UTC+03:00 all year. Expiry dates are compared with the local date there.
+SAUDI_TIME = timezone(timedelta(hours=3))
+
+
+def saudi_today() -> date:
+    return datetime.now(SAUDI_TIME).date()
+
 
 class OwnerDocument(BaseModel):
     """What the owner sees about their document. The storage key and reviewer are never included."""
@@ -35,6 +42,7 @@ class OwnerDocument(BaseModel):
     size_bytes: int | None
     expiry_date: date | None
     validation_status: ValidationStatus
+    review_note: str | None = Field(description="The administrator's note, for example why the file was rejected.")
     uploaded_at: datetime
     reviewed_at: datetime | None
 
@@ -60,7 +68,8 @@ class FileLocation:
 
 
 DOCUMENT_COLUMNS = """
-    document_type, file_name, content_type, size_bytes, expiry_date, validation_status, uploaded_at, reviewed_at
+    document_type, file_name, content_type, size_bytes, expiry_date, validation_status, review_note, uploaded_at,
+    reviewed_at
 """
 
 
@@ -129,7 +138,7 @@ def save_document(
                 SET expiry_date = %(expiry_date)s, storage_key = %(storage_key)s, file_name = %(file_name)s,
                     content_type = %(content_type)s, size_bytes = %(size_bytes)s,
                     validation_status = 'pending_review', reviewed_by_admin_id = NULL, reviewed_at = NULL,
-                    uploaded_at = now()
+                    review_note = NULL, uploaded_at = now()
                 WHERE document_id = %(document_id)s
                 RETURNING {DOCUMENT_COLUMNS}
                 """,

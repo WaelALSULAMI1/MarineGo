@@ -56,7 +56,14 @@ uvicorn app.main:app --reload
 | `PUT /owner/listings/{listing_id}/documents/{document_type}` | Upload or replace the document of that type; the request body is the file | `201` new, `200` replaced; `404`; `409`; `413`; `415`; `422`; `503` |
 | `GET /owner/listings/{listing_id}/documents/{document_type}/file` | Download the owner's own document as an attachment | `200`; `404` |
 | `DELETE /owner/listings/{listing_id}/documents/{document_type}` | Delete the document and its file | `204`; `404`; `409` |
-| `GET /admin/summary` | Administrators only: user counts by role and items awaiting review | `200` |
+| `GET /admin/summary` | Administrators only: user counts by role, listings pending, approved and rejected, documents awaiting review | `200` |
+| `GET /admin/listings` | Administrators only: review queue of submitted listings, oldest waiting first; optional `?status=pending_review\|approved\|rejected` and `?documents=awaiting_review\|rejected\|incomplete\|all_approved` | `200` list; `422` for other values |
+| `GET /admin/listings/{listing_id}` | Listing, operator, the four required documents with their checks, latest decision, review history and `approval_blockers` | `200`; `404` for drafts, archived, showcase or unknown listings |
+| `GET /admin/listings/{listing_id}/documents/{document_type}` | One document with its checks | `200`; `404` |
+| `GET /admin/listings/{listing_id}/documents/{document_type}/file` | The document file, as a private attachment | `200`; `404` (also when the stored file is missing); `409` if the stored file is damaged |
+| `POST /admin/listings/{listing_id}/documents/{document_type}/review` | `{"decision": "approved"\|"rejected", "note": …, "expected_version": n}` | `200`; `404`; `409`; `422` |
+| `POST /admin/listings/{listing_id}/approve` | `{"expected_version": n}`: `pending_review` → `approved` | `200`; `404`; `409`; `422` |
+| `POST /admin/listings/{listing_id}/reject` | `{"reason": …, "expected_version": n}`: `pending_review` → `rejected` | `200`; `404`; `409`; `422` |
 
 ### Boat owner listings (Issue #6)
 
@@ -73,7 +80,23 @@ uvicorn app.main:app --reload
 - **Checks**: the declared type, the file name extension and the file's own bytes must agree. PDF needs `%PDF-` at the start and `%%EOF` near the end; JPEG needs the `FF D8 FF` start and `FF D9` end markers; PNG needs its signature, `IHDR` header and `IEND` end chunk. Empty, truncated, renamed and other files are refused with `415` or `422`. Files over `MAX_DOCUMENT_BYTES` (default 5 MB) are refused with `413`; the body is streamed to disk and stops at the limit, so it is never held in memory.
 - **When**: documents can be added, replaced or deleted only while the listing is `draft` or `rejected` and not showcase content (`409` otherwise), the same as editing the listing. A listing under review or approved never changes without a new review: withdraw it, or archive and restore it, first. The status is checked again under a row lock when the upload is saved.
 - **Downloads** require the owner's token and are sent with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` and `Content-Security-Policy: sandbox`. There are no public document URLs. Other owners get `404`.
-- Owners cannot set a document's `validation_status`; only the administrator review of Issue #7 will. The checks above are format checks. Nothing here is an official government verification.
+- Owners cannot set a document's `validation_status`; only the administrator review below can. The checks above are format checks. Nothing here is an official government verification.
+- Owners see the administrator's `review_note` on each document, and the listing's `review_decision`, `review_note` (the rejection reason) and `reviewed_at`. The reviewer's identity is not shown to owners.
+
+### Administrator review (Issue #7)
+
+Administrators review submitted listings by hand in `app/admin_review.py`. Nothing is checked with a government authority and no OCR is used; an approval means **administratively approved**, never "verified" or "authentic".
+
+- **Visible listings**: `pending_review`, `approved` and `rejected`, excluding showcase content. Drafts and archived listings, and their documents, stay private to the owner (`404`).
+- **Rule-based checks** (recomputed on every request, shown per document as `checks` and summarised in `format_checks`):
+  - `file_present`: the stored file exists; `file_type`: its signature still matches the stored content type (catches damaged files); `file_size`: it has the uploaded size and is within `MAX_DOCUMENT_BYTES`.
+  - `expiry_date`: `expired` fails; `expiring_soon` (within `DOCUMENT_EXPIRY_WARNING_DAYS`, default 30, a project choice) and `not_provided` are warnings for the reviewer. No document type requires an expiry date because no project document defines one; add types to `EXPIRY_REQUIRED_TYPES` once the team decides.
+  - ID and licence numbers are not entered or stored anywhere, and their formats are not specified, so no number format is checked.
+- **Document decisions**: only while the listing is `pending_review`. A rejection needs a `note` (5–1000 characters with letters), which the owner sees. An approval is refused (`409`) while any check fails. Sending the same decision again changes nothing.
+- **Listing approval** needs every required document uploaded, administratively approved and without a failing check; `approval_blockers` lists what is still missing. The listing then appears in `GET /trips`. **Rejection** needs a `reason` the owner sees; the owner edits the listing or replaces the rejected documents and submits it again. Replacing a document clears its decision and note (Issue #6 behaviour); approved documents that were not replaced keep their approval.
+- **Concurrency**: every decision locks the listing row in a transaction, as the owner's document changes do, and is checked again under the lock. `documents.version` and `trip_listings.version` increase on every change (database trigger); a decision with an older `expected_version` returns `409`, so a decision taken on an outdated screen, or on a document that was replaced since, never applies.
+- **Audit**: the reviewer (`reviewed_by_admin_id`) and time (`reviewed_at`, database clock) are stored on the document or listing, and every decision is added to `review_events`, which keeps earlier decisions after a document is replaced or a listing is reviewed again. Clients cannot send a reviewer or a time (`422`).
+- **Downloads** use the same private headers as the owner download. Owners, other owners and customers get `403` on every `/admin` route.
 
 ### Document storage
 
@@ -106,6 +129,11 @@ Users sign up and sign in with Firebase Authentication (email and password) in t
   ```
 
   It refuses unknown emails, boat owner accounts and existing administrators.
+
+- **Local administrator test account.** Never commit its password, and only promote an account the team agreed on:
+  1. In the app, sign up with a new email as a **customer** (with the emulator, any test address works; with the real Firebase project, use a team-controlled address and a strong password kept outside Git).
+  2. With `backend/.env` pointing at your local database, run `python -m app.grant_admin that-email@example.com` from `backend/` (with the virtual environment active).
+  3. Sign out and in again, or reload the account screen; the app then opens the review dashboard.
 
 For local development without a Firebase project, use the Firebase Auth Emulator (needs the Firebase CLI and Java). From the repository root:
 
@@ -145,6 +173,7 @@ backend/
 │   ├── users.py       # Profile models and SQL for users, boat owners and administrators
 │   ├── listings.py    # Owner listing validation, lifecycle rules and SQL
 │   ├── documents.py   # Listing document metadata models and SQL
+│   ├── admin_review.py # Administrator review: document checks, queue, decisions and history
 │   ├── document_storage.py # Private file storage and PDF/JPEG/PNG content checks
 │   ├── grant_admin.py # Server-side command that grants the administrator role
 │   └── routers/
@@ -153,7 +182,7 @@ backend/
 │       ├── me.py      # Signed-in user's profile
 │       ├── owner.py   # Boat owner summary and listing management endpoints
 │       ├── documents.py # Listing document upload, download and delete endpoints
-│       └── admin.py   # Administrator endpoints
+│       └── admin.py   # Administrator dashboard, review queue and decision endpoints
 └── tests/
 ```
 

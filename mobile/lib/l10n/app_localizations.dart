@@ -515,7 +515,7 @@ abstract class AppLocalizations {
   /// No description provided for @businessNameLabel.
   ///
   /// In en, this message translates to:
-  /// **'Business name'**
+  /// **'Business'**
   String get businessNameLabel;
 
   /// No description provided for @accountTypeLabel.
@@ -745,12 +745,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Documents awaiting review'**
   String get adminDocumentsPending;
-
-  /// No description provided for @adminToolsComingSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Document review tools will be added in a later release.'**
-  String get adminToolsComingSoon;
 
   /// No description provided for @customerAreaHint.
   ///
@@ -1711,6 +1705,744 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{size} MB'**
   String fileSizeMb(String size);
+
+  /// No description provided for @documentReviewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator note: {note}'**
+  String documentReviewNote(String note);
+
+  /// No description provided for @rejectionReasonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason given by the administrator'**
+  String get rejectionReasonTitle;
+
+  /// No description provided for @previousReviewFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback from the review on {date}'**
+  String previousReviewFeedback(String date);
+
+  /// No description provided for @adminOnlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is for administrators'**
+  String get adminOnlyTitle;
+
+  /// No description provided for @adminOnlyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with an administrator account to review listings.'**
+  String get adminOnlyHint;
+
+  /// No description provided for @adminDashboardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review dashboard'**
+  String get adminDashboardTitle;
+
+  /// No description provided for @openReviewDashboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Open review dashboard'**
+  String get openReviewDashboard;
+
+  /// No description provided for @adminConsoleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Administration'**
+  String get adminConsoleLabel;
+
+  /// No description provided for @navBrowseTrips.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse trips'**
+  String get navBrowseTrips;
+
+  /// No description provided for @adminWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome, {name}'**
+  String adminWelcome(String name);
+
+  /// No description provided for @adminSubtitleDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Here is what needs your attention today.'**
+  String get adminSubtitleDefault;
+
+  /// No description provided for @priorityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests that need your review'**
+  String get priorityTitle;
+
+  /// No description provided for @startReviewing.
+  ///
+  /// In en, this message translates to:
+  /// **'Start review'**
+  String get startReviewing;
+
+  /// No description provided for @nextRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {title}'**
+  String nextRequest(String title);
+
+  /// No description provided for @heroAllClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is waiting for your review right now.'**
+  String get heroAllClear;
+
+  /// No description provided for @pendingLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the waiting requests.'**
+  String get pendingLoadFailed;
+
+  /// No description provided for @chartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listings by status'**
+  String get chartTitle;
+
+  /// No description provided for @chartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a status to filter the review queue. Select it again to show all.'**
+  String get chartHint;
+
+  /// No description provided for @chartTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total listings'**
+  String get chartTotal;
+
+  /// No description provided for @chartEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No listings have been submitted yet.'**
+  String get chartEmpty;
+
+  /// No description provided for @chartPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}%'**
+  String chartPercent(int value);
+
+  /// No description provided for @chartShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get chartShowAll;
+
+  /// No description provided for @chartSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Listings by status: {pending} awaiting review, {approved} published, {rejected} rejected, out of {total}.'**
+  String chartSemantics(int pending, int approved, int rejected, int total);
+
+  /// No description provided for @metricOwnersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered boat owner accounts'**
+  String get metricOwnersHint;
+
+  /// No description provided for @metricCustomersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered customer accounts'**
+  String get metricCustomersHint;
+
+  /// No description provided for @filtersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter requests'**
+  String get filtersTitle;
+
+  /// No description provided for @overviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get overviewTitle;
+
+  /// No description provided for @overviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a number to filter the queue.'**
+  String get overviewHint;
+
+  /// No description provided for @summaryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the overview.'**
+  String get summaryLoadFailed;
+
+  /// No description provided for @reviewDisclaimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic checks cover only the file format and dates. Approval is an administrative decision by MarineGo, not a government verification.'**
+  String get reviewDisclaimer;
+
+  /// No description provided for @adminCountPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests awaiting review'**
+  String get adminCountPending;
+
+  /// No description provided for @adminCountApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Published listings'**
+  String get adminCountApproved;
+
+  /// No description provided for @adminCountRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected listings'**
+  String get adminCountRejected;
+
+  /// No description provided for @adminCountDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents awaiting a decision'**
+  String get adminCountDocuments;
+
+  /// No description provided for @metricDocumentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded by owners and not yet approved or rejected'**
+  String get metricDocumentsHint;
+
+  /// No description provided for @metricApprovedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved and visible to customers'**
+  String get metricApprovedHint;
+
+  /// No description provided for @metricRejectedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned to owners for changes'**
+  String get metricRejectedHint;
+
+  /// No description provided for @reviewQueueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review queue'**
+  String get reviewQueueTitle;
+
+  /// No description provided for @queueResultCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No requests} =1{1 request} other{{count} requests}}'**
+  String queueResultCount(int count);
+
+  /// No description provided for @filterListingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Request status'**
+  String get filterListingStatus;
+
+  /// No description provided for @filterDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get filterDocuments;
+
+  /// No description provided for @filterAwaitingReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting a decision'**
+  String get filterAwaitingReview;
+
+  /// No description provided for @filterRejectedDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get filterRejectedDocuments;
+
+  /// No description provided for @filterIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing'**
+  String get filterIncomplete;
+
+  /// No description provided for @filterAllApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'All approved'**
+  String get filterAllApproved;
+
+  /// No description provided for @loadingQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading requests…'**
+  String get loadingQueue;
+
+  /// No description provided for @queueLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the requests. Please try again.'**
+  String get queueLoadFailed;
+
+  /// No description provided for @queueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No requests match these filters'**
+  String get queueEmpty;
+
+  /// No description provided for @queueEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try another status or show all requests.'**
+  String get queueEmptyHint;
+
+  /// No description provided for @queueAllCaughtUp.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re all caught up'**
+  String get queueAllCaughtUp;
+
+  /// No description provided for @queueAllCaughtUpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'New requests appear here as soon as owners submit them.'**
+  String get queueAllCaughtUpHint;
+
+  /// No description provided for @reviewRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Review request'**
+  String get reviewRequest;
+
+  /// No description provided for @viewRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'View details'**
+  String get viewRequest;
+
+  /// No description provided for @queueDocsApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents approved: {approved} of {total}'**
+  String queueDocsApproved(int approved, int total);
+
+  /// No description provided for @queueDocsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} awaiting'**
+  String queueDocsPending(int count);
+
+  /// No description provided for @queueDocsRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rejected'**
+  String queueDocsRejected(int count);
+
+  /// No description provided for @queueDocsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} missing'**
+  String queueDocsMissing(int count);
+
+  /// No description provided for @submittedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitted {date}'**
+  String submittedOn(String date);
+
+  /// No description provided for @reviewedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed {date}'**
+  String reviewedOn(String date);
+
+  /// No description provided for @loadingReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the request…'**
+  String get loadingReview;
+
+  /// No description provided for @reviewLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this request'**
+  String get reviewLoadFailed;
+
+  /// No description provided for @operatorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Operator'**
+  String get operatorTitle;
+
+  /// No description provided for @ownerNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get ownerNameLabel;
+
+  /// No description provided for @contactNumberLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact number'**
+  String get contactNumberLabel;
+
+  /// No description provided for @tripDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip details'**
+  String get tripDetailsTitle;
+
+  /// No description provided for @requiredDocumentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Required documents'**
+  String get requiredDocumentsTitle;
+
+  /// No description provided for @requiredDocumentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open each document and check it, then approve it or reject it with a reason.'**
+  String get requiredDocumentsHint;
+
+  /// No description provided for @adminDocPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting review'**
+  String get adminDocPending;
+
+  /// No description provided for @adminDocApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Administratively approved'**
+  String get adminDocApproved;
+
+  /// No description provided for @adminDocRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected — waiting for the owner'**
+  String get adminDocRejected;
+
+  /// No description provided for @adminDocFormatInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid file — waiting for the owner'**
+  String get adminDocFormatInvalid;
+
+  /// No description provided for @formatChecksPassed.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic file checks passed'**
+  String get formatChecksPassed;
+
+  /// No description provided for @formatChecksWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'File checks passed with notes'**
+  String get formatChecksWarning;
+
+  /// No description provided for @formatChecksFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic file checks failed'**
+  String get formatChecksFailed;
+
+  /// No description provided for @checkFileStored.
+  ///
+  /// In en, this message translates to:
+  /// **'File stored'**
+  String get checkFileStored;
+
+  /// No description provided for @checkFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'File missing — the owner must upload it again'**
+  String get checkFileMissing;
+
+  /// No description provided for @checkTypeMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Content matches the file type'**
+  String get checkTypeMatches;
+
+  /// No description provided for @checkTypeMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Content does not match the file type — the file may be damaged'**
+  String get checkTypeMismatch;
+
+  /// No description provided for @checkSizeOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Size within the limit'**
+  String get checkSizeOk;
+
+  /// No description provided for @checkSizeMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Size does not match the upload'**
+  String get checkSizeMismatch;
+
+  /// No description provided for @expiryNotProvided.
+  ///
+  /// In en, this message translates to:
+  /// **'No expiry date entered — check the document itself'**
+  String get expiryNotProvided;
+
+  /// No description provided for @expiryRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'An expiry date is required for this document'**
+  String get expiryRequired;
+
+  /// No description provided for @expiryValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String expiryValid(String date);
+
+  /// No description provided for @expiryExpiringSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires soon: {date}'**
+  String expiryExpiringSoon(String date);
+
+  /// No description provided for @expiryExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired on {date}'**
+  String expiryExpired(String date);
+
+  /// No description provided for @reviewedByOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviewed by {name} on {date}'**
+  String reviewedByOn(String name, String date);
+
+  /// No description provided for @actionApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get actionApprove;
+
+  /// No description provided for @actionReject.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get actionReject;
+
+  /// No description provided for @confirmDocumentApproveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve this document?'**
+  String get confirmDocumentApproveTitle;
+
+  /// No description provided for @confirmDocumentApproveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{document} will be marked as administratively approved. This is not a government verification.'**
+  String confirmDocumentApproveBody(String document);
+
+  /// No description provided for @optionalNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note for the owner (optional)'**
+  String get optionalNoteLabel;
+
+  /// No description provided for @rejectDocumentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject {document}'**
+  String rejectDocumentTitle(String document);
+
+  /// No description provided for @rejectionNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What needs to be corrected?'**
+  String get rejectionNoteLabel;
+
+  /// No description provided for @rejectionDialogHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The owner will see this note so they can fix the issue.'**
+  String get rejectionDialogHint;
+
+  /// No description provided for @rejectionNoteRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please explain the reason in at least 5 characters.'**
+  String get rejectionNoteRequired;
+
+  /// No description provided for @documentApprovedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Document approved.'**
+  String get documentApprovedMessage;
+
+  /// No description provided for @documentRejectedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Document rejected. The owner will see your note.'**
+  String get documentRejectedMessage;
+
+  /// No description provided for @decisionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Final decision'**
+  String get decisionTitle;
+
+  /// No description provided for @decisionReady.
+  ///
+  /// In en, this message translates to:
+  /// **'All documents are approved. You can approve and publish this listing.'**
+  String get decisionReady;
+
+  /// No description provided for @decisionBlockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Before you can approve'**
+  String get decisionBlockedTitle;
+
+  /// No description provided for @approveListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve and publish'**
+  String get approveListing;
+
+  /// No description provided for @rejectListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject request'**
+  String get rejectListing;
+
+  /// No description provided for @confirmApproveListingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve and publish this listing?'**
+  String get confirmApproveListingTitle;
+
+  /// No description provided for @confirmApproveListingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Customers will see it in the app. All required documents are administratively approved.'**
+  String get confirmApproveListingBody;
+
+  /// No description provided for @rejectListingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject this request'**
+  String get rejectListingTitle;
+
+  /// No description provided for @rejectionReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason shown to the owner'**
+  String get rejectionReasonLabel;
+
+  /// No description provided for @listingApprovedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Request approved. The trip is now published.'**
+  String get listingApprovedMessage;
+
+  /// No description provided for @listingRejectedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Request rejected. The owner can update it and submit it again.'**
+  String get listingRejectedMessage;
+
+  /// No description provided for @blockerNotPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Only requests waiting for review can be decided.'**
+  String get blockerNotPending;
+
+  /// No description provided for @blockerDocumentsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Some required documents have not been uploaded.'**
+  String get blockerDocumentsMissing;
+
+  /// No description provided for @blockerDocumentsNotApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve every document first.'**
+  String get blockerDocumentsNotApproved;
+
+  /// No description provided for @blockerDocumentsFailedChecks.
+  ///
+  /// In en, this message translates to:
+  /// **'Some documents failed the file or date checks.'**
+  String get blockerDocumentsFailedChecks;
+
+  /// No description provided for @lastReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest decision'**
+  String get lastReviewTitle;
+
+  /// No description provided for @historyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review history'**
+  String get historyTitle;
+
+  /// No description provided for @historyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No decisions have been made yet.'**
+  String get historyEmpty;
+
+  /// No description provided for @historyWholeListing.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole listing'**
+  String get historyWholeListing;
+
+  /// No description provided for @historyUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'{document} (upload of {date})'**
+  String historyUpload(String document, String date);
+
+  /// No description provided for @decisionApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get decisionApproved;
+
+  /// No description provided for @decisionRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get decisionRejected;
+
+  /// No description provided for @reviewChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This item changed since you opened it. It has been reloaded; please review it again.'**
+  String get reviewChanged;
+
+  /// No description provided for @reviewNotAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This request is no longer waiting for review.'**
+  String get reviewNotAvailable;
+
+  /// No description provided for @reviewFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The document file is missing. Reject the document so the owner uploads it again.'**
+  String get reviewFileMissing;
+
+  /// No description provided for @reviewFileDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'The stored file is damaged and cannot be opened.'**
+  String get reviewFileDamaged;
 }
 
 class _AppLocalizationsDelegate

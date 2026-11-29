@@ -70,6 +70,7 @@ class ListingDocument {
         sizeBytes = json['size_bytes'] as int?,
         expiryDate = json['expiry_date'] == null ? null : DateTime.parse(json['expiry_date'] as String),
         status = DocumentReviewStatus.fromApi(json['validation_status'] as String),
+        reviewNote = json['review_note'] as String?,
         uploadedAt = DateTime.parse(json['uploaded_at'] as String),
         hasFile = json['has_file'] as bool;
 
@@ -79,6 +80,9 @@ class ListingDocument {
   final int? sizeBytes;
   final DateTime? expiryDate;
   final DocumentReviewStatus status;
+
+  /// The administrator's note on the current file, for example why it was rejected.
+  final String? reviewNote;
   final DateTime uploadedAt;
   final bool hasFile;
 }

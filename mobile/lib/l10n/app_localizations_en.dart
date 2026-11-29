@@ -267,7 +267,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fullNameLabel => 'Full name';
 
   @override
-  String get businessNameLabel => 'Business name';
+  String get businessNameLabel => 'Business';
 
   @override
   String get accountTypeLabel => 'Account type';
@@ -394,10 +394,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminDocumentsPending => 'Documents awaiting review';
-
-  @override
-  String get adminToolsComingSoon =>
-      'Document review tools will be added in a later release.';
 
   @override
   String get customerAreaHint =>
@@ -972,4 +968,444 @@ class AppLocalizationsEn extends AppLocalizations {
   String fileSizeMb(String size) {
     return '$size MB';
   }
+
+  @override
+  String documentReviewNote(String note) {
+    return 'Administrator note: $note';
+  }
+
+  @override
+  String get rejectionReasonTitle => 'Reason given by the administrator';
+
+  @override
+  String previousReviewFeedback(String date) {
+    return 'Feedback from the review on $date';
+  }
+
+  @override
+  String get adminOnlyTitle => 'This page is for administrators';
+
+  @override
+  String get adminOnlyHint =>
+      'Sign in with an administrator account to review listings.';
+
+  @override
+  String get adminDashboardTitle => 'Review dashboard';
+
+  @override
+  String get openReviewDashboard => 'Open review dashboard';
+
+  @override
+  String get adminConsoleLabel => 'Administration';
+
+  @override
+  String get navBrowseTrips => 'Browse trips';
+
+  @override
+  String adminWelcome(String name) {
+    return 'Welcome, $name';
+  }
+
+  @override
+  String get adminSubtitleDefault => 'Here is what needs your attention today.';
+
+  @override
+  String get priorityTitle => 'Requests that need your review';
+
+  @override
+  String get startReviewing => 'Start review';
+
+  @override
+  String nextRequest(String title) {
+    return 'Next: $title';
+  }
+
+  @override
+  String get heroAllClear => 'Nothing is waiting for your review right now.';
+
+  @override
+  String get pendingLoadFailed => 'Could not load the waiting requests.';
+
+  @override
+  String get chartTitle => 'Listings by status';
+
+  @override
+  String get chartHint =>
+      'Select a status to filter the review queue. Select it again to show all.';
+
+  @override
+  String get chartTotal => 'Total listings';
+
+  @override
+  String get chartEmpty => 'No listings have been submitted yet.';
+
+  @override
+  String chartPercent(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get chartShowAll => 'Show all';
+
+  @override
+  String chartSemantics(int pending, int approved, int rejected, int total) {
+    return 'Listings by status: $pending awaiting review, $approved published, $rejected rejected, out of $total.';
+  }
+
+  @override
+  String get metricOwnersHint => 'Registered boat owner accounts';
+
+  @override
+  String get metricCustomersHint => 'Registered customer accounts';
+
+  @override
+  String get filtersTitle => 'Filter requests';
+
+  @override
+  String get overviewTitle => 'Overview';
+
+  @override
+  String get overviewHint => 'Select a number to filter the queue.';
+
+  @override
+  String get summaryLoadFailed => 'Could not load the overview.';
+
+  @override
+  String get reviewDisclaimer =>
+      'Automatic checks cover only the file format and dates. Approval is an administrative decision by MarineGo, not a government verification.';
+
+  @override
+  String get adminCountPending => 'Requests awaiting review';
+
+  @override
+  String get adminCountApproved => 'Published listings';
+
+  @override
+  String get adminCountRejected => 'Rejected listings';
+
+  @override
+  String get adminCountDocuments => 'Documents awaiting a decision';
+
+  @override
+  String get metricDocumentsHint =>
+      'Uploaded by owners and not yet approved or rejected';
+
+  @override
+  String get metricApprovedHint => 'Approved and visible to customers';
+
+  @override
+  String get metricRejectedHint => 'Returned to owners for changes';
+
+  @override
+  String get reviewQueueTitle => 'Review queue';
+
+  @override
+  String queueResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count requests',
+      one: '1 request',
+      zero: 'No requests',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get filterListingStatus => 'Request status';
+
+  @override
+  String get filterDocuments => 'Documents';
+
+  @override
+  String get filterAwaitingReview => 'Awaiting a decision';
+
+  @override
+  String get filterRejectedDocuments => 'Rejected';
+
+  @override
+  String get filterIncomplete => 'Missing';
+
+  @override
+  String get filterAllApproved => 'All approved';
+
+  @override
+  String get loadingQueue => 'Loading requests…';
+
+  @override
+  String get queueLoadFailed =>
+      'Could not load the requests. Please try again.';
+
+  @override
+  String get queueEmpty => 'No requests match these filters';
+
+  @override
+  String get queueEmptyHint => 'Try another status or show all requests.';
+
+  @override
+  String get queueAllCaughtUp => 'You\'re all caught up';
+
+  @override
+  String get queueAllCaughtUpHint =>
+      'New requests appear here as soon as owners submit them.';
+
+  @override
+  String get reviewRequest => 'Review request';
+
+  @override
+  String get viewRequest => 'View details';
+
+  @override
+  String queueDocsApproved(int approved, int total) {
+    return 'Documents approved: $approved of $total';
+  }
+
+  @override
+  String queueDocsPending(int count) {
+    return '$count awaiting';
+  }
+
+  @override
+  String queueDocsRejected(int count) {
+    return '$count rejected';
+  }
+
+  @override
+  String queueDocsMissing(int count) {
+    return '$count missing';
+  }
+
+  @override
+  String submittedOn(String date) {
+    return 'Submitted $date';
+  }
+
+  @override
+  String reviewedOn(String date) {
+    return 'Reviewed $date';
+  }
+
+  @override
+  String get loadingReview => 'Loading the request…';
+
+  @override
+  String get reviewLoadFailed => 'Could not load this request';
+
+  @override
+  String get operatorTitle => 'Operator';
+
+  @override
+  String get ownerNameLabel => 'Owner';
+
+  @override
+  String get contactNumberLabel => 'Contact number';
+
+  @override
+  String get tripDetailsTitle => 'Trip details';
+
+  @override
+  String get requiredDocumentsTitle => 'Required documents';
+
+  @override
+  String get requiredDocumentsHint =>
+      'Open each document and check it, then approve it or reject it with a reason.';
+
+  @override
+  String get adminDocPending => 'Awaiting review';
+
+  @override
+  String get adminDocApproved => 'Administratively approved';
+
+  @override
+  String get adminDocRejected => 'Rejected — waiting for the owner';
+
+  @override
+  String get adminDocFormatInvalid => 'Invalid file — waiting for the owner';
+
+  @override
+  String get formatChecksPassed => 'Automatic file checks passed';
+
+  @override
+  String get formatChecksWarning => 'File checks passed with notes';
+
+  @override
+  String get formatChecksFailed => 'Automatic file checks failed';
+
+  @override
+  String get checkFileStored => 'File stored';
+
+  @override
+  String get checkFileMissing =>
+      'File missing — the owner must upload it again';
+
+  @override
+  String get checkTypeMatches => 'Content matches the file type';
+
+  @override
+  String get checkTypeMismatch =>
+      'Content does not match the file type — the file may be damaged';
+
+  @override
+  String get checkSizeOk => 'Size within the limit';
+
+  @override
+  String get checkSizeMismatch => 'Size does not match the upload';
+
+  @override
+  String get expiryNotProvided =>
+      'No expiry date entered — check the document itself';
+
+  @override
+  String get expiryRequired => 'An expiry date is required for this document';
+
+  @override
+  String expiryValid(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String expiryExpiringSoon(String date) {
+    return 'Expires soon: $date';
+  }
+
+  @override
+  String expiryExpired(String date) {
+    return 'Expired on $date';
+  }
+
+  @override
+  String reviewedByOn(String name, String date) {
+    return 'Reviewed by $name on $date';
+  }
+
+  @override
+  String get actionApprove => 'Approve';
+
+  @override
+  String get actionReject => 'Reject';
+
+  @override
+  String get confirmDocumentApproveTitle => 'Approve this document?';
+
+  @override
+  String confirmDocumentApproveBody(String document) {
+    return '$document will be marked as administratively approved. This is not a government verification.';
+  }
+
+  @override
+  String get optionalNoteLabel => 'Note for the owner (optional)';
+
+  @override
+  String rejectDocumentTitle(String document) {
+    return 'Reject $document';
+  }
+
+  @override
+  String get rejectionNoteLabel => 'What needs to be corrected?';
+
+  @override
+  String get rejectionDialogHint =>
+      'The owner will see this note so they can fix the issue.';
+
+  @override
+  String get rejectionNoteRequired =>
+      'Please explain the reason in at least 5 characters.';
+
+  @override
+  String get documentApprovedMessage => 'Document approved.';
+
+  @override
+  String get documentRejectedMessage =>
+      'Document rejected. The owner will see your note.';
+
+  @override
+  String get decisionTitle => 'Final decision';
+
+  @override
+  String get decisionReady =>
+      'All documents are approved. You can approve and publish this listing.';
+
+  @override
+  String get decisionBlockedTitle => 'Before you can approve';
+
+  @override
+  String get approveListing => 'Approve and publish';
+
+  @override
+  String get rejectListing => 'Reject request';
+
+  @override
+  String get confirmApproveListingTitle => 'Approve and publish this listing?';
+
+  @override
+  String get confirmApproveListingBody =>
+      'Customers will see it in the app. All required documents are administratively approved.';
+
+  @override
+  String get rejectListingTitle => 'Reject this request';
+
+  @override
+  String get rejectionReasonLabel => 'Reason shown to the owner';
+
+  @override
+  String get listingApprovedMessage =>
+      'Request approved. The trip is now published.';
+
+  @override
+  String get listingRejectedMessage =>
+      'Request rejected. The owner can update it and submit it again.';
+
+  @override
+  String get blockerNotPending =>
+      'Only requests waiting for review can be decided.';
+
+  @override
+  String get blockerDocumentsMissing =>
+      'Some required documents have not been uploaded.';
+
+  @override
+  String get blockerDocumentsNotApproved => 'Approve every document first.';
+
+  @override
+  String get blockerDocumentsFailedChecks =>
+      'Some documents failed the file or date checks.';
+
+  @override
+  String get lastReviewTitle => 'Latest decision';
+
+  @override
+  String get historyTitle => 'Review history';
+
+  @override
+  String get historyEmpty => 'No decisions have been made yet.';
+
+  @override
+  String get historyWholeListing => 'Whole listing';
+
+  @override
+  String historyUpload(String document, String date) {
+    return '$document (upload of $date)';
+  }
+
+  @override
+  String get decisionApproved => 'Approved';
+
+  @override
+  String get decisionRejected => 'Rejected';
+
+  @override
+  String get reviewChanged =>
+      'This item changed since you opened it. It has been reloaded; please review it again.';
+
+  @override
+  String get reviewNotAvailable =>
+      'This request is no longer waiting for review.';
+
+  @override
+  String get reviewFileMissing =>
+      'The document file is missing. Reject the document so the owner uploads it again.';
+
+  @override
+  String get reviewFileDamaged =>
+      'The stored file is damaged and cannot be opened.';
 }

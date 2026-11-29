@@ -291,7 +291,9 @@ class FakeBackend {
 
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
-    if (!['/me', '/owner/summary', '/admin/summary'].contains(path) && !path.startsWith('/owner/listings')) {
+    if (!['/me', '/owner/summary', '/admin/summary'].contains(path) &&
+        !path.startsWith('/owner/listings') &&
+        !path.startsWith('/admin/listings')) {
       return tripRoutes(request);
     }
     await responseGate?.future;
@@ -330,6 +332,11 @@ class FakeBackend {
           ? _listingRoutes(request)
           : jsonResponse({'detail': 'You do not have permission for this action'}, 403);
     }
+    if (path.startsWith('/admin/listings')) {
+      return current['role'] == 'administrator'
+          ? _reviewRoutes(request)
+          : jsonResponse({'detail': 'You do not have permission for this action'}, 403);
+    }
     return switch (path) {
       '/me' => jsonResponse({...current, 'email_verified': current['email_verified'] == true || emailVerified}),
       '/owner/summary' when current['role'] == 'boat_owner' => jsonResponse({
@@ -337,11 +344,8 @@ class FakeBackend {
           'verified_operator': false,
           'listing_counts': {'draft': 1, 'pending_review': 2, 'approved': 0, 'rejected': 0, 'archived': 0},
         }),
-      '/admin/summary' when current['role'] == 'administrator' => jsonResponse({
-          'users_by_role': {'customer': 7, 'boat_owner': 3, 'administrator': 1},
-          'listings_pending_review': 4,
-          'documents_pending_review': 5,
-        }),
+      '/admin/summary' when current['role'] == 'administrator' =>
+        summaryStatus == null ? jsonResponse(adminSummary) : jsonResponse({'detail': 'error'}, summaryStatus!),
       _ => jsonResponse({'detail': 'You do not have permission for this action'}, 403),
     };
   }
@@ -455,6 +459,255 @@ class FakeBackend {
     ownerListings[index] = withMissingDocuments(listing, missing..remove(type));
     return jsonResponse(documents[type]!, replaced ? 200 : 201);
   }
+
+  /// The review queue, as `GET /admin/listings` returns it.
+  final reviewQueue = <Map<String, dynamic>>[];
+
+  /// The counts `GET /admin/summary` returns, and an optional error status for it.
+  Map<String, dynamic> adminSummary = {
+    'users_by_role': {'customer': 7, 'boat_owner': 3, 'administrator': 1},
+    'listings_pending_review': 4,
+    'listings_approved': 6,
+    'listings_rejected': 2,
+    'documents_pending_review': 5,
+  };
+  int? summaryStatus;
+
+  /// Listing details for administrators, by ID.
+  final reviewListings = <int, Map<String, dynamic>>{};
+
+  /// Document files for administrators, by "listingId/type".
+  final reviewFiles = <String, Uint8List>{};
+
+  /// Every administrator request as "METHOD /path?query", and the bodies of the decisions.
+  final reviewRequests = <String>[];
+  final reviewBodies = <Map<String, dynamic>>[];
+
+  /// Error status and detail for `GET /admin/listings` only.
+  int? queueStatus;
+
+  /// Makes the next decision fail with this status and detail, as when another administrator acted first.
+  int? decisionStatus;
+  String? decisionDetail;
+
+  /// Mirrors backend/app/routers/admin.py and the version and approval rules of backend/app/admin_review.py.
+  http.Response _reviewRoutes(http.Request request) {
+    final segments = request.url.pathSegments;
+    reviewRequests.add('${request.method} ${request.url.path}${request.url.hasQuery ? '?${request.url.query}' : ''}');
+    if (segments.length == 2) {
+      if (queueStatus != null) {
+        return jsonResponse({'detail': 'error'}, queueStatus!);
+      }
+      // Filters and order as in backend/app/admin_review.py: waiting listings first, oldest submission first.
+      final status = request.url.queryParameters['status'];
+      final documents = request.url.queryParameters['documents'];
+      bool matchesDocuments(Map<String, dynamic> item) => switch (documents) {
+            null => true,
+            'awaiting_review' => (item['documents_pending_review'] as int) > 0,
+            'rejected' => (item['documents_rejected'] as int) > 0,
+            'incomplete' => (item['documents_missing'] as int) > 0,
+            'all_approved' => item['documents_approved'] == allDocumentTypes.length,
+            _ => throw ArgumentError(documents),
+          };
+      final items = [
+        for (final item in reviewQueue)
+          if ((status == null || item['status'] == status) && matchesDocuments(item)) item,
+      ];
+      int pendingFirst(Map<String, dynamic> item) => item['status'] == 'pending_review' ? 0 : 1;
+      items.sort((a, b) {
+        final byStatus = pendingFirst(a).compareTo(pendingFirst(b));
+        if (byStatus != 0 || pendingFirst(a) != 0) {
+          return byStatus;
+        }
+        return (a['submitted_at'] as String).compareTo(b['submitted_at'] as String);
+      });
+      return jsonResponse(items);
+    }
+    final id = int.parse(segments[2]);
+    final listing = reviewListings[id];
+    if (listing == null) {
+      return jsonResponse({'detail': 'Listing not found'}, 404);
+    }
+    if (request.method == 'GET' && segments.length == 6) {
+      final bytes = reviewFiles['$id/${segments[4]}'];
+      return bytes == null
+          ? jsonResponse({'detail': 'Document not found'}, 404)
+          : http.Response.bytes(bytes, 200, headers: {'content-type': 'application/octet-stream'});
+    }
+    if (request.method == 'GET') {
+      return jsonResponse(listing);
+    }
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    reviewBodies.add(body);
+    if (decisionStatus != null) {
+      final status = decisionStatus!;
+      decisionStatus = null;
+      return jsonResponse({'detail': decisionDetail ?? 'error'}, status);
+    }
+    final documents = (listing['documents'] as List).cast<Map<String, dynamic>>();
+    if (segments.length == 6) {
+      final index = documents.indexWhere((document) => document['document_type'] == segments[4]);
+      final document = documents[index];
+      if (document['version'] != body['expected_version']) {
+        return jsonResponse({'detail': 'The document changed since you opened it; reload it and review it again'}, 409);
+      }
+      documents[index] = {
+        ...document,
+        'validation_status': body['decision'],
+        'review_note': body['note'],
+        'reviewer_name': 'Sara Test',
+        'reviewed_at': '2026-11-24T10:00:00Z',
+        'version': (document['version'] as int) + 1,
+      };
+      reviewListings[id] = adminListingJson(id: id, status: listing['status'] as String, documents: documents);
+      return jsonResponse(documents[index]);
+    }
+    if (listing['version'] != body['expected_version']) {
+      return jsonResponse({'detail': 'The listing changed since you opened it; reload it and review it again'}, 409);
+    }
+    final approve = segments[3] == 'approve';
+    if (approve && (listing['approval_blockers'] as List).isNotEmpty) {
+      return jsonResponse(
+        {'detail': 'Every required document must be uploaded, approved and pass the file and date checks'},
+        409,
+      );
+    }
+    final decided = adminListingJson(
+      id: id,
+      status: approve ? 'approved' : 'rejected',
+      documents: documents,
+      version: (listing['version'] as int) + 1,
+      lastReview: {
+        'decision': approve ? 'approved' : 'rejected',
+        'note': body['reason'],
+        'reviewed_at': '2026-11-24T10:00:00Z',
+        'reviewer_name': 'Sara Test',
+      },
+    );
+    reviewListings[id] = decided;
+    return jsonResponse(decided);
+  }
+}
+
+Map<String, dynamic> adminDocumentJson({
+  String type = 'owner_id',
+  String? status = 'pending_review',
+  String contentType = 'application/pdf',
+  String fileName = 'scan.pdf',
+  int version = 1,
+  String expiryState = 'valid',
+  String? expiryDate = '2027-12-31',
+  String formatChecks = 'passed',
+  String? reviewNote,
+}) {
+  final hasFile = status != null;
+  return {
+    'document_type': type,
+    'has_file': hasFile,
+    'file_name': hasFile ? fileName : null,
+    'content_type': hasFile ? contentType : null,
+    'size_bytes': hasFile ? 245760 : null,
+    'expiry_date': hasFile ? expiryDate : null,
+    'validation_status': status,
+    'review_note': reviewNote,
+    'uploaded_at': hasFile ? '2026-11-22T09:15:00Z' : null,
+    'reviewed_at': null,
+    'reviewer_name': null,
+    'version': hasFile ? version : null,
+    'expiry_state': hasFile ? expiryState : 'not_provided',
+    'checks': [
+      {'code': 'file_present', 'result': hasFile ? 'passed' : 'failed'},
+      if (hasFile) ...[
+        {'code': 'file_type', 'result': formatChecks == 'failed' && expiryState != 'expired' ? 'failed' : 'passed'},
+        {'code': 'file_size', 'result': 'passed'},
+        {
+          'code': 'expiry_date',
+          'result': switch (expiryState) {
+            'expired' => 'failed',
+            'valid' => 'passed',
+            _ => 'warning',
+          },
+        },
+      ],
+    ],
+    'format_checks': hasFile ? formatChecks : 'failed',
+  };
+}
+
+/// The approval rules of backend/app/admin_review.py.
+List<String> approvalBlockers(String status, List<Map<String, dynamic>> documents) {
+  final uploaded = documents.where((document) => document['has_file'] == true);
+  return [
+    if (status != 'pending_review') 'not_pending',
+    if (documents.any((document) => document['has_file'] != true)) 'documents_missing',
+    if (uploaded.any((document) => document['validation_status'] != 'approved')) 'documents_not_approved',
+    if (uploaded.any((document) => document['format_checks'] == 'failed')) 'documents_failed_checks',
+  ];
+}
+
+Map<String, dynamic> adminListingJson({
+  int id = 1,
+  String title = 'رحلة غروب عائلية',
+  String status = 'pending_review',
+  List<Map<String, dynamic>>? documents,
+  int version = 3,
+  Map<String, dynamic>? lastReview,
+  List<Map<String, dynamic>> history = const [],
+}) {
+  final docs = documents ?? [for (final type in allDocumentTypes) adminDocumentJson(type: type)];
+  final owner = ownerListingJson(id: id, title: title, status: status);
+  return {
+    for (final key in [
+      'id', 'title', 'title_en', 'description', 'description_en', 'boat_details', 'trip_type', 'booking_type',
+      'price_sar', 'capacity', 'marina_name', 'marina_name_en', 'marina_maps_url', 'start_time', 'end_time',
+      'duration_minutes', 'cover_image', 'status', 'created_at', 'updated_at',
+    ])
+      key: owner[key],
+    'version': version,
+    'submitted_at': '2026-11-23T08:00:00Z',
+    'operator': {
+      'business_name': 'قوارب البحر الأحمر',
+      'business_name_en': 'Red Sea Boats',
+      'owner_name': 'Omar Owner',
+      'contact_number': '+966500000000',
+    },
+    'last_review': lastReview,
+    'documents': docs,
+    'history': history,
+    'approval_blockers': approvalBlockers(status, docs),
+  };
+}
+
+Map<String, dynamic> queueItemJson({
+  int id = 1,
+  String title = 'رحلة غروب عائلية',
+  String? titleEn = 'Family sunset cruise',
+  String status = 'pending_review',
+  int approved = 1,
+  int pending = 3,
+  int rejected = 0,
+  int missing = 0,
+  String submittedAt = '2026-11-23T08:00:00Z',
+}) {
+  return {
+    'id': id,
+    'title': title,
+    'title_en': titleEn,
+    'trip_type': 'leisure_cruise',
+    'marina_name': 'مرسى أبحر، جدة',
+    'marina_name_en': 'Obhur Marina, Jeddah',
+    'status': status,
+    'business_name': 'قوارب البحر الأحمر',
+    'business_name_en': 'Red Sea Boats',
+    'owner_name': 'Omar Owner',
+    'submitted_at': submittedAt,
+    'updated_at': submittedAt,
+    'reviewed_at': status == 'pending_review' ? null : '2026-11-24T10:00:00Z',
+    'documents_approved': approved,
+    'documents_pending_review': pending,
+    'documents_rejected': rejected,
+    'documents_missing': missing,
+  };
 }
 
 const allDocumentTypes = ['owner_id', 'captain_license', 'boat_license', 'boat_registration'];

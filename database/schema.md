@@ -1,6 +1,6 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql) and listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) and the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql).
 
 ## Listing details (migration 0002)
 
@@ -55,6 +55,20 @@ The four columns are either all set or all `NULL` (demo seed rows have no file).
 
 A listing can be submitted for review only when every type in `REQUIRED_DOCUMENT_TYPES` (currently all four) has a file whose status is `pending_review` or `approved`. Documents can change only while the listing is `draft` or `rejected`. The administrator decision itself belongs to Issue #7, and it is a manual review, not a government verification.
 
+## Administrator review (migration 0005, Issue #7)
+
+Administrators approve or reject documents and listings through `/admin/listings` (see [backend/README.md](../backend/README.md#administrator-review-issue-7)). Migration 0005 only adds columns, a table, triggers and indexes; no existing value is changed except `submitted_at`, which is filled from `updated_at` for listings already waiting for review.
+
+| Column or table | Purpose |
+|---|---|
+| `documents.review_note` | The administrator's note on the current file (1–1000 characters). A replacement upload clears it. |
+| `documents.version`, `trip_listings.version` | Start at 1 and increase on every `UPDATE` (`bump_version` trigger). The API refuses a decision sent with an older version, so stale screens and replaced documents are detected. |
+| `trip_listings.submitted_at` | Last time the owner submitted the listing; orders the review queue. |
+| `trip_listings.review_decision`, `review_note`, `reviewed_by_admin_id`, `reviewed_at` | Latest decision on the listing. All set together; kept after the owner edits or resubmits, so the owner still sees the last rejection reason. |
+| `review_events` | One row per administrator decision on a listing (`document_type` `NULL`) or a document (with the `document_uploaded_at` of the reviewed file). Rows are only inserted. Deleted with their listing, which the API allows only for drafts. |
+
+The database requires a note for every rejection: `documents_rejection_explained` (added `NOT VALID`, so it is enforced for new and changed rows without failing on hand-edited old rows), `trip_listings_rejection_explained` and `review_events_rejection_explained`. Only an administrator, through the API, sets `approved` or `rejected`; the database cannot tell roles apart, so this rule stays in `backend/app/admin_review.py`.
+
 ## Accounts and roles (Issue #5)
 
 No migration was needed. Each Firebase account maps to one `users` row through the unique `firebase_uid`; the email comes from the verified Firebase token. `users.role` decides access. A boat owner also has a `boat_owners` row (business name), and an administrator an `administrators` row; the composite foreign keys keep these consistent with `users.role`. No passwords are stored.
@@ -67,7 +81,7 @@ A boat owner counts as a *verified operator* once an administrator has approved 
 |---|---|---|
 | USER | `users` | Parent of every role table and of bookings, passenger submissions, reviews and notifications |
 | BOAT_OWNER | `boat_owners` | One per `users` row with role `boat_owner`; owns many `trip_listings` |
-| ADMINISTRATOR | `administrators` | One per `users` row with role `administrator`; reviews many `documents` |
+| ADMINISTRATOR | `administrators` | One per `users` row with role `administrator`; reviews many `documents` and `trip_listings`, recorded in `review_events` |
 | TRIP_LISTING | `trip_listings` | Belongs to one boat owner; has many `documents` and `bookings` |
 | BOOKING | `bookings` | Made by one user for one listing; has passengers, weather checks, one mock payment and reviews |
 | PASSENGER_INFO | `passenger_info` | Belongs to one booking; records which user submitted it |

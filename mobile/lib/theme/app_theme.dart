@@ -12,6 +12,18 @@ abstract final class AppColors {
   static const outline = Color(0xFFE0E6EE);
   static const muted = Color(0xFF5A6B85);
   static const error = Color(0xFFC62828);
+
+  /// Ocean teal: the accent for primary actions and highlights on management screens.
+  static const teal = Color(0xFF0E7C86);
+  static const tealSoft = Color(0xFFE3F3F4);
+  static const success = Color(0xFF0B7A5B);
+  static const successSoft = Color(0xFFE5F4EE);
+  static const errorSoft = Color(0xFFFCEBEB);
+  static const goldSoft = Color(0xFFFFF4E0);
+
+  /// A quiet surface for grouped details inside a card.
+  static const surfaceMuted = Color(0xFFF2F6FA);
+  static const ink = Color(0xFF14233A);
 }
 
 abstract final class AppSpacing {
@@ -20,6 +32,14 @@ abstract final class AppSpacing {
   static const double md = 16;
   static const double lg = 24;
   static const double xl = 32;
+  static const double xxl = 48;
+}
+
+abstract final class AppRadius {
+  static const double sm = 10;
+  static const double md = 14;
+  static const double lg = 20;
+  static const double pill = 999;
 }
 
 ThemeData buildAppTheme() {

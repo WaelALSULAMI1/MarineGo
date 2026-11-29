@@ -63,9 +63,13 @@ class AdminSummary {
   AdminSummary.fromJson(Map<String, dynamic> json)
       : usersByRole = (json['users_by_role'] as Map<String, dynamic>).cast<String, int>(),
         listingsPendingReview = json['listings_pending_review'] as int,
+        listingsApproved = json['listings_approved'] as int,
+        listingsRejected = json['listings_rejected'] as int,
         documentsPendingReview = json['documents_pending_review'] as int;
 
   final Map<String, int> usersByRole;
   final int listingsPendingReview;
+  final int listingsApproved;
+  final int listingsRejected;
   final int documentsPendingReview;
 }

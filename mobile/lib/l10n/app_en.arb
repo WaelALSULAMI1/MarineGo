@@ -160,7 +160,6 @@
   "adminAdministrators": "Administrators",
   "adminListingsPending": "Listings awaiting review",
   "adminDocumentsPending": "Documents awaiting review",
-  "adminToolsComingSoon": "Document review tools will be added in a later release.",
   "customerAreaHint": "Trip booking will be available in a later release.",
   "sectionLoadFailed": "Could not load this section.",
   "errorRequired": "This field is required",
@@ -406,5 +405,235 @@
     "placeholders": {
       "size": {"type": "String"}
     }
-  }
+  },
+  "documentReviewNote": "Administrator note: {note}",
+  "@documentReviewNote": {
+    "placeholders": {
+      "note": {"type": "String"}
+    }
+  },
+  "rejectionReasonTitle": "Reason given by the administrator",
+  "previousReviewFeedback": "Feedback from the review on {date}",
+  "@previousReviewFeedback": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "adminOnlyTitle": "This page is for administrators",
+  "adminOnlyHint": "Sign in with an administrator account to review listings.",
+  "adminDashboardTitle": "Review dashboard",
+  "openReviewDashboard": "Open review dashboard",
+  "adminConsoleLabel": "Administration",
+  "navBrowseTrips": "Browse trips",
+  "adminWelcome": "Welcome, {name}",
+  "@adminWelcome": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "adminSubtitleDefault": "Here is what needs your attention today.",
+  "priorityTitle": "Requests that need your review",
+  "startReviewing": "Start review",
+  "nextRequest": "Next: {title}",
+  "@nextRequest": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "heroAllClear": "Nothing is waiting for your review right now.",
+  "pendingLoadFailed": "Could not load the waiting requests.",
+  "chartTitle": "Listings by status",
+  "chartHint": "Select a status to filter the review queue. Select it again to show all.",
+  "chartTotal": "Total listings",
+  "chartEmpty": "No listings have been submitted yet.",
+  "chartPercent": "{value}%",
+  "@chartPercent": {
+    "placeholders": {
+      "value": {"type": "int"}
+    }
+  },
+  "chartShowAll": "Show all",
+  "chartSemantics": "Listings by status: {pending} awaiting review, {approved} published, {rejected} rejected, out of {total}.",
+  "@chartSemantics": {
+    "placeholders": {
+      "pending": {"type": "int"},
+      "approved": {"type": "int"},
+      "rejected": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "metricOwnersHint": "Registered boat owner accounts",
+  "metricCustomersHint": "Registered customer accounts",
+  "filtersTitle": "Filter requests",
+  "overviewTitle": "Overview",
+  "overviewHint": "Select a number to filter the queue.",
+  "summaryLoadFailed": "Could not load the overview.",
+  "reviewDisclaimer": "Automatic checks cover only the file format and dates. Approval is an administrative decision by MarineGo, not a government verification.",
+  "adminCountPending": "Requests awaiting review",
+  "adminCountApproved": "Published listings",
+  "adminCountRejected": "Rejected listings",
+  "adminCountDocuments": "Documents awaiting a decision",
+  "metricDocumentsHint": "Uploaded by owners and not yet approved or rejected",
+  "metricApprovedHint": "Approved and visible to customers",
+  "metricRejectedHint": "Returned to owners for changes",
+  "reviewQueueTitle": "Review queue",
+  "queueResultCount": "{count, plural, =0{No requests} =1{1 request} other{{count} requests}}",
+  "@queueResultCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "filterListingStatus": "Request status",
+  "filterDocuments": "Documents",
+  "filterAwaitingReview": "Awaiting a decision",
+  "filterRejectedDocuments": "Rejected",
+  "filterIncomplete": "Missing",
+  "filterAllApproved": "All approved",
+  "loadingQueue": "Loading requests…",
+  "queueLoadFailed": "Could not load the requests. Please try again.",
+  "queueEmpty": "No requests match these filters",
+  "queueEmptyHint": "Try another status or show all requests.",
+  "queueAllCaughtUp": "You're all caught up",
+  "queueAllCaughtUpHint": "New requests appear here as soon as owners submit them.",
+  "reviewRequest": "Review request",
+  "viewRequest": "View details",
+  "queueDocsApproved": "Documents approved: {approved} of {total}",
+  "@queueDocsApproved": {
+    "placeholders": {
+      "approved": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "queueDocsPending": "{count} awaiting",
+  "@queueDocsPending": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "queueDocsRejected": "{count} rejected",
+  "@queueDocsRejected": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "queueDocsMissing": "{count} missing",
+  "@queueDocsMissing": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "submittedOn": "Submitted {date}",
+  "@submittedOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "reviewedOn": "Reviewed {date}",
+  "@reviewedOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "loadingReview": "Loading the request…",
+  "reviewLoadFailed": "Could not load this request",
+  "operatorTitle": "Operator",
+  "ownerNameLabel": "Owner",
+  "businessNameLabel": "Business",
+  "contactNumberLabel": "Contact number",
+  "tripDetailsTitle": "Trip details",
+  "requiredDocumentsTitle": "Required documents",
+  "requiredDocumentsHint": "Open each document and check it, then approve it or reject it with a reason.",
+  "adminDocPending": "Awaiting review",
+  "adminDocApproved": "Administratively approved",
+  "adminDocRejected": "Rejected — waiting for the owner",
+  "adminDocFormatInvalid": "Invalid file — waiting for the owner",
+  "formatChecksPassed": "Automatic file checks passed",
+  "formatChecksWarning": "File checks passed with notes",
+  "formatChecksFailed": "Automatic file checks failed",
+  "checkFileStored": "File stored",
+  "checkFileMissing": "File missing — the owner must upload it again",
+  "checkTypeMatches": "Content matches the file type",
+  "checkTypeMismatch": "Content does not match the file type — the file may be damaged",
+  "checkSizeOk": "Size within the limit",
+  "checkSizeMismatch": "Size does not match the upload",
+  "expiryNotProvided": "No expiry date entered — check the document itself",
+  "expiryRequired": "An expiry date is required for this document",
+  "expiryValid": "Valid until {date}",
+  "@expiryValid": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "expiryExpiringSoon": "Expires soon: {date}",
+  "@expiryExpiringSoon": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "expiryExpired": "Expired on {date}",
+  "@expiryExpired": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "reviewedByOn": "Reviewed by {name} on {date}",
+  "@reviewedByOn": {
+    "placeholders": {
+      "name": {"type": "String"},
+      "date": {"type": "String"}
+    }
+  },
+  "actionApprove": "Approve",
+  "actionReject": "Reject",
+  "confirmDocumentApproveTitle": "Approve this document?",
+  "confirmDocumentApproveBody": "{document} will be marked as administratively approved. This is not a government verification.",
+  "@confirmDocumentApproveBody": {
+    "placeholders": {
+      "document": {"type": "String"}
+    }
+  },
+  "optionalNoteLabel": "Note for the owner (optional)",
+  "rejectDocumentTitle": "Reject {document}",
+  "@rejectDocumentTitle": {
+    "placeholders": {
+      "document": {"type": "String"}
+    }
+  },
+  "rejectionNoteLabel": "What needs to be corrected?",
+  "rejectionDialogHint": "The owner will see this note so they can fix the issue.",
+  "rejectionNoteRequired": "Please explain the reason in at least 5 characters.",
+  "documentApprovedMessage": "Document approved.",
+  "documentRejectedMessage": "Document rejected. The owner will see your note.",
+  "decisionTitle": "Final decision",
+  "decisionReady": "All documents are approved. You can approve and publish this listing.",
+  "decisionBlockedTitle": "Before you can approve",
+  "approveListing": "Approve and publish",
+  "rejectListing": "Reject request",
+  "confirmApproveListingTitle": "Approve and publish this listing?",
+  "confirmApproveListingBody": "Customers will see it in the app. All required documents are administratively approved.",
+  "rejectListingTitle": "Reject this request",
+  "rejectionReasonLabel": "Reason shown to the owner",
+  "listingApprovedMessage": "Request approved. The trip is now published.",
+  "listingRejectedMessage": "Request rejected. The owner can update it and submit it again.",
+  "blockerNotPending": "Only requests waiting for review can be decided.",
+  "blockerDocumentsMissing": "Some required documents have not been uploaded.",
+  "blockerDocumentsNotApproved": "Approve every document first.",
+  "blockerDocumentsFailedChecks": "Some documents failed the file or date checks.",
+  "lastReviewTitle": "Latest decision",
+  "historyTitle": "Review history",
+  "historyEmpty": "No decisions have been made yet.",
+  "historyWholeListing": "Whole listing",
+  "historyUpload": "{document} (upload of {date})",
+  "@historyUpload": {
+    "placeholders": {
+      "document": {"type": "String"},
+      "date": {"type": "String"}
+    }
+  },
+  "decisionApproved": "Approved",
+  "decisionRejected": "Rejected",
+  "reviewChanged": "This item changed since you opened it. It has been reloaded; please review it again.",
+  "reviewNotAvailable": "This request is no longer waiting for review.",
+  "reviewFileMissing": "The document file is missing. Reject the document so the owner uploads it again.",
+  "reviewFileDamaged": "The stored file is damaged and cannot be opened."
 }

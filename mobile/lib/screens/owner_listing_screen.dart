@@ -2,9 +2,9 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
-import '../l10n/formatters.dart';
 import '../l10n/listing_messages.dart';
 import '../models/owner_listing.dart';
+import '../models/user_profile.dart';
 import '../services/api_client.dart';
 import '../services/auth_controller.dart';
 import '../theme/app_theme.dart';
@@ -15,7 +15,8 @@ import '../widgets/language_button.dart';
 import '../widgets/listing_documents_section.dart';
 import '../widgets/listing_status_badge.dart';
 import '../widgets/notice_banner.dart';
-import '../widgets/owner_gate.dart';
+import '../widgets/section_card.dart';
+import '../widgets/role_gate.dart';
 import '../widgets/trip_card.dart';
 import '../widgets/trip_image.dart';
 import 'listing_form_screen.dart';
@@ -161,8 +162,9 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
         title: Text(_listing.localizedTitle(l10n.localeName), overflow: TextOverflow.ellipsis),
         actions: [LanguageButton(onPressed: widget.onToggleLanguage)],
       ),
-      body: OwnerGate(
+      body: RoleGate(
         auth: widget.auth,
+        role: UserRole.boatOwner,
         builder: (context) => ListView(
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
           children: [CenteredContent(child: _content(l10n))],
@@ -203,12 +205,16 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
         ),
       ],
     );
-    final status = _Section(
+    final status = SectionCard(
       title: l10n.listingStatusTitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(listing.status.explanation(l10n)),
+          if (listing.rejectionToAddress != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _ReviewFeedback(listing: listing),
+          ],
           if (listing.isShowcase) ...[
             const SizedBox(height: AppSpacing.sm),
             NoticeBanner(message: l10n.showcaseReadOnly),
@@ -233,11 +239,22 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
         ],
       ),
     );
-    final facts = _Facts(listing: listing);
+    final facts = FactList(
+      facts: tripFacts(
+        l10n,
+        price: listing.priceSar,
+        bookingType: listing.bookingType,
+        capacity: listing.capacity,
+        startTime: listing.startTime,
+        endTime: listing.endTime,
+        durationMinutes: listing.durationMinutes,
+        mapsUrl: listing.marinaMapsUrl,
+      ),
+    );
     final description = listing.description;
     final about = description == null
         ? null
-        : _Section(
+        : SectionCard(
             title: l10n.aboutTrip,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,7 +270,7 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
           );
     final boat = listing.boatDetails == null
         ? null
-        : _Section(title: l10n.boatDetailsTitle, child: Text(listing.boatDetails!));
+        : SectionCard(title: l10n.boatDetailsTitle, child: Text(listing.boatDetails!));
     final documents = ListingDocumentsSection(
       key: _documentsKey,
       auth: widget.auth,
@@ -264,7 +281,7 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < Breakpoints.desktop) {
-          return _Stack(
+          return SpacedColumn(
             children: [heading, status, documents, image, facts, if (about != null) about, if (boat != null) boat],
           );
         }
@@ -273,10 +290,10 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
           children: [
             Expanded(
               flex: 3,
-              child: _Stack(children: [image, heading, if (about != null) about, if (boat != null) boat]),
+              child: SpacedColumn(children: [image, heading, if (about != null) about, if (boat != null) boat]),
             ),
             const SizedBox(width: AppSpacing.lg),
-            Expanded(flex: 2, child: _Stack(children: [status, documents, facts])),
+            Expanded(flex: 2, child: SpacedColumn(children: [status, documents, facts])),
           ],
         );
       },
@@ -339,8 +356,9 @@ class _Actions extends StatelessWidget {
   }
 }
 
-class _Facts extends StatelessWidget {
-  const _Facts({required this.listing});
+/// The administrator's reason for rejecting the listing, while the owner still has to act on it.
+class _ReviewFeedback extends StatelessWidget {
+  const _ReviewFeedback({required this.listing});
 
   final OwnerListing listing;
 
@@ -348,81 +366,39 @@ class _Facts extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final start = listing.startTime;
-    final end = listing.endTime;
-    final duration = listing.durationMinutes;
-    final facts = [
-      (Icons.payments_outlined, l10n.priceLabel, priceWithUnit(listing.priceSar, listing.bookingType, l10n)),
-      if (listing.bookingType != null) (Icons.groups_outlined, l10n.bookingTypeLabel, listing.bookingType!.label(l10n)),
-      (Icons.people_outline, l10n.capacityLabel, l10n.passengers(listing.capacity)),
-      (Icons.login, l10n.startTimeLabel, start == null ? l10n.scheduleNotSet : formatTime(start, l10n)),
-      (Icons.logout, l10n.endTimeLabel, end == null ? l10n.scheduleNotSet : formatTime(end, l10n)),
-      if (duration != null) (Icons.timelapse, l10n.durationLabel, formatDuration(l10n, duration)),
-      if (listing.marinaMapsUrl != null) (Icons.map_outlined, l10n.mapsUrlLabel, listing.marinaMapsUrl!),
-    ];
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          children: [
-            for (final (icon, label, value) in facts)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                child: Row(
+    final reviewedAt = listing.reviewedAt;
+    final title = listing.status == ListingStatus.rejected || reviewedAt == null
+        ? l10n.rejectionReasonTitle
+        : l10n.previousReviewFeedback(DateFormat.yMMMd(l10n.localeName).format(reviewedAt.toLocal()));
+    return Semantics(
+      container: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.error.withValues(alpha: 0.06),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.feedback_outlined, color: AppColors.error),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(icon, color: AppColors.ocean),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(child: Text(label)),
-                    Flexible(child: Text(value, textAlign: TextAlign.end, style: textTheme.titleSmall)),
+                    Text(title, style: textTheme.titleSmall),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(listing.rejectionToAddress!),
                   ],
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.sm),
-            child,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Stack extends StatelessWidget {
-  const _Stack({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (index, child) in children.indexed) ...[
-          if (index > 0) const SizedBox(height: AppSpacing.md),
-          child,
-        ],
-      ],
     );
   }
 }

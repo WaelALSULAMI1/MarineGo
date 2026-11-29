@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../l10n/formatters.dart';
 import '../l10n/listing_messages.dart';
 import '../models/owner_listing.dart';
+import '../models/user_profile.dart';
 import '../models/trip.dart';
 import '../services/auth_controller.dart';
 import '../services/listing_validators.dart';
@@ -12,7 +13,7 @@ import '../widgets/auth_fields.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/language_button.dart';
 import '../widgets/notice_banner.dart';
-import '../widgets/owner_gate.dart';
+import '../widgets/role_gate.dart';
 import '../widgets/trip_image.dart';
 
 /// Creates a new draft, or edits [existing]. Returns the saved listing to the previous screen.
@@ -149,8 +150,9 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
         title: Text(_existing == null ? l10n.createListingTitle : l10n.editListingTitle),
         actions: [LanguageButton(onPressed: widget.onToggleLanguage)],
       ),
-      body: OwnerGate(
+      body: RoleGate(
         auth: widget.auth,
+        role: UserRole.boatOwner,
         builder: (context) => Form(
           key: _formKey,
           autovalidateMode: _autovalidate,

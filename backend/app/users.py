@@ -48,6 +48,7 @@ class UserAccount(BaseModel):
     owner_id: int | None
     business_name: str | None
     has_approved_listing: bool
+    admin_id: int | None = None
 
 
 class ProfileCreate(BaseModel):
@@ -100,18 +101,24 @@ class OwnerSummary(BaseModel):
 
 
 class AdminSummary(BaseModel):
+    """Counts for the administrator dashboard. Listing counts leave out development showcase content."""
+
     users_by_role: dict[Role, int]
     listings_pending_review: int
-    documents_pending_review: int
+    listings_approved: int
+    listings_rejected: int
+    documents_pending_review: int = Field(description="Documents awaiting a decision in listings under review.")
 
 
 FIND_ACCOUNT = """
     SELECT u.user_id, u.role, u.full_name, u.email, o.owner_id, o.business_name,
         EXISTS (
             SELECT 1 FROM trip_listings l WHERE l.owner_id = o.owner_id AND l.status = 'approved'
-        ) AS has_approved_listing
+        ) AS has_approved_listing,
+        a.admin_id
     FROM users u
     LEFT JOIN boat_owners o ON o.user_id = u.user_id
+    LEFT JOIN administrators a ON a.user_id = u.user_id
     WHERE u.firebase_uid = %s
 """
 
@@ -173,15 +180,24 @@ def owner_summary(connection: psycopg.Connection, account: UserAccount) -> Owner
 
 def admin_summary(connection: psycopg.Connection) -> AdminSummary:
     roles = connection.execute("SELECT role, count(*) FROM users GROUP BY role").fetchall()
-    listings, documents = connection.execute(
+    pending, approved, rejected, documents = connection.execute(
         """
         SELECT
-            (SELECT count(*) FROM trip_listings WHERE status = 'pending_review'),
-            (SELECT count(*) FROM documents WHERE validation_status = 'pending_review')
+            count(*) FILTER (WHERE status = 'pending_review'),
+            count(*) FILTER (WHERE status = 'approved'),
+            count(*) FILTER (WHERE status = 'rejected'),
+            (
+                SELECT count(*) FROM documents d JOIN trip_listings l USING (listing_id)
+                WHERE d.validation_status = 'pending_review' AND l.status = 'pending_review'
+            )
+        FROM trip_listings
+        WHERE NOT is_showcase
         """
     ).fetchone()
     return AdminSummary(
         users_by_role=dict.fromkeys(("customer", "boat_owner", "administrator"), 0) | dict(roles),
-        listings_pending_review=listings,
+        listings_pending_review=pending,
+        listings_approved=approved,
+        listings_rejected=rejected,
         documents_pending_review=documents,
     )

@@ -13,6 +13,7 @@ import '../widgets/notice_banner.dart';
 import '../widgets/status_message.dart';
 import '../widgets/trip_card.dart';
 import 'account_screen.dart';
+import 'admin_dashboard_screen.dart';
 import 'owner_dashboard_screen.dart';
 import 'trip_details_screen.dart';
 
@@ -75,9 +76,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openDashboard() {
+    final isAdmin = widget.auth.profile?.role == UserRole.administrator;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) => OwnerDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+        builder: (context) => isAdmin
+            ? AdminDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage)
+            : OwnerDashboardScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
       ),
     );
   }
@@ -98,15 +102,23 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           ListenableBuilder(
             listenable: widget.auth,
-            builder: (context, _) => widget.auth.profile?.role == UserRole.boatOwner
-                ? IconButton(
-                    tooltip: l10n.ownerDashboardTitle,
-                    color: Colors.white,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.dashboard_outlined),
-                    onPressed: _openDashboard,
-                  )
-                : const SizedBox.shrink(),
+            builder: (context, _) => switch (widget.auth.profile?.role) {
+              UserRole.boatOwner => IconButton(
+                  tooltip: l10n.ownerDashboardTitle,
+                  color: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.dashboard_outlined),
+                  onPressed: _openDashboard,
+                ),
+              UserRole.administrator => IconButton(
+                  tooltip: l10n.adminDashboardTitle,
+                  color: Colors.white,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.fact_check_outlined),
+                  onPressed: _openDashboard,
+                ),
+              _ => const SizedBox.shrink(),
+            },
           ),
           ListenableBuilder(
             listenable: widget.auth,

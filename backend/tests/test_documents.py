@@ -98,6 +98,7 @@ def test_valid_upload_stores_the_file_privately_and_its_metadata(
         "size_bytes": len(content),
         "expiry_date": None,
         "validation_status": "pending_review",
+        "review_note": None,
         "uploaded_at": body["uploaded_at"],
         "reviewed_at": None,
         "has_file": True,
@@ -402,7 +403,8 @@ def test_replacement_after_a_review_decision_starts_a_new_review(
     ).fetchone()[0]
     admin_id = db.execute("INSERT INTO administrators (user_id) VALUES (%s) RETURNING admin_id", (admin_user,)).fetchone()[0]
     db.execute(
-        "UPDATE documents SET validation_status = 'rejected', reviewed_by_admin_id = %s, reviewed_at = now()",
+        "UPDATE documents SET validation_status = 'rejected', reviewed_by_admin_id = %s, reviewed_at = now(), "
+        "review_note = 'The scan is unreadable'",
         (admin_id,),
     )
     set_status(db, listing_id, "rejected")
