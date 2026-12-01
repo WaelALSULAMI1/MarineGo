@@ -1696,4 +1696,218 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get customerOnlyHint => 'سجّل الدخول بحساب عميل لعرض الحجوزات.';
+
+  @override
+  String get passengerDetailsTitle => 'بيانات الركاب';
+
+  @override
+  String get addPassengerDetails => 'أضف بيانات الركاب';
+
+  @override
+  String get editPassengerDetails => 'تعديل بيانات الركاب';
+
+  @override
+  String get viewPassengerDetails => 'عرض بيانات الركاب';
+
+  @override
+  String passengersProgress(int submitted, int total) {
+    return 'البيانات المضافة: $submitted من $total';
+  }
+
+  @override
+  String passengersRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'باقي بيانات $count راكب',
+      many: 'باقي بيانات $count راكبًا',
+      few: 'باقي بيانات $count ركاب',
+      two: 'باقي بيانات راكبين',
+      one: 'باقي بيانات راكب واحد',
+      zero: 'اكتملت بيانات جميع الركاب',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passengersNeededHint =>
+      'أضف بيانات جميع المسافرين قبل موعد الرحلة، ويمكنك حفظ جزء منها الآن وإكمال البقية لاحقًا.';
+
+  @override
+  String get yourDetailsTitle => 'بياناتك';
+
+  @override
+  String sharedPassengersIntro(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أدخل بيانات كل مسافر على المقاعد التي حجزتها.',
+      many: 'أدخل بيانات كل مسافر على الـ$count مقعدًا التي حجزتها.',
+      few: 'أدخل بيانات كل مسافر على المقاعد الـ$count التي حجزتها.',
+      two: 'أدخل بيانات المسافرَين على المقعدين اللذين حجزتهما.',
+      one: 'أدخل بيانات المسافر على هذا المقعد.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupPassengersTitle => 'أفراد مجموعتك';
+
+  @override
+  String charterPassengersIntro(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أضف بيانات أفراد مجموعتك، بحد أقصى $count شخص.',
+      many: 'أضف بيانات أفراد مجموعتك، بحد أقصى $count شخصًا.',
+      few: 'أضف بيانات أفراد مجموعتك، بحد أقصى $count أشخاص.',
+      two: 'أضف بيانات أفراد مجموعتك، بحد أقصى شخصين.',
+      one: 'أضف بيانات المسافر في هذه الرحلة الخاصة.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passengerNumber(int number) {
+    return 'الراكب $number';
+  }
+
+  @override
+  String get passengerNameLabel => 'الاسم الكامل';
+
+  @override
+  String get demoIdLabel => 'رقم الهوية (تجريبي)';
+
+  @override
+  String get demoIdHint => 'مثال: DEMO482913';
+
+  @override
+  String get demoIdNotice =>
+      'هذه نسخة تجريبية: استخدم رقمًا وهميًا يبدأ بـ DEMO، ولا تُدخل رقم هوية أو إقامة أو جواز سفر حقيقيًا.';
+
+  @override
+  String get passengerPrivacyNote =>
+      'لا يطّلع على هذه البيانات إلا أنت وصاحب القارب، ويرى صاحب القارب الأسماء وآخر 4 خانات فقط من رقم الهوية.';
+
+  @override
+  String get errorDemoIdNumber =>
+      'استخدم رقمًا تجريبيًا: DEMO متبوعًا بحروف أو أرقام';
+
+  @override
+  String get errorDuplicateIdNumber => 'يجب أن يكون لكل راكب رقم هوية مختلف';
+
+  @override
+  String get addPassenger => 'إضافة راكب';
+
+  @override
+  String removePassenger(int number) {
+    return 'حذف الراكب $number';
+  }
+
+  @override
+  String clearPassenger(int number) {
+    return 'مسح بيانات الراكب $number';
+  }
+
+  @override
+  String get savePassengers => 'حفظ البيانات';
+
+  @override
+  String get passengersSaved => 'تم حفظ بيانات الركاب';
+
+  @override
+  String get passengersSaveFailed =>
+      'تعذّر حفظ البيانات. تحقّق من اتصالك وحاول مرة أخرى.';
+
+  @override
+  String get passengersCheckDetails =>
+      'بعض البيانات تحتاج إلى تصحيح. راجع الحقول المظللة.';
+
+  @override
+  String get passengersOutdated =>
+      'تم تعديل البيانات من جهاز آخر، فحمّلنا أحدث نسخة. راجعها واحفظ من جديد.';
+
+  @override
+  String get passengersLocked =>
+      'لم يعد بالإمكان تعديل بيانات الركاب لهذا الحجز.';
+
+  @override
+  String get passengersLoadFailed => 'تعذّر تحميل بيانات الركاب';
+
+  @override
+  String get loadingPassengers => 'جارٍ تحميل بيانات الركاب…';
+
+  @override
+  String get noPassengersAdded => 'لم تُضف بيانات أي راكب.';
+
+  @override
+  String get unsavedChanges => 'تعديلات غير محفوظة';
+
+  @override
+  String get discardChangesTitle => 'الخروج دون حفظ؟';
+
+  @override
+  String get discardChangesBody => 'لم تُحفظ بيانات الركاب التي أدخلتها.';
+
+  @override
+  String get keepEditing => 'متابعة التعديل';
+
+  @override
+  String get discardChanges => 'خروج';
+
+  @override
+  String get passengerListTitle => 'قائمة الركاب';
+
+  @override
+  String get viewPassengerList => 'عرض قائمة الركاب';
+
+  @override
+  String get passengerListHint => 'اطّلع على المسافرين في رحلاتك القادمة.';
+
+  @override
+  String get manifestIntro =>
+      'الرحلات القادمة وركابها. هذه القائمة تظهر لك وحدك، ولا تشمل الحجوزات الملغاة.';
+
+  @override
+  String get manifestEmptyTitle => 'لا توجد حجوزات قادمة بعد';
+
+  @override
+  String get manifestEmptyBody =>
+      'سيظهر الركاب هنا بعد أن يحجز العملاء هذه الرحلة.';
+
+  @override
+  String get manifestLoadFailed => 'تعذّر تحميل قائمة الركاب';
+
+  @override
+  String get loadingManifest => 'جارٍ تحميل قائمة الركاب…';
+
+  @override
+  String manifestDepartureSummary(int reserved, int submitted) {
+    return 'المحجوز: $reserved · البيانات المستلمة: $submitted';
+  }
+
+  @override
+  String manifestMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'لم تُضف بيانات $count راكب بعد',
+      many: 'لم تُضف بيانات $count راكبًا بعد',
+      few: 'لم تُضف بيانات $count ركاب بعد',
+      two: 'لم تُضف بيانات راكبين بعد',
+      one: 'لم تُضف بيانات راكب واحد بعد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String idEndingWith(String last4) {
+    return 'هوية تنتهي بـ $last4';
+  }
+
+  @override
+  String get detailsComplete => 'البيانات مكتملة';
+
+  @override
+  String get detailsIncomplete => 'البيانات غير مكتملة';
 }

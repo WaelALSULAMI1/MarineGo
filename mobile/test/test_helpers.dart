@@ -403,6 +403,44 @@ Map<String, dynamic> profileJson({
   };
 }
 
+/// One of the customer's bookings as `/bookings` returns it (plus the request ID the fake server keeps).
+Map<String, dynamic> bookingJson({
+  int id = 900,
+  String status = 'pending',
+  String departure = '2035-12-05T17:00:00+03:00',
+  bool canCancel = true,
+  String title = 'رحلة غروب عائلية',
+  String bookingType = 'shared',
+  int seatCount = 2,
+  int passengersSubmitted = 0,
+  bool? canEditPassengers,
+}) {
+  final charter = bookingType == 'full_charter';
+  return {
+    'id': id,
+    'request_id': 'r-$id',
+    'trip_id': 10,
+    'trip_title': title,
+    'trip_title_en': 'Family sunset cruise',
+    'marina_name': 'مرسى البحر الأحمر',
+    'marina_name_en': 'Red Sea Marina',
+    'cover_image': 'leisure_sunset_sailboat.jpg',
+    'booking_type': bookingType,
+    'pricing_unit': charter ? 'per_boat' : 'per_seat',
+    'departure_at': departure,
+    'return_at': departure.replaceFirst('17:00', '20:00'),
+    'seat_count': seatCount,
+    'unit_price_sar': charter ? '1200.00' : '150.00',
+    'total_price_sar': charter ? '1200.00' : '${150 * seatCount}.00',
+    'status': status,
+    'created_at': '2035-11-20T09:00:00Z',
+    'cancelled_at': status == 'cancelled' ? '2035-11-21T09:00:00Z' : null,
+    'can_cancel': canCancel,
+    'passengers_submitted': passengersSubmitted,
+    'can_edit_passengers': canEditPassengers ?? canCancel,
+  };
+}
+
 /// Fake MarineGo API for account endpoints. Like the real server, it rejects requests
 /// without the bearer token and decides access from the stored role, not from the app.
 class FakeBackend {
@@ -433,6 +471,23 @@ class FakeBackend {
 
   /// Error status for `GET /trips/{id}/availability` only.
   int? availabilityStatus;
+
+  /// Saved passengers by booking ID, as the server stores them, and the version of each list.
+  final passengerLists = <int, List<Map<String, dynamic>>>{};
+  final passengerVersions = <int, int>{};
+
+  /// Every passenger list the app sent with `PUT /bookings/{id}/passengers`.
+  final passengerBodies = <Map<String, dynamic>>[];
+
+  /// Error status (and detail) for `GET` or `PUT /bookings/{id}/passengers` only.
+  int? passengersStatus;
+  int? savePassengersStatus;
+  String? savePassengersDetail;
+  var _nextPassengerId = 1;
+
+  /// What `GET /owner/listings/{id}/manifest` returns, by listing ID. Listings without one have no bookings.
+  final manifests = <int, Map<String, dynamic>>{};
+  int? manifestStatus;
 
   /// Saves the next booking, then fails as if the response was lost on the way back.
   bool loseNextBookingResponse = false;
@@ -587,6 +642,9 @@ class FakeBackend {
     if (booking == null) {
       return jsonResponse({'detail': 'Booking not found'}, 404);
     }
+    if (segments.length == 3 && segments[2] == 'passengers') {
+      return _passengerRoutes(request, booking);
+    }
     if (segments.length == 3 && segments[2] == 'cancel' && booking['status'] != 'cancelled') {
       if (booking['can_cancel'] != true) {
         return jsonResponse({'detail': 'Only upcoming pending or confirmed bookings can be cancelled'}, 409);
@@ -594,7 +652,8 @@ class FakeBackend {
       booking
         ..['status'] = 'cancelled'
         ..['cancelled_at'] = '2026-11-29T12:00:00Z'
-        ..['can_cancel'] = false;
+        ..['can_cancel'] = false
+        ..['can_edit_passengers'] = false;
     }
     return jsonResponse(_publicBooking(booking));
   }
@@ -651,6 +710,8 @@ class FakeBackend {
       'created_at': '2026-11-29T09:00:00Z',
       'cancelled_at': null,
       'can_cancel': true,
+      'passengers_submitted': 0,
+      'can_edit_passengers': true,
     };
     bookings.add(booking);
     if (loseNextBookingResponse) {
@@ -658,6 +719,69 @@ class FakeBackend {
       throw http.ClientException('Connection reset after the booking was saved');
     }
     return jsonResponse(_publicBooking(booking), 201);
+  }
+
+  /// Mirrors backend/app/passengers.py: the seat count, type and status come from the stored booking, never
+  /// from the app, and a save from an outdated version is refused.
+  http.Response _passengerRoutes(http.Request request, Map<String, dynamic> booking) {
+    final id = booking['id'] as int;
+    final saved = passengerLists[id] ?? const [];
+    final seats = booking['seat_count'] as int;
+    if (request.method == 'PUT') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      passengerBodies.add(body);
+      if (savePassengersStatus != null) {
+        return jsonResponse({'detail': savePassengersDetail ?? 'error'}, savePassengersStatus!);
+      }
+      if (booking['can_edit_passengers'] != true) {
+        return jsonResponse(
+            {'detail': 'Passenger details can only be changed for upcoming bookings that are not cancelled'}, 409);
+      }
+      if (body['expected_version'] != (passengerVersions[id] ?? 0)) {
+        return jsonResponse({'detail': 'The passenger details were changed elsewhere. Reload them and try again.'}, 409);
+      }
+      final entries = (body['passengers'] as List).cast<Map<String, dynamic>>();
+      final known = {for (final passenger in saved) passenger['id']};
+      if (entries.length > seats) {
+        return jsonResponse({'detail': 'This booking has room for $seats passengers'}, 422);
+      }
+      if (entries.any((entry) => entry['id'] != null && !known.contains(entry['id']))) {
+        return jsonResponse({'detail': 'A passenger in the list does not belong to this booking'}, 422);
+      }
+      if (entries.map((entry) => entry['id_number']).toSet().length != entries.length) {
+        return jsonResponse({'detail': 'Each passenger needs a different ID number'}, 422);
+      }
+      final next = [
+        for (final entry in entries)
+          {
+            'id': entry['id'] ?? _nextPassengerId++,
+            'full_name': entry['full_name'],
+            'id_number': entry['id_number'],
+            'updated_at': '2035-11-22T09:00:00Z',
+          },
+      ];
+      passengerLists[id] = next;
+      passengerVersions[id] = (passengerVersions[id] ?? 0) + 1;
+      booking['passengers_submitted'] = next.length;
+    } else if (passengersStatus != null) {
+      return jsonResponse({'detail': 'error'}, passengersStatus!);
+    }
+    final current = passengerLists[id] ?? const [];
+    return jsonResponse({
+      'booking_id': id,
+      'trip_title': booking['trip_title'],
+      'trip_title_en': booking['trip_title_en'],
+      'booking_type': booking['booking_type'],
+      'status': booking['status'],
+      'departure_at': booking['departure_at'],
+      'seat_count': seats,
+      'submitted': current.length,
+      'remaining': seats > current.length ? seats - current.length : 0,
+      'complete': current.length >= seats,
+      'can_edit': booking['can_edit_passengers'] == true,
+      'version': passengerVersions[id] ?? 0,
+      'passengers': current,
+    });
   }
 
   /// What the server returns: the request ID stays on the server.
@@ -691,6 +815,14 @@ class FakeBackend {
       return jsonResponse({'detail': 'Listing not found'}, 404);
     }
     final listing = ownerListings[index];
+    if (segments.length == 4 && segments[3] == 'manifest') {
+      // Read-only, like backend/app/routers/owner.py.
+      if (manifestStatus != null) {
+        return jsonResponse({'detail': 'error'}, manifestStatus!);
+      }
+      return jsonResponse(manifests[id] ??
+          {'listing_id': id, 'title': listing['title'], 'title_en': listing['title_en'], 'departures': []});
+    }
     final allowed = listing['allowed_actions'] as List;
     const wrongStatus = {'detail': "This action is not allowed for the listing's current status"};
     if (segments.length > 3 && segments[3] == 'documents') {

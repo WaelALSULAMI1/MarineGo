@@ -110,10 +110,25 @@ Administrators review submitted listings by hand in `app/admin_review.py`. Nothi
 - **Availability policy** (`app/bookings.py`): a listing's `start_time`/`end_time` is a daily schedule in Saudi time (UTC+03:00, no daylight saving). Every day from tomorrow (Saudi date) to 60 days ahead has one departure at `start_time`; a booking is for one of those departures. Bookable means approved, scheduled, not showcase and with a `booking_type`.
 - **Strategy pattern** (`app/booking_strategies.py`): `SharedSeatBookingStrategy` and `FullCharterBookingStrategy` own the rules that differ: party size, price (seats × price, or the boat price) and whether a departure can take the booking given what is already reserved. The booking service picks the strategy from the listing's booking type and never branches on the type itself.
 - **Price and status** are set by the server. The request model forbids extra fields, so a client cannot send a price, status, user or payment state (`422`). The unit and total price are stored on the booking.
-- **Lifecycle and payment**: a new booking is `pending`. It holds its seats at once but is neither paid nor confirmed; no payment is taken or recorded. Passenger details (Issue #9) and simulated payment protection (Issue #11) will move it to `confirmed`. Customers can cancel `pending` and `confirmed` bookings until departure. Every status except `cancelled` holds seats.
+- **Lifecycle and payment**: a new booking is `pending`. It holds its seats at once but is neither paid nor confirmed; no payment is taken or recorded. Simulated payment protection (Issue #11) will move it to `confirmed` once its passenger details (Issue #9) are complete; saving passenger details never changes the status. Customers can cancel `pending` and `confirmed` bookings until departure. Every status except `cancelled` holds seats.
 - **Repeated requests**: the app sends a `request_id` (UUID) per booking attempt and reuses it on retries. A request with a known `request_id` returns the first booking (`200`) instead of booking again; reusing it for a different booking returns `409`. The unique constraint `(user_id, request_id)` backs this up when copies arrive at the same moment.
 - **Concurrency**: booking and cancelling run in one READ COMMITTED transaction that first locks the listing row (`SELECT … FOR NO KEY UPDATE`, `lock_timeout` 5 s), then reads what is reserved and inserts. Bookings for one listing are therefore checked one at a time, and each sees every booking committed before it. Each transaction locks only the listing and then its own booking row, always in that order, so they cannot deadlock. The `bookings_enforce_capacity` trigger repeats the capacity, charter and booking-type checks inside the insert, so the database refuses an oversold departure even without this code. `tests/test_bookings.py` races 8 independent PostgreSQL connections, and 8 HTTP clients, against the same departure.
 - Owners and administrators get `403` on `/bookings`; another customer's booking is reported as `404`.
+
+### Passenger details (Issue #9)
+
+| Route | Who | What |
+|---|---|---|
+| `GET /bookings/{id}/passengers` | The booking's customer | Saved passengers, `seat_count`, `submitted`, `remaining`, `complete`, `can_edit` and the list `version` |
+| `PUT /bookings/{id}/passengers` | The booking's customer | Replaces the whole list: `{"expected_version": n, "passengers": [{"id"?, "full_name", "id_number"}]}` |
+| `GET /owner/listings/{id}/manifest` | The listing's boat owner | Read-only passenger list of upcoming departures, booking by booking |
+
+- **Who enters the details**: only the customer who made the booking (no passenger accounts or shareable edit links). For a shared trip that is the details for the seats they reserved, their own included; for a full charter the whole group. `submitted_by_user_id` records the booking holder. Booking responses also carry `passengers_submitted` and `can_edit_passengers`.
+- **What is collected**: a full name (the profile name rules) and an ID number. The prototype accepts only fictional IDs, `DEMO` followed by 1–16 letters or digits (stored upper case without spaces), so a real national ID, iqama or passport number is refused. No documents, birth dates or addresses are collected. Error messages never repeat the submitted values, and nothing is logged.
+- **Rules**: the list may be partial and completed later, but never longer than the booking's `seat_count` (`422`); the seat count, type and status are read from the database. An `id` that is not a passenger of this booking, duplicate IDs and any extra field are `422`. The list can change only while the booking is `pending` or `confirmed` and has not departed (`409`); the customer can still read it afterwards. Saving never changes seats, price or status.
+- **Concurrency**: a save locks the booking row (`FOR NO KEY UPDATE`, the lock the passenger-limit trigger and a cancellation also take) and compares `expected_version` with `bookings.passengers_version`, then increases it. A save from an outdated copy returns `409` instead of overwriting another device's change, and a list cannot change while its booking is being cancelled. Every save is one transaction: a refused entry undoes the whole save.
+- **Owner manifest**: only for the owner's own listings (`404` otherwise). Departures from today (Saudi date) onward, cancelled bookings left out. Each booking shows its number, type, status, seats, how many passengers were added and their names with only the last 4 characters of the ID; never the customer's account, email or payment. Missing passengers are counted, not filled in.
+- **Administrators** have no passenger endpoints (`403`). Public `/trips` responses never include passengers.
 
 ### Document storage
 
@@ -193,6 +208,7 @@ backend/
 │   ├── admin_review.py # Administrator review: document checks, queue, decisions and history
 │   ├── booking_strategies.py # Shared-seat and full-charter booking rules (Strategy pattern)
 │   ├── bookings.py    # Availability policy, booking transactions, history and cancellation
+│   ├── passengers.py  # Passenger details of a booking and the owner's passenger manifest
 │   ├── document_storage.py # Private file storage and PDF/JPEG/PNG content checks
 │   ├── grant_admin.py # Server-side command that grants the administrator role
 │   └── routers/
@@ -202,7 +218,7 @@ backend/
 │       ├── owner.py   # Boat owner summary and listing management endpoints
 │       ├── documents.py # Listing document upload, download and delete endpoints
 │       ├── admin.py   # Administrator dashboard, review queue and decision endpoints
-│       └── bookings.py # Customer booking endpoints
+│       └── bookings.py # Customer booking and passenger detail endpoints
 └── tests/
 ```
 

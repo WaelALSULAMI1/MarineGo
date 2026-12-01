@@ -2,11 +2,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 
-from app import bookings
+from app import bookings, passengers
 from app.auth import ROLE_ERROR_RESPONSES, Connection, require_role
 from app.booking_strategies import BookingRuleError, DepartureUnavailable
 from app.bookings import Booking, BookingRequest
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
+from app.passengers import BookingPassengers, PassengerListUpdate
 from app.routers.trips import BIGINT_MAX
 from app.users import UserAccount
 
@@ -27,6 +28,11 @@ TYPE_MISMATCH = "This trip is not sold with that booking type"
 REQUEST_REUSED = "This request ID was already used for a different booking"
 BUSY = "This departure is busy right now. Please try again."
 CANNOT_CANCEL = "Only upcoming pending or confirmed bookings can be cancelled"
+PASSENGERS_LOCKED = "Passenger details can only be changed for upcoming bookings that are not cancelled"
+OUTDATED_LIST = "The passenger details were changed elsewhere. Reload them and try again."
+UNKNOWN_PASSENGER = "A passenger in the list does not belong to this booking"
+DUPLICATE_ID = "Each passenger needs a different ID number"
+LIST_BUSY = "This booking is busy right now. Please try again."
 UNAVAILABLE_DETAILS = {
     "sold_out": "This departure is sold out",
     "not_enough_seats": "Not enough seats are left on this departure",
@@ -111,3 +117,52 @@ def cancel_booking(booking_id: BookingId, customer: Customer, connection: Connec
         raise HTTPException(status.HTTP_409_CONFLICT, CANNOT_CANCEL) from error
     except bookings.DepartureBusy as error:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY) from error
+
+
+# --- Passenger details (Issue #9) -----------------------------------------------------------------
+# Only the booking's own customer can read or change its passengers. Owners see names through their manifest
+# (/owner/listings/{id}/manifest); administrators have no passenger access.
+
+
+@router.get("/{booking_id}/passengers", responses=_error(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND))
+def read_passengers(booking_id: BookingId, customer: Customer, connection: Connection) -> BookingPassengers:
+    """The booking's passenger list, how many are still missing, and whether it can still change."""
+    try:
+        return passengers.get_passengers(connection, customer.user_id, booking_id)
+    except passengers.BookingNotFound as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND) from error
+
+
+@router.put(
+    "/{booking_id}/passengers",
+    responses={
+        **_error(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND),
+        **_error(status.HTTP_409_CONFLICT, "Booking cancelled, completed or departed, or the list changed elsewhere"),
+        **_error(status.HTTP_503_SERVICE_UNAVAILABLE, LIST_BUSY),
+    },
+)
+def save_passengers(
+    booking_id: BookingId, body: PassengerListUpdate, customer: Customer, connection: Connection
+) -> BookingPassengers:
+    """Saves the whole passenger list. It may be partial, but never longer than the booking's seats.
+
+    Entries with an `id` update that passenger, entries without one are added, and passengers left out are
+    removed. Seats, price and status never change."""
+    try:
+        return passengers.save_passengers(connection, customer.user_id, booking_id, body)
+    except passengers.BookingNotFound as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND) from error
+    except passengers.PassengersLocked as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, PASSENGERS_LOCKED) from error
+    except passengers.OutdatedList as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, OUTDATED_LIST) from error
+    except passengers.TooManyPassengers as error:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT, f"This booking has room for {error.seat_count} passengers"
+        ) from error
+    except passengers.UnknownPassenger as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, UNKNOWN_PASSENGER) from error
+    except passengers.DuplicateIdNumber as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, DUPLICATE_ID) from error
+    except passengers.ListBusy as error:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, LIST_BUSY) from error

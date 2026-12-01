@@ -115,7 +115,8 @@ def test_customer_bookings_migration_keeps_existing_bookings(connect: Connection
             "SELECT booking_id, status, seat_count, departure_at FROM bookings ORDER BY booking_id"
         ).fetchall()
 
-        assert [m.version for m in apply_migrations(connection, migrations)] == ["0006"]
+        up_to_0006 = [migration for migration in migrations if migration.version <= "0006"]
+        assert [m.version for m in apply_migrations(connection, up_to_0006)] == ["0006"]
 
         after = connection.execute(
             "SELECT booking_id, status, seat_count, departure_at FROM bookings ORDER BY booking_id"
@@ -125,3 +126,25 @@ def test_customer_bookings_migration_keeps_existing_bookings(connect: Connection
         assert connection.execute(
             "SELECT bool_and(total_price IS NULL AND request_id IS NULL AND cancelled_at IS NULL) FROM bookings"
         ).fetchone() == (True,)
+
+
+def test_passenger_details_migration_keeps_existing_passengers(connect: ConnectionFactory) -> None:
+    migrations = discover_migrations()
+    columns = "passenger_id, booking_id, submitted_by_user_id, full_name, national_id, date_of_birth, submitted_at"
+    with connect() as connection:
+        apply_migrations(connection, [migration for migration in migrations if migration.version < "0007"])
+        load_seed(connection)
+        before = connection.execute(f"SELECT {columns} FROM passenger_info ORDER BY passenger_id").fetchall()
+        bookings_before = connection.execute("SELECT * FROM bookings ORDER BY booking_id").fetchall()
+
+        up_to_0007 = [migration for migration in migrations if migration.version <= "0007"]
+        assert [m.version for m in apply_migrations(connection, up_to_0007)] == ["0007"]
+
+        assert connection.execute(f"SELECT {columns} FROM passenger_info ORDER BY passenger_id").fetchall() == before
+        assert connection.execute(
+            "SELECT bool_and(updated_at = submitted_at) FROM passenger_info"
+        ).fetchone() == (True,)
+        # Bookings keep every value; the new version column starts at 0.
+        after = connection.execute("SELECT * FROM bookings ORDER BY booking_id").fetchall()
+        assert [row[:-1] for row in after] == bookings_before
+        assert {row[-1] for row in after} == {0}

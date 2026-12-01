@@ -15,6 +15,7 @@ import '../widgets/role_gate.dart';
 import '../widgets/status_message.dart';
 import '../widgets/trip_image.dart';
 import 'my_bookings_screen.dart';
+import 'passenger_details_screen.dart';
 
 /// One of the customer's bookings: what was booked, its status, and cancellation while it is allowed.
 /// Opened right after booking with [justCreated], it starts with the confirmation.
@@ -117,6 +118,22 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       if (mounted) {
         setState(() => _cancelling = false);
       }
+    }
+  }
+
+  /// Opens the passenger form, then reloads the booking so its completion is current.
+  Future<void> _openPassengers() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => PassengerDetailsScreen(
+          auth: widget.auth,
+          onToggleLanguage: widget.onToggleLanguage,
+          bookingId: widget.bookingId,
+        ),
+      ),
+    );
+    if (mounted) {
+      await _load();
     }
   }
 
@@ -242,6 +259,10 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             ],
           ),
         ),
+        if (booking.canEditPassengers || booking.passengersSubmitted > 0) ...[
+          const SizedBox(height: AppSpacing.md),
+          PassengerSummaryCard(booking: booking, onOpen: _openPassengers),
+        ],
         const SizedBox(height: AppSpacing.md),
         InfoNote(
           message: booking.status.explanation(l10n),
@@ -276,6 +297,56 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// How many passengers' details are added, with the way to add, edit or view them.
+class PassengerSummaryCard extends StatelessWidget {
+  const PassengerSummaryCard({super.key, required this.booking, required this.onOpen});
+
+  final Booking booking;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final complete = booking.passengersComplete;
+    final remaining = complete ? 0 : booking.seatCount - booking.passengersSubmitted;
+    final (label, icon) = !booking.canEditPassengers
+        ? (l10n.viewPassengerDetails, Icons.visibility_outlined)
+        : booking.passengersSubmitted == 0
+            ? (l10n.addPassengerDetails, Icons.person_add_alt_1_outlined)
+            : (l10n.editPassengerDetails, Icons.edit_outlined);
+    return AdminSurface(
+      accent: booking.canEditPassengers && !complete ? AppColors.gold : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(
+            icon: Icons.badge_outlined,
+            title: l10n.passengerDetailsTitle,
+            subtitle: l10n.passengersProgress(booking.passengersSubmitted, booking.seatCount),
+          ),
+          const SizedBox(height: AppSpacing.md - 4),
+          ProgressTrack(
+            value: booking.seatCount == 0 ? 0 : booking.passengersSubmitted / booking.seatCount,
+            color: complete ? AppColors.success : AppColors.teal,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.passengersRemaining(remaining),
+            style: textTheme.titleSmall?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
+          ),
+          if (booking.canEditPassengers && !complete) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(l10n.passengersNeededHint, style: textTheme.bodyMedium?.copyWith(color: AppColors.muted)),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          FilledButton.tonalIcon(onPressed: onOpen, icon: Icon(icon), label: Text(label)),
+        ],
+      ),
     );
   }
 }

@@ -3,11 +3,12 @@ from typing import Annotated, NoReturn
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 
-from app import listings, users
+from app import listings, passengers, users
 from app.auth import ROLE_ERROR_RESPONSES, Connection, require_role
 from app.document_storage import DocumentStorage, get_document_storage
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
 from app.listings import ListingInput, OwnerListing, StatusAction
+from app.passengers import PassengerManifest
 from app.routers.trips import BIGINT_MAX
 from app.users import OwnerSummary, UserAccount
 
@@ -64,6 +65,16 @@ def read_owner_summary(owner: BoatOwner, connection: Connection) -> OwnerSummary
 @router.get("/listings")
 def list_own_listings(owner: BoatOwner, connection: Connection) -> list[OwnerListing]:
     return listings.list_listings(connection, owner_id_of(owner))
+
+
+@router.get("/listings/{listing_id}/manifest", responses=NOT_FOUND_RESPONSE)
+def read_passenger_manifest(listing_id: ListingId, owner: BoatOwner, connection: Connection) -> PassengerManifest:
+    """Passengers of the listing's upcoming departures, booking by booking, read-only. Cancelled bookings are left
+    out. Shows passenger names and the last characters of their ID, never the customers' accounts or payments."""
+    try:
+        return passengers.get_manifest(connection, owner_id_of(owner), listing_id)
+    except passengers.ListingNotFound as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from error
 
 
 @router.post("/listings", status_code=status.HTTP_201_CREATED)
