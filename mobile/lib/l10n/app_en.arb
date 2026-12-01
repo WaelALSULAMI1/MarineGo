@@ -766,5 +766,106 @@
   },
   "priceNotRecorded": "Not recorded",
   "customerOnlyTitle": "This page is for customers",
-  "customerOnlyHint": "Sign in with a customer account to see bookings."
+  "customerOnlyHint": "Sign in with a customer account to see bookings.",
+  "passengerDetailsTitle": "Passenger details",
+  "addPassengerDetails": "Add passenger details",
+  "editPassengerDetails": "Edit passenger details",
+  "viewPassengerDetails": "View passenger details",
+  "passengersProgress": "Details added: {submitted} of {total}",
+  "@passengersProgress": {
+    "placeholders": {
+      "submitted": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "passengersRemaining": "{count, plural, =0{All passenger details are added} =1{1 passenger's details left} other{{count} passengers' details left}}",
+  "@passengersRemaining": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "passengersNeededHint": "Add the details of everyone travelling before the trip. You can save some now and finish later.",
+  "yourDetailsTitle": "Your details",
+  "sharedPassengersIntro": "{count, plural, =1{Enter the details of the person travelling on this seat.} other{Enter the details of each person travelling on the {count} seats you booked.}}",
+  "@sharedPassengersIntro": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "groupPassengersTitle": "Your group",
+  "charterPassengersIntro": "{count, plural, =1{Add the person travelling on this private trip.} other{Add everyone in your group, up to {count} people.}}",
+  "@charterPassengersIntro": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "passengerNumber": "Passenger {number}",
+  "@passengerNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "passengerNameLabel": "Full name",
+  "demoIdLabel": "ID number (demo)",
+  "demoIdHint": "e.g. DEMO482913",
+  "demoIdNotice": "This is a demo: use a made-up ID that starts with DEMO. Never enter a real ID, iqama or passport number.",
+  "passengerPrivacyNote": "Only you and the boat operator can see these details. The operator sees each name and only the last 4 characters of the ID.",
+  "errorDemoIdNumber": "Use a demo ID: DEMO followed by letters or numbers",
+  "errorDuplicateIdNumber": "Each passenger needs a different ID number",
+  "addPassenger": "Add passenger",
+  "removePassenger": "Remove passenger {number}",
+  "@removePassenger": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "clearPassenger": "Clear passenger {number}",
+  "@clearPassenger": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "savePassengers": "Save details",
+  "passengersSaved": "Passenger details saved",
+  "passengersSaveFailed": "Couldn't save the details. Check your connection and try again.",
+  "passengersCheckDetails": "Some details need fixing. Check the highlighted fields.",
+  "passengersOutdated": "These details were changed on another device, so we loaded the latest version. Review them and save again.",
+  "passengersLocked": "Passenger details can no longer be changed for this booking.",
+  "passengersLoadFailed": "Couldn't load the passenger details",
+  "loadingPassengers": "Loading passenger details…",
+  "noPassengersAdded": "No passenger details were added.",
+  "unsavedChanges": "Unsaved changes",
+  "discardChangesTitle": "Leave without saving?",
+  "discardChangesBody": "The passenger details you entered haven't been saved.",
+  "keepEditing": "Keep editing",
+  "discardChanges": "Leave",
+  "passengerListTitle": "Passenger list",
+  "viewPassengerList": "View passenger list",
+  "passengerListHint": "See who is travelling on your upcoming departures.",
+  "manifestIntro": "Upcoming departures and their passengers. Only you can see this list; cancelled bookings are not shown.",
+  "manifestEmptyTitle": "No upcoming bookings yet",
+  "manifestEmptyBody": "Passengers will appear here once customers book this trip.",
+  "manifestLoadFailed": "Couldn't load the passenger list",
+  "loadingManifest": "Loading the passenger list…",
+  "manifestDepartureSummary": "Booked: {reserved} · Details received: {submitted}",
+  "@manifestDepartureSummary": {
+    "placeholders": {
+      "reserved": {"type": "int"},
+      "submitted": {"type": "int"}
+    }
+  },
+  "manifestMissing": "{count, plural, =1{1 passenger's details not added yet} other{{count} passengers' details not added yet}}",
+  "@manifestMissing": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "idEndingWith": "ID ending {last4}",
+  "@idEndingWith": {
+    "placeholders": {
+      "last4": {"type": "String"}
+    }
+  },
+  "detailsComplete": "Details complete",
+  "detailsIncomplete": "Details incomplete"
 }

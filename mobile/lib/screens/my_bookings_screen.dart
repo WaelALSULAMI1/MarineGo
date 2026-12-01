@@ -198,6 +198,10 @@ class BookingTile extends StatelessWidget {
                       ].join(' · '),
                       style: textTheme.bodyMedium?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
                     ),
+                    if (booking.canEditPassengers) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      _PassengerProgress(booking: booking),
+                    ],
                   ],
                 ),
               ),
@@ -206,6 +210,32 @@ class BookingTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Details added: 1 of 2", green once every passenger's details are in.
+class _PassengerProgress extends StatelessWidget {
+  const _PassengerProgress({required this.booking});
+
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final complete = booking.passengersComplete;
+    final color = complete ? AppColors.success : AppColors.gold;
+    return Row(
+      children: [
+        Icon(complete ? Icons.check_circle_outline : Icons.badge_outlined, size: 16, color: color),
+        const SizedBox(width: AppSpacing.xs),
+        Flexible(
+          child: Text(
+            l10n.passengersProgress(booking.passengersSubmitted, booking.seatCount),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
     );
   }
 }

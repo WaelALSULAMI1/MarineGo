@@ -1,6 +1,6 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) and the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql) and passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql).
 
 ## Listing details (migration 0002)
 
@@ -69,6 +69,22 @@ Administrators approve or reject documents and listings through `/admin/listings
 
 The database requires a note for every rejection: `documents_rejection_explained` (added `NOT VALID`, so it is enforced for new and changed rows without failing on hand-edited old rows), `trip_listings_rejection_explained` and `review_events_rejection_explained`. Only an administrator, through the API, sets `approved` or `rejected`; the database cannot tell roles apart, so this rule stays in `backend/app/admin_review.py`.
 
+## Passenger details (migration 0007, Issue #9)
+
+`passenger_info` already existed (migration 0001). The customer who made a booking enters its passengers through `/bookings/{id}/passengers` (see [backend/README.md](../backend/README.md#passenger-details-issue-9)); the boat owner reads them through `/owner/listings/{id}/manifest`. Migration 0007 keeps every existing value and changes only:
+
+| Change | Purpose |
+|---|---|
+| `passenger_info.date_of_birth` becomes nullable | The app collects only a name and a fictional ID; new rows have no birth date. The column stays for the ERD. |
+| `passenger_info.updated_at` | Last edit of the passenger; filled from `submitted_at` for existing rows and never earlier than it. |
+| `bookings.passengers_version` | Starts at 0 and increases on every save of the list. A save sent with an older value is refused, so two devices cannot silently overwrite each other. |
+| `passenger_info_booking_national_id_key` is `DEFERRABLE INITIALLY DEFERRED` | Duplicate IDs within a booking are still refused, but at commit, so one save can swap two passengers' IDs. |
+| `enforce_passenger_limit()` | As before, never more passengers than `seat_count`, checked under a lock on the booking row; now also refuses moving a passenger to another booking and adding passengers to a cancelled booking. |
+
+Saving passengers never changes a booking's seats, price or status, so the capacity trigger and the Issue #8 locking are unchanged. A cancelled booking keeps its passengers, read-only, and they are left out of the owner's manifest.
+
+**Fictional IDs only.** The API accepts only IDs starting with `DEMO`; the database keeps the 0001 format check (`^[A-Z0-9]{5,20}$`). Real identity numbers must not be stored in this prototype.
+
 ## Accounts and roles (Issue #5)
 
 No migration was needed. Each Firebase account maps to one `users` row through the unique `firebase_uid`; the email comes from the verified Firebase token. `users.role` decides access. A boat owner also has a `boat_owners` row (business name), and an administrator an `administrators` row; the composite foreign keys keep these consistent with `users.role`. No passwords are stored.
@@ -118,7 +134,8 @@ All primary keys are `bigint` identity columns. Every foreign key column is inde
 | A new booking uses the listing's booking type (when the listing has one) | `bookings_enforce_capacity` trigger (on insert, migration 0006) |
 | One booking per customer and request ID | Unique `(user_id, request_id)` |
 | A price is stored complete; a cancellation time only on cancelled bookings | `bookings_price_complete`, `bookings_cancelled_at_only_when_cancelled` checks |
-| Passenger records never exceed `seat_count`; no duplicate ID within a booking | `passenger_info_enforce_limit` trigger, unique `(booking_id, national_id)` |
+| Passenger records never exceed `seat_count`; no duplicate ID within a booking (checked at commit) | `passenger_info_enforce_limit` trigger, unique `(booking_id, national_id)` |
+| Passengers stay with their booking and are never added to a cancelled one | `passenger_info_enforce_limit` trigger (migration 0007) |
 | Only participants of a `completed` booking can review it, once each | `rating_reviews_enforce_verified` trigger, unique `(booking_id, user_id)` |
 | Role tables match the user's role | Composite foreign key `(user_id, role)` |
 | Approved or rejected documents record the reviewing admin and time | `documents_review_recorded` check |
@@ -129,8 +146,8 @@ Violations raise SQLSTATE `23514` (`check_violation`) with a descriptive message
 ### Left to the backend booking logic
 
 - Departure must be in the bookable window and match the listing's daily schedule (see `backend/app/bookings.py`), and booking-status transitions must follow the order above.
-- Shared trips: each passenger submits their own details. Full charters: the booking user submits for the group. The table records `submitted_by_user_id`, but who may submit is an authorisation decision.
-- A booking may only be confirmed once passenger details exist for every seat.
+- Who may submit passenger details (since Issue #9: only the customer who made the booking, for shared seats and charter groups alike) and that they can change only while the booking is `pending` or `confirmed` and has not departed.
+- A booking may only be confirmed once passenger details exist for every seat (to be applied when Issue #11 confirms bookings).
 - Lowering a listing's `capacity`, or a booking's `seat_count`, below what is already booked or submitted.
 - Mock payment release only after the boat owner confirms trip completion.
 - Cancellation and refund policy.
@@ -160,5 +177,5 @@ Allowed values for each status and type column are listed in the migration's `CH
 - **Pricing:** the ERD has one `price` per listing. Since migration 0003, `booking_type` says whether that price is per seat (`shared`) or for the whole boat (`full_charter`). The booking issue should only accept bookings of the listing's type, and decide how listings with `NULL` (created earlier) are priced.
 - **Listing photos:** owners currently pick an illustrative photo bundled with the app. Uploading their own photos is left for a later issue.
 - **Document storage in production:** documents are on the backend server's local disk (migration 0004). A real deployment needs durable shared storage, backups, encryption at rest and a retention policy.
-- **Passenger identity data:** `national_id` and `date_of_birth` are personal data. Before real use, decide on access control, retention period and column-level encryption.
+- **Passenger identity data:** `national_id` is personal data. Since Issue #9 access is limited to the booking's customer (full value) and the listing's owner (name and last 4 characters), and the prototype accepts only fictional `DEMO` IDs. Before real use, decide on real ID formats, a retention period (for example removing passengers some time after the trip or a cancellation) and column-level encryption.
 - The ERD's rain forecast and the captain details mentioned in the report are not stored (boat details are free text in `boat_details` since migration 0003). Add them when those features are implemented.

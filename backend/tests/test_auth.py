@@ -258,6 +258,7 @@ def test_every_route_outside_public_browsing_requires_a_token(client: TestClient
         "/owner/listings/{listing_id}/documents",
         "/owner/listings/{listing_id}/documents/{document_type}",
         "/owner/listings/{listing_id}/documents/{document_type}/file",
+        "/owner/listings/{listing_id}/manifest",
         "/admin/summary",
         "/admin/listings",
         "/admin/listings/{listing_id}",
@@ -269,6 +270,7 @@ def test_every_route_outside_public_browsing_requires_a_token(client: TestClient
         "/bookings",
         "/bookings/{booking_id}",
         "/bookings/{booking_id}/cancel",
+        "/bookings/{booking_id}/passengers",
     }
 
 

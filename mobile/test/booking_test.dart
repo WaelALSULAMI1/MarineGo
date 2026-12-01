@@ -54,36 +54,6 @@ ButtonStyleButton buttonWith(WidgetTester tester, String label) => tester.widget
       find.ancestor(of: find.text(label), matching: find.bySubtype<ButtonStyleButton>()).first,
     );
 
-Map<String, dynamic> bookingJson({
-  int id = 900,
-  String status = 'pending',
-  String departure = '2035-12-05T17:00:00+03:00',
-  bool canCancel = true,
-  String title = 'رحلة غروب عائلية',
-}) {
-  return {
-    'id': id,
-    'request_id': 'r-$id',
-    'trip_id': 10,
-    'trip_title': title,
-    'trip_title_en': 'Family sunset cruise',
-    'marina_name': 'مرسى البحر الأحمر',
-    'marina_name_en': 'Red Sea Marina',
-    'cover_image': 'leisure_sunset_sailboat.jpg',
-    'booking_type': 'shared',
-    'pricing_unit': 'per_seat',
-    'departure_at': departure,
-    'return_at': departure.replaceFirst('17:00', '20:00'),
-    'seat_count': 2,
-    'unit_price_sar': '150.00',
-    'total_price_sar': '300.00',
-    'status': status,
-    'created_at': '2035-11-20T09:00:00Z',
-    'cancelled_at': status == 'cancelled' ? '2035-11-21T09:00:00Z' : null,
-    'can_cancel': canCancel,
-  };
-}
-
 void main() {
   group('models', () {
     test('request IDs are version 4 UUIDs and differ per attempt', () {

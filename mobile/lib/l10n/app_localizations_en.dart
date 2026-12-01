@@ -1702,4 +1702,210 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get customerOnlyHint =>
       'Sign in with a customer account to see bookings.';
+
+  @override
+  String get passengerDetailsTitle => 'Passenger details';
+
+  @override
+  String get addPassengerDetails => 'Add passenger details';
+
+  @override
+  String get editPassengerDetails => 'Edit passenger details';
+
+  @override
+  String get viewPassengerDetails => 'View passenger details';
+
+  @override
+  String passengersProgress(int submitted, int total) {
+    return 'Details added: $submitted of $total';
+  }
+
+  @override
+  String passengersRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passengers\' details left',
+      one: '1 passenger\'s details left',
+      zero: 'All passenger details are added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passengersNeededHint =>
+      'Add the details of everyone travelling before the trip. You can save some now and finish later.';
+
+  @override
+  String get yourDetailsTitle => 'Your details';
+
+  @override
+  String sharedPassengersIntro(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Enter the details of each person travelling on the $count seats you booked.',
+      one: 'Enter the details of the person travelling on this seat.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupPassengersTitle => 'Your group';
+
+  @override
+  String charterPassengersIntro(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add everyone in your group, up to $count people.',
+      one: 'Add the person travelling on this private trip.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passengerNumber(int number) {
+    return 'Passenger $number';
+  }
+
+  @override
+  String get passengerNameLabel => 'Full name';
+
+  @override
+  String get demoIdLabel => 'ID number (demo)';
+
+  @override
+  String get demoIdHint => 'e.g. DEMO482913';
+
+  @override
+  String get demoIdNotice =>
+      'This is a demo: use a made-up ID that starts with DEMO. Never enter a real ID, iqama or passport number.';
+
+  @override
+  String get passengerPrivacyNote =>
+      'Only you and the boat operator can see these details. The operator sees each name and only the last 4 characters of the ID.';
+
+  @override
+  String get errorDemoIdNumber =>
+      'Use a demo ID: DEMO followed by letters or numbers';
+
+  @override
+  String get errorDuplicateIdNumber =>
+      'Each passenger needs a different ID number';
+
+  @override
+  String get addPassenger => 'Add passenger';
+
+  @override
+  String removePassenger(int number) {
+    return 'Remove passenger $number';
+  }
+
+  @override
+  String clearPassenger(int number) {
+    return 'Clear passenger $number';
+  }
+
+  @override
+  String get savePassengers => 'Save details';
+
+  @override
+  String get passengersSaved => 'Passenger details saved';
+
+  @override
+  String get passengersSaveFailed =>
+      'Couldn\'t save the details. Check your connection and try again.';
+
+  @override
+  String get passengersCheckDetails =>
+      'Some details need fixing. Check the highlighted fields.';
+
+  @override
+  String get passengersOutdated =>
+      'These details were changed on another device, so we loaded the latest version. Review them and save again.';
+
+  @override
+  String get passengersLocked =>
+      'Passenger details can no longer be changed for this booking.';
+
+  @override
+  String get passengersLoadFailed => 'Couldn\'t load the passenger details';
+
+  @override
+  String get loadingPassengers => 'Loading passenger details…';
+
+  @override
+  String get noPassengersAdded => 'No passenger details were added.';
+
+  @override
+  String get unsavedChanges => 'Unsaved changes';
+
+  @override
+  String get discardChangesTitle => 'Leave without saving?';
+
+  @override
+  String get discardChangesBody =>
+      'The passenger details you entered haven\'t been saved.';
+
+  @override
+  String get keepEditing => 'Keep editing';
+
+  @override
+  String get discardChanges => 'Leave';
+
+  @override
+  String get passengerListTitle => 'Passenger list';
+
+  @override
+  String get viewPassengerList => 'View passenger list';
+
+  @override
+  String get passengerListHint =>
+      'See who is travelling on your upcoming departures.';
+
+  @override
+  String get manifestIntro =>
+      'Upcoming departures and their passengers. Only you can see this list; cancelled bookings are not shown.';
+
+  @override
+  String get manifestEmptyTitle => 'No upcoming bookings yet';
+
+  @override
+  String get manifestEmptyBody =>
+      'Passengers will appear here once customers book this trip.';
+
+  @override
+  String get manifestLoadFailed => 'Couldn\'t load the passenger list';
+
+  @override
+  String get loadingManifest => 'Loading the passenger list…';
+
+  @override
+  String manifestDepartureSummary(int reserved, int submitted) {
+    return 'Booked: $reserved · Details received: $submitted';
+  }
+
+  @override
+  String manifestMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count passengers\' details not added yet',
+      one: '1 passenger\'s details not added yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String idEndingWith(String last4) {
+    return 'ID ending $last4';
+  }
+
+  @override
+  String get detailsComplete => 'Details complete';
+
+  @override
+  String get detailsIncomplete => 'Details incomplete';
 }

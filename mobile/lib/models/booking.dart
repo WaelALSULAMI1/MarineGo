@@ -165,7 +165,9 @@ class Booking {
         status = BookingStatus.fromApi(json['status'] as String),
         createdAt = DateTime.parse(json['created_at'] as String),
         cancelledAt = json['cancelled_at'] == null ? null : DateTime.parse(json['cancelled_at'] as String),
-        canCancel = json['can_cancel'] as bool;
+        canCancel = json['can_cancel'] as bool,
+        passengersSubmitted = json['passengers_submitted'] as int,
+        canEditPassengers = json['can_edit_passengers'] as bool;
 
   final int id;
   final int tripId;
@@ -185,6 +187,12 @@ class Booking {
   final DateTime createdAt;
   final DateTime? cancelledAt;
   final bool canCancel;
+
+  /// Passenger details saved so far, out of [seatCount].
+  final int passengersSubmitted;
+  final bool canEditPassengers;
+
+  bool get passengersComplete => passengersSubmitted >= seatCount;
 
   String? get imageAsset => coverImage == null ? null : 'assets/images/$coverImage';
 

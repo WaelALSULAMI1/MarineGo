@@ -8,6 +8,7 @@ import '../models/admin_review.dart';
 import '../models/booking.dart';
 import '../models/listing_document.dart';
 import '../models/owner_listing.dart';
+import '../models/passenger.dart';
 import '../models/trip.dart';
 import '../models/user_profile.dart';
 
@@ -104,6 +105,30 @@ class ApiClient {
     return _parse('/bookings/$id/cancel', _bookingFromJson, idToken: idToken, method: 'POST');
   }
 
+  Future<BookingPassengers> fetchPassengers(String idToken, int bookingId) {
+    return _parse('/bookings/$bookingId/passengers', _passengersFromJson, idToken: idToken);
+  }
+
+  /// Saves the whole passenger list. [expectedVersion] is the version it had when loaded; the server refuses
+  /// the save with 409 if someone saved a newer list meanwhile.
+  Future<BookingPassengers> savePassengers(
+    String idToken,
+    int bookingId, {
+    required int expectedVersion,
+    required List<PassengerDraft> passengers,
+  }) {
+    return _parse('/bookings/$bookingId/passengers', _passengersFromJson,
+        idToken: idToken,
+        method: 'PUT',
+        body: {
+          'expected_version': expectedVersion,
+          'passengers': [for (final passenger in passengers) passenger.toJson()],
+        });
+  }
+
+  static BookingPassengers _passengersFromJson(Object? body) =>
+      BookingPassengers.fromJson(body as Map<String, dynamic>);
+
   static Booking _bookingFromJson(Object? body) => Booking.fromJson(body as Map<String, dynamic>);
 
   Future<UserProfile> fetchProfile(String idToken) {
@@ -150,6 +175,12 @@ class ApiClient {
 
   Future<void> deleteListing(String idToken, int id) async {
     await _send('/owner/listings/$id', idToken: idToken, method: 'DELETE');
+  }
+
+  /// The read-only passenger list of an owner's listing: upcoming departures and their bookings.
+  Future<PassengerManifest> fetchManifest(String idToken, int listingId) {
+    return _parse('/owner/listings/$listingId/manifest', (body) => PassengerManifest.fromJson(body as Map<String, dynamic>),
+        idToken: idToken);
   }
 
   Future<List<ListingDocument>> fetchListingDocuments(String idToken, int listingId) {

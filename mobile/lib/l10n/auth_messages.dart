@@ -15,6 +15,7 @@ String inputErrorText(InputError error, AppLocalizations l10n) {
     InputError.passwordMismatch => l10n.errorPasswordMismatch,
     InputError.textTooShort => l10n.errorMinLength(minNameLength),
     InputError.textTooLong => l10n.errorMaxLength(maxNameLength),
+    InputError.invalidDemoId => l10n.errorDemoIdNumber,
   };
 }
 

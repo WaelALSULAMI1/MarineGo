@@ -9,6 +9,7 @@ enum InputError {
   passwordMismatch,
   textTooShort,
   textTooLong,
+  invalidDemoId,
 }
 
 abstract final class PasswordPolicy {
@@ -81,6 +82,24 @@ InputError? validatePasswordConfirmation(String password, String? confirmation) 
     return InputError.required;
   }
   return confirmation == password ? null : InputError.passwordMismatch;
+}
+
+/// Passenger ID numbers in this prototype are fictional: DEMO followed by 1 to 16 letters or digits, for example
+/// DEMO482913. Real national ID, iqama or passport numbers are refused here and by the server
+/// (backend/app/passengers.py).
+const demoIdPrefix = 'DEMO';
+const maxIdNumberLength = 20;
+final _demoId = RegExp(r'^DEMO[A-Z0-9]{1,16}$');
+
+/// Upper case without spaces, as the server stores it.
+String normalizeIdNumber(String input) => input.replaceAll(_whitespace, '').toUpperCase();
+
+InputError? validateDemoIdNumber(String? input) {
+  final id = normalizeIdNumber(input ?? '');
+  if (id.isEmpty) {
+    return InputError.required;
+  }
+  return _demoId.hasMatch(id) ? null : InputError.invalidDemoId;
 }
 
 /// A person's name in Arabic, English or any other script, with spaces, hyphens, apostrophes and periods.

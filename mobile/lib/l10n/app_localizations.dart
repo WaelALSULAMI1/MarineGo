@@ -2953,6 +2953,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in with a customer account to see bookings.'**
   String get customerOnlyHint;
+
+  /// No description provided for @passengerDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passenger details'**
+  String get passengerDetailsTitle;
+
+  /// No description provided for @addPassengerDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Add passenger details'**
+  String get addPassengerDetails;
+
+  /// No description provided for @editPassengerDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit passenger details'**
+  String get editPassengerDetails;
+
+  /// No description provided for @viewPassengerDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View passenger details'**
+  String get viewPassengerDetails;
+
+  /// No description provided for @passengersProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Details added: {submitted} of {total}'**
+  String passengersProgress(int submitted, int total);
+
+  /// No description provided for @passengersRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{All passenger details are added} =1{1 passenger\'s details left} other{{count} passengers\' details left}}'**
+  String passengersRemaining(int count);
+
+  /// No description provided for @passengersNeededHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the details of everyone travelling before the trip. You can save some now and finish later.'**
+  String get passengersNeededHint;
+
+  /// No description provided for @yourDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your details'**
+  String get yourDetailsTitle;
+
+  /// No description provided for @sharedPassengersIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Enter the details of the person travelling on this seat.} other{Enter the details of each person travelling on the {count} seats you booked.}}'**
+  String sharedPassengersIntro(int count);
+
+  /// No description provided for @groupPassengersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your group'**
+  String get groupPassengersTitle;
+
+  /// No description provided for @charterPassengersIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add the person travelling on this private trip.} other{Add everyone in your group, up to {count} people.}}'**
+  String charterPassengersIntro(int count);
+
+  /// No description provided for @passengerNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Passenger {number}'**
+  String passengerNumber(int number);
+
+  /// No description provided for @passengerNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get passengerNameLabel;
+
+  /// No description provided for @demoIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'ID number (demo)'**
+  String get demoIdLabel;
+
+  /// No description provided for @demoIdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. DEMO482913'**
+  String get demoIdHint;
+
+  /// No description provided for @demoIdNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a demo: use a made-up ID that starts with DEMO. Never enter a real ID, iqama or passport number.'**
+  String get demoIdNotice;
+
+  /// No description provided for @passengerPrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you and the boat operator can see these details. The operator sees each name and only the last 4 characters of the ID.'**
+  String get passengerPrivacyNote;
+
+  /// No description provided for @errorDemoIdNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a demo ID: DEMO followed by letters or numbers'**
+  String get errorDemoIdNumber;
+
+  /// No description provided for @errorDuplicateIdNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Each passenger needs a different ID number'**
+  String get errorDuplicateIdNumber;
+
+  /// No description provided for @addPassenger.
+  ///
+  /// In en, this message translates to:
+  /// **'Add passenger'**
+  String get addPassenger;
+
+  /// No description provided for @removePassenger.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove passenger {number}'**
+  String removePassenger(int number);
+
+  /// No description provided for @clearPassenger.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear passenger {number}'**
+  String clearPassenger(int number);
+
+  /// No description provided for @savePassengers.
+  ///
+  /// In en, this message translates to:
+  /// **'Save details'**
+  String get savePassengers;
+
+  /// No description provided for @passengersSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Passenger details saved'**
+  String get passengersSaved;
+
+  /// No description provided for @passengersSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the details. Check your connection and try again.'**
+  String get passengersSaveFailed;
+
+  /// No description provided for @passengersCheckDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Some details need fixing. Check the highlighted fields.'**
+  String get passengersCheckDetails;
+
+  /// No description provided for @passengersOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'These details were changed on another device, so we loaded the latest version. Review them and save again.'**
+  String get passengersOutdated;
+
+  /// No description provided for @passengersLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Passenger details can no longer be changed for this booking.'**
+  String get passengersLocked;
+
+  /// No description provided for @passengersLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the passenger details'**
+  String get passengersLoadFailed;
+
+  /// No description provided for @loadingPassengers.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading passenger details…'**
+  String get loadingPassengers;
+
+  /// No description provided for @noPassengersAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'No passenger details were added.'**
+  String get noPassengersAdded;
+
+  /// No description provided for @unsavedChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved changes'**
+  String get unsavedChanges;
+
+  /// No description provided for @discardChangesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave without saving?'**
+  String get discardChangesTitle;
+
+  /// No description provided for @discardChangesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The passenger details you entered haven\'t been saved.'**
+  String get discardChangesBody;
+
+  /// No description provided for @keepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get keepEditing;
+
+  /// No description provided for @discardChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get discardChanges;
+
+  /// No description provided for @passengerListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Passenger list'**
+  String get passengerListTitle;
+
+  /// No description provided for @viewPassengerList.
+  ///
+  /// In en, this message translates to:
+  /// **'View passenger list'**
+  String get viewPassengerList;
+
+  /// No description provided for @passengerListHint.
+  ///
+  /// In en, this message translates to:
+  /// **'See who is travelling on your upcoming departures.'**
+  String get passengerListHint;
+
+  /// No description provided for @manifestIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming departures and their passengers. Only you can see this list; cancelled bookings are not shown.'**
+  String get manifestIntro;
+
+  /// No description provided for @manifestEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No upcoming bookings yet'**
+  String get manifestEmptyTitle;
+
+  /// No description provided for @manifestEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Passengers will appear here once customers book this trip.'**
+  String get manifestEmptyBody;
+
+  /// No description provided for @manifestLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the passenger list'**
+  String get manifestLoadFailed;
+
+  /// No description provided for @loadingManifest.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the passenger list…'**
+  String get loadingManifest;
+
+  /// No description provided for @manifestDepartureSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked: {reserved} · Details received: {submitted}'**
+  String manifestDepartureSummary(int reserved, int submitted);
+
+  /// No description provided for @manifestMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 passenger\'s details not added yet} other{{count} passengers\' details not added yet}}'**
+  String manifestMissing(int count);
+
+  /// No description provided for @idEndingWith.
+  ///
+  /// In en, this message translates to:
+  /// **'ID ending {last4}'**
+  String idEndingWith(String last4);
+
+  /// No description provided for @detailsComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Details complete'**
+  String get detailsComplete;
+
+  /// No description provided for @detailsIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Details incomplete'**
+  String get detailsIncomplete;
 }
 
 class _AppLocalizationsDelegate

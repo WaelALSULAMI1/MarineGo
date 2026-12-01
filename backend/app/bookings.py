@@ -12,10 +12,11 @@ Availability policy for the prototype
 
 Lifecycle and payment boundary
 ------------------------------
-A new booking is `pending`: its seats are reserved at once, but it is neither paid nor confirmed. Passenger
-details (Issue #9) and simulated payment protection (Issue #11) will move it to `confirmed`; no payment is
-taken or recorded here. The customer can cancel a `pending` or `confirmed` booking until its departure, which
-releases the seats.
+A new booking is `pending`: its seats are reserved at once, but it is neither paid nor confirmed. Simulated
+payment protection (Issue #11) will move it to `confirmed` once its passenger details (Issue #9,
+app/passengers.py) are complete; no payment is taken or recorded here, and saving passenger details never changes
+a booking's status, seats or price. The customer can cancel a `pending` or `confirmed` booking until its
+departure, which releases the seats.
 
 Concurrency
 -----------
@@ -57,6 +58,8 @@ BIGINT_MAX = 9_223_372_036_854_775_807
 
 BookingStatus = Literal["pending", "confirmed", "cancelled", "completed"]
 CANCELLABLE: tuple[BookingStatus, ...] = ("pending", "confirmed")
+# Passenger details can change while the booking is in one of these statuses and has not departed (Issue #9).
+PASSENGERS_EDITABLE: tuple[BookingStatus, ...] = ("pending", "confirmed")
 
 LOCK_TIMEOUT = "5s"
 
@@ -195,6 +198,8 @@ class Booking(BaseModel):
     created_at: datetime
     cancelled_at: datetime | None
     can_cancel: bool
+    passengers_submitted: int = Field(description="Passenger details saved so far (Issue #9), out of `seat_count`.")
+    can_edit_passengers: bool
 
 
 @dataclass
@@ -216,6 +221,7 @@ class _BookingRow:
     created_at: datetime
     cancelled_at: datetime | None
     request_id: UUID | None
+    passengers_submitted: int
 
     def to_booking(self, now: datetime) -> Booking:
         departure = self.departure_at.astimezone(SAUDI_TIME)
@@ -239,6 +245,8 @@ class _BookingRow:
             created_at=self.created_at,
             cancelled_at=self.cancelled_at,
             can_cancel=self.status in CANCELLABLE and self.departure_at > now,
+            passengers_submitted=self.passengers_submitted,
+            can_edit_passengers=self.status in PASSENGERS_EDITABLE and self.departure_at > now,
         )
 
 
@@ -261,7 +269,8 @@ BOOKING_COLUMNS = """
     b.booking_id AS id, b.listing_id AS trip_id, l.title AS trip_title, l.title_en AS trip_title_en,
     l.marina_location AS marina_name, l.marina_location_en AS marina_name_en, l.cover_image,
     b.booking_type, b.departure_at, l.end_time, b.seat_count, b.unit_price AS unit_price_sar,
-    b.total_price AS total_price_sar, b.status, b.created_at, b.cancelled_at, b.request_id
+    b.total_price AS total_price_sar, b.status, b.created_at, b.cancelled_at, b.request_id,
+    (SELECT count(*) FROM passenger_info p WHERE p.booking_id = b.booking_id)::int AS passengers_submitted
 """
 SELECT_BOOKINGS = f"""
     SELECT {BOOKING_COLUMNS}

@@ -13,6 +13,7 @@ import '../widgets/centered_content.dart';
 import '../widgets/icon_label.dart';
 import '../widgets/language_button.dart';
 import '../widgets/listing_documents_section.dart';
+import 'owner_manifest_screen.dart';
 import '../widgets/listing_status_badge.dart';
 import '../widgets/notice_banner.dart';
 import '../widgets/section_card.dart';
@@ -154,6 +155,18 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
         ListingAction.edit || ListingAction.delete => '',
       };
 
+  void _openManifest() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => OwnerManifestScreen(
+          auth: widget.auth,
+          onToggleLanguage: widget.onToggleLanguage,
+          listingId: _listing.id,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -271,6 +284,24 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
     final boat = listing.boatDetails == null
         ? null
         : SectionCard(title: l10n.boatDetailsTitle, child: Text(listing.boatDetails!));
+    // Showcase listings can never be booked, so they have no passengers.
+    final passengers = listing.isShowcase
+        ? null
+        : SectionCard(
+            title: l10n.passengerListTitle,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.passengerListHint),
+                const SizedBox(height: AppSpacing.md - 4),
+                OutlinedButton.icon(
+                  onPressed: _openManifest,
+                  icon: const Icon(Icons.assignment_ind_outlined),
+                  label: Text(l10n.viewPassengerList),
+                ),
+              ],
+            ),
+          );
     final documents = ListingDocumentsSection(
       key: _documentsKey,
       auth: widget.auth,
@@ -282,7 +313,16 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
       builder: (context, constraints) {
         if (constraints.maxWidth < Breakpoints.desktop) {
           return SpacedColumn(
-            children: [heading, status, documents, image, facts, if (about != null) about, if (boat != null) boat],
+            children: [
+              heading,
+              status,
+              if (passengers != null) passengers,
+              documents,
+              image,
+              facts,
+              if (about != null) about,
+              if (boat != null) boat,
+            ],
           );
         }
         return Row(
@@ -293,7 +333,10 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
               child: SpacedColumn(children: [image, heading, if (about != null) about, if (boat != null) boat]),
             ),
             const SizedBox(width: AppSpacing.lg),
-            Expanded(flex: 2, child: SpacedColumn(children: [status, documents, facts])),
+            Expanded(
+              flex: 2,
+              child: SpacedColumn(children: [status, if (passengers != null) passengers, documents, facts]),
+            ),
           ],
         );
       },
