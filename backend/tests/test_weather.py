@@ -17,9 +17,9 @@ from app.marine_risk import HOUR
 from app.migrations import DEMO_SEED_FILE, SHOWCASE_SEED_FILE, load_seed
 from app.weather import (
     WeatherAssessmentService,
-    forecast_location_for,
     get_weather_service,
     load_cached_forecast,
+    marina_location,
     save_cached_forecast,
 )
 from app.weather_provider import Forecast, ForecastLocation, GridPoint, HourlyConditions, WeatherProviderError
@@ -28,11 +28,15 @@ from tests.test_marine_risk import CALM
 
 NOW = datetime(2026, 12, 3, 9, tzinfo=UTC)  # 12:00 in Saudi Arabia
 TOMORROW = "2026-12-04"
-RED_SEA_LINK = "https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8?g_st=iw"
-RED_SEA_KEY = "red_sea_marina_north_obhur"
-SUNSET = "Sunset Sailboat Cruise"  # Red Sea Marina, 17:00-20:00
-FISHING = "Deep Sea Fishing Morning"  # Al Budai Marina, 05:00-10:00
-YACHT = "Yacht Day Trip"  # Al Lulua Marina: no verified coordinates
+RED_SEA_LINK = "https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8"
+RED_SEA_KEY = "jeddah_obhur"
+BUDAI_KEY = "jeddah_south_corniche"
+SUNSET = "Sunset Sailboat Cruise"  # Red Sea Marina (Obhur reference point), 17:00-20:00
+FISHING = "Deep Sea Fishing Morning"  # Al Budai Marina (South Corniche reference point), 05:00-10:00
+YACHT = "Yacht Day Trip"  # Al Lulua Marina: Obhur, no verified pin
+SNORKELLING = "Reef Snorkelling Trip"  # Al Ahlam Marina: Obhur, no verified pin
+DIVING = "Coral Reef Diving Trip"  # Jeddah Yacht Club & Marina: Obhur, verified pin
+COASTAL = "Coastal Fishing Trip"  # Jeddah Municipality Marina: Obhur, verified pin
 
 
 class Clock:
@@ -106,16 +110,24 @@ def trips(db: psycopg.Connection) -> dict[str, int]:
     return dict(rows)
 
 
-def insert_listing(db: psycopg.Connection, status: str = "approved", maps_url: str | None = RED_SEA_LINK) -> int:
+def marina_id(db: psycopg.Connection, link: str = RED_SEA_LINK) -> int:
+    return db.execute("SELECT marina_id FROM marinas WHERE maps_url = %s", (link,)).fetchone()[0]
+
+
+def insert_listing(
+    db: psycopg.Connection, status: str = "approved", link: str = RED_SEA_LINK, legacy_marina: str | None = None
+) -> int:
+    """A listing at the registered marina with `link`, or one whose marina was typed before the registry."""
     owner_id = db.execute("SELECT min(owner_id) FROM boat_owners").fetchone()[0]
+    registered = None if legacy_marina else marina_id(db, link)
     return db.execute(
         """
-        INSERT INTO trip_listings (owner_id, title, trip_type, booking_type, price, capacity, marina_location,
-                                   marina_maps_url, status, start_time, end_time)
-        VALUES (%s, 'Owner trip', 'fishing', 'shared', 100, 4, 'Red Sea Marina', %s, %s, '09:00', '12:00')
+        INSERT INTO trip_listings (owner_id, title, trip_type, booking_type, price, capacity, marina_id,
+                                   marina_location, status, start_time, end_time)
+        VALUES (%s, 'Owner trip', 'fishing', 'shared', 100, 4, %s, %s, %s, '09:00', '12:00')
         RETURNING listing_id
         """,
-        (owner_id, maps_url, status),
+        (owner_id, registered, legacy_marina, status),
     ).fetchone()[0]
 
 
@@ -146,15 +158,29 @@ def test_assessment_of_a_public_trip(client: TestClient, trips: dict[str, int], 
     assert provider.calls == [RED_SEA_KEY]
 
 
-def test_source_location_and_timestamps_are_reported(client: TestClient, trips: dict[str, int]) -> None:
+def test_source_location_and_timestamps_are_reported(
+    client: TestClient, db: psycopg.Connection, trips: dict[str, int]
+) -> None:
     body = weather(client, trips[SUNSET]).json()
 
     assert (body["provider"], body["source_attribution"]) == ("Fake", "Fake weather data")
     assert body["retrieved_at"] == body["assessed_at"] == "2026-12-03T09:00:00Z"
     assert body["forecast_available_until"] == "2026-12-09T23:00:00Z"
     location = body["forecast_location"]
-    assert (location["key"], location["basis"], location["latitude"]) == (RED_SEA_KEY, "departure_marina", 21.72466)
-    assert location["marine_grid"]["distance_km"] == 2.1
+    assert location.pop("marine_grid")["distance_km"] == location.pop("atmosphere_grid")["distance_km"] == 2.1
+    assert location == {
+        "key": RED_SEA_KEY,
+        "zone": "Obhur, north Jeddah",
+        "reference_name": "Red Sea Marina, North Obhur, Jeddah",
+        "latitude": 21.72466,
+        "longitude": 39.10533,
+        "basis": "exact_marina",
+        "approximate": False,
+        "marina_id": marina_id(db),
+        "marina_name": "مرسى البحر الأحمر، أبحر الشمالية، جدة",
+        "marina_name_en": "Red Sea Marina, North Obhur, Jeddah",
+        "distance_from_reference_km": 0.0,
+    }
     codes = [notice["code"] for notice in body["limitations"]]
     assert codes == ["DECISION_SUPPORT_ONLY", "FORECAST_NOT_OBSERVATION", "NO_BOOKING_EFFECT", "MARINA_AREA_FORECAST"]
 
@@ -211,15 +237,67 @@ def test_today_and_the_last_bookable_day_are_accepted(client: TestClient, trips:
     assert weather(client, trips[SUNSET], "2027-02-01").json()["status"] == "FORECAST_UNAVAILABLE"
 
 
-def test_unknown_marina_location_is_unknown_without_calling_the_provider(
+def test_marina_without_a_verified_pin_uses_its_zone_forecast(
+    client: TestClient, trips: dict[str, int], provider: FakeProvider
+) -> None:
+    body = weather(client, trips[YACHT]).json()
+
+    assert (body["status"], body["overall_risk"]) == ("ASSESSED", "LOWER_RISK")
+    location = body["forecast_location"]
+    assert (location["key"], location["basis"], location["approximate"]) == (RED_SEA_KEY, "nearby_marina", True)
+    assert (location["marina_name_en"], location["distance_from_reference_km"]) == (
+        "Al Lulua Marina, South Obhur, Jeddah", None,
+    )
+    assert (location["reference_name"], location["latitude"]) == ("Red Sea Marina, North Obhur, Jeddah", 21.72466)
+    notice = body["limitations"][-1]
+    assert notice["code"] == "NEARBY_MARINA_FORECAST"
+    assert notice["message"].startswith(
+        "Al Lulua Marina, South Obhur, Jeddah has no verified coordinates of its own and is in the same area as "
+        "Red Sea Marina, North Obhur, Jeddah."
+    )
+    assert provider.calls == [RED_SEA_KEY]
+
+
+@pytest.mark.parametrize(("trip", "distance"), [(DIVING, 4.4), (COASTAL, 0.8)])
+def test_marina_with_a_verified_pin_reports_its_distance_from_the_reference(
+    client: TestClient, trips: dict[str, int], trip: str, distance: float
+) -> None:
+    body = weather(client, trips[trip]).json()
+
+    location = body["forecast_location"]
+    assert (location["key"], location["basis"], location["distance_from_reference_km"]) == (
+        RED_SEA_KEY, "nearby_marina", distance,
+    )
+    assert f"is about {distance:g} km from Red Sea Marina" in body["limitations"][-1]["message"]
+
+
+def test_listing_without_a_registered_marina_is_unknown_without_calling_the_provider(
     client: TestClient, db: psycopg.Connection, trips: dict[str, int], provider: FakeProvider
 ) -> None:
-    for listing_id in (trips[YACHT], insert_listing(db, maps_url=None)):
-        body = weather(client, listing_id).json()
+    # Typed marina text is never matched, even when it names a registered marina.
+    for marina in ("Red Sea Marina, North Obhur, Jeddah", "Private jetty"):
+        body = weather(client, insert_listing(db, legacy_marina=marina)).json()
         assert (body["status"], body["overall_risk"], body["retryable"]) == ("LOCATION_UNAVAILABLE", "UNKNOWN", False)
         assert body["forecast_location"] is None and body["provider"] is None
         assert body["reasons"][0]["code"] == "LOCATION_UNAVAILABLE"
     assert provider.calls == []
+
+
+def test_zone_without_a_reference_point_is_unknown(
+    client: TestClient, db: psycopg.Connection, trips: dict[str, int], provider: FakeProvider
+) -> None:
+    db.execute("UPDATE marinas SET is_zone_reference = false WHERE zone_key = %s", (BUDAI_KEY,))
+
+    assert weather(client, trips[FISHING]).json()["status"] == "LOCATION_UNAVAILABLE"
+    assert provider.calls == []
+
+
+def test_inactive_marina_still_forecasts_existing_listings(
+    client: TestClient, db: psycopg.Connection, trips: dict[str, int]
+) -> None:
+    db.execute("UPDATE marinas SET is_active = false")
+
+    assert weather(client, trips[YACHT]).json()["status"] == "ASSESSED"
 
 
 def test_dates_beyond_the_forecast_are_unknown(
@@ -283,17 +361,31 @@ def test_cache_miss_then_hit(
     assert second["retrieved_at"] == "2026-12-03T09:00:00Z" and second["stale"] is False
 
 
-def test_trips_from_the_same_marina_share_one_forecast(
+def test_trips_in_the_same_zone_share_one_forecast(
     client: TestClient, db: psycopg.Connection, trips: dict[str, int], provider: FakeProvider
 ) -> None:
-    other_trip = insert_listing(db, maps_url="https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8")
+    other_trip = insert_listing(db)
+    obhur = (trips[SUNSET], other_trip, trips[YACHT], trips[SNORKELLING], trips[DIVING], trips[COASTAL])
 
+    bodies = [weather(client, trip_id).json() for trip_id in (*obhur, trips[FISHING])]
+
+    assert provider.calls == [RED_SEA_KEY, BUDAI_KEY]
+    assert [body["forecast_location"]["key"] for body in bodies] == [RED_SEA_KEY] * 6 + [BUDAI_KEY]
+    assert {body["retrieved_at"] for body in bodies} == {"2026-12-03T09:00:00Z"}
+    assert db.execute("SELECT location_key FROM weather_forecasts ORDER BY 1").fetchall() == [
+        (RED_SEA_KEY,), (BUDAI_KEY,),
+    ]
+
+
+def test_zone_forecast_expires_for_every_marina_in_it(
+    client: TestClient, trips: dict[str, int], provider: FakeProvider, clock: Clock
+) -> None:
     weather(client, trips[SUNSET])
-    weather(client, other_trip)
-    weather(client, trips[FISHING])
+    clock.now = NOW + timedelta(hours=3)
 
-    assert provider.calls == [RED_SEA_KEY, "al_budai_marina_south_corniche"]
-    assert db.execute("SELECT count(*) FROM weather_forecasts").fetchone() == (2,)
+    assert weather(client, trips[YACHT]).json()["retrieved_at"] == "2026-12-03T12:00:00Z"
+    assert weather(client, trips[SNORKELLING]).json()["retrieved_at"] == "2026-12-03T12:00:00Z"
+    assert provider.calls == [RED_SEA_KEY, RED_SEA_KEY]
 
 
 def test_cache_expires_after_three_hours(
@@ -467,12 +559,84 @@ def test_an_older_download_never_replaces_a_newer_one(db: psycopg.Connection, pr
 # --- Locations and settings ------------------------------------------------------------------------
 
 
-def test_locations_match_only_exact_verified_maps_links() -> None:
-    assert forecast_location_for(RED_SEA_LINK).key == RED_SEA_KEY  # type: ignore[union-attr]
-    assert forecast_location_for("https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8").key == RED_SEA_KEY  # type: ignore[union-attr]
-    assert forecast_location_for("https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx9") is None
-    assert forecast_location_for("https://maps.app.goo.gl/j2wEkC1s78FQTEAR9?g_st=iw") is None
-    assert forecast_location_for(None) is None
+APPROVED_MARINAS = {
+    # English name: (Google Maps link, weather zone, zone reference, verified pin)
+    "Red Sea Marina, North Obhur, Jeddah": ("MQQBzPQXJHTsX6Jx8", RED_SEA_KEY, True, (21.72466, 39.10533)),
+    "Al Lulua Marina, South Obhur, Jeddah": ("j2wEkC1s78FQTEAR9", RED_SEA_KEY, False, None),
+    "Al Ahlam Marina, South Obhur, Jeddah": ("DqnPCpgzVtGydgf47", RED_SEA_KEY, False, None),
+    "Jeddah Municipality Marina, Obhur, Jeddah": ("RpzYXemDptRBxDXD9", RED_SEA_KEY, False, (21.71714, 39.1048)),
+    "Jeddah Yacht Club & Marina, Obhur, Jeddah": ("s1VHHcHcKKXpShqH8", RED_SEA_KEY, False, (21.75602, 39.13055)),
+    "Samaco Marina, Obhur, Jeddah": ("eVGhHm43v7ui621EA", RED_SEA_KEY, False, (21.71727, 39.10188)),
+    "Al Budai Marina, South Corniche, Jeddah": ("yZduoYxR5MpdB4r48", BUDAI_KEY, True, (21.27109, 39.12139)),
+}
+
+
+def test_registry_holds_the_approved_marinas_once(db: psycopg.Connection) -> None:
+    rows = db.execute(
+        "SELECT name_en, maps_url, zone_key, is_zone_reference, latitude, longitude, is_active FROM marinas"
+    ).fetchall()
+
+    registry = {
+        name: (url.removeprefix("https://maps.app.goo.gl/"), zone, reference, None if lat is None else (lat, lon))
+        for name, url, zone, reference, lat, lon, active in rows
+        if active
+    }
+    assert registry == APPROVED_MARINAS
+    assert len(rows) == len(APPROVED_MARINAS)
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        ("name_en", " red sea marina, north obhur, jeddah"),
+        ("name", "مرسى البحر الأحمر، أبحر الشمالية، جدة"),
+        ("maps_url", "https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8"),
+    ],
+)
+def test_registry_refuses_duplicate_marinas(db: psycopg.Connection, column: str, value: str) -> None:
+    marina = {"name": "مرسى جديد", "name_en": "New Marina", "maps_url": "https://maps.app.goo.gl/New1", column: value}
+
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        db.execute(
+            "INSERT INTO marinas (name, name_en, maps_url, zone_key) VALUES (%(name)s, %(name_en)s, %(maps_url)s, %(zone)s)",
+            {**marina, "zone": RED_SEA_KEY},
+        )
+
+
+def test_zone_has_one_reference_point_with_coordinates(db: psycopg.Connection) -> None:
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        db.execute("UPDATE marinas SET is_zone_reference = true WHERE latitude IS NOT NULL AND zone_key = %s",
+                   (RED_SEA_KEY,))
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute("UPDATE marinas SET latitude = NULL, longitude = NULL WHERE is_zone_reference")
+
+
+def test_every_seeded_listing_uses_a_registered_marina(db: psycopg.Connection) -> None:
+    load_seed(db, DEMO_SEED_FILE)
+    load_seed(db, SHOWCASE_SEED_FILE)
+
+    assert db.execute(
+        "SELECT count(*), count(marina_id), count(marina_location), count(marina_maps_url) FROM trip_listings"
+    ).fetchone() == (9, 9, 0, 0)
+
+
+@pytest.mark.parametrize("name_en", APPROVED_MARINAS)
+def test_each_marina_is_forecast_from_its_zone_reference(db: psycopg.Connection, name_en: str) -> None:
+    link, zone, reference, pin = APPROVED_MARINAS[name_en]
+    location = marina_location(db, marina_id(db, f"https://maps.app.goo.gl/{link}"))
+
+    assert location is not None
+    assert (location.point.key, location.is_reference, location.basis) == (
+        zone, reference, "exact_marina" if reference else "nearby_marina",
+    )
+    reference_pin = (21.72466, 39.10533) if zone == RED_SEA_KEY else (21.27109, 39.12139)
+    assert (location.point.latitude, location.point.longitude) == reference_pin
+    assert (location.distance_km is None) == (pin is None)
+
+
+def test_unregistered_marina_has_no_forecast_location(db: psycopg.Connection) -> None:
+    assert marina_location(db, None) is None
+    assert marina_location(db, 999_999) is None
 
 
 @pytest.mark.parametrize("values", [{"weather_forecast_days": 9}, {"weather_cache_ttl_minutes": 5}])

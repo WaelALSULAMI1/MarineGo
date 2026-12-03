@@ -10,15 +10,12 @@ from app.database import get_connection
 from app.main import create_app
 from app.migrations import DEMO_SEED_FILE, SHOWCASE_SEED_FILE, load_seed, main
 
-SUPPLIED_MAPS_URLS = {
-    "https://maps.app.goo.gl/DqnPCpgzVtGydgf47?g_st=iw",
-    "https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8?g_st=iw",
-    "https://maps.app.goo.gl/yZduoYxR5MpdB4r48?g_st=iw",
-    "https://maps.app.goo.gl/55gMxdvT2icbvbz56?g_st=iw",
-    "https://maps.app.goo.gl/qGH3Kj2axdDpQBP6A?g_st=iw",
-    "https://maps.app.goo.gl/XuKKT6KV2PGX5ux56?g_st=iw",
-    "https://maps.app.goo.gl/2ovV4nUGNLQHbhbM6?g_st=iw",
-    "https://maps.app.goo.gl/j2wEkC1s78FQTEAR9?g_st=iw",
+REGISTERED_MAPS_URLS = {
+    f"https://maps.app.goo.gl/{link}"
+    for link in (
+        "MQQBzPQXJHTsX6Jx8", "j2wEkC1s78FQTEAR9", "DqnPCpgzVtGydgf47", "RpzYXemDptRBxDXD9", "s1VHHcHcKKXpShqH8",
+        "eVGhHm43v7ui621EA", "yZduoYxR5MpdB4r48",
+    )
 }
 
 
@@ -79,7 +76,7 @@ def test_schedules_are_consistent(client: TestClient, showcase: psycopg.Connecti
     assert (sunset["start_time"], sunset["end_time"], sunset["duration_minutes"]) == ("17:00:00", "20:00:00", 180)
 
 
-def test_trip_details_include_operator_and_supplied_map_link(
+def test_trip_details_include_operator_and_registered_map_link(
     client: TestClient, showcase: psycopg.Connection
 ) -> None:
     details = [client.get(f"/trips/{trip['id']}").json() for trip in client.get("/trips").json()]
@@ -87,7 +84,8 @@ def test_trip_details_include_operator_and_supplied_map_link(
     assert {trip["operator_name_en"] for trip in details} == {"Horizon Sail", "Coral Depths"}
     assert all("تجريبي" not in trip["operator_name"] for trip in details)
     assert all(trip["description"] and trip["description_en"] for trip in details)
-    assert {trip["marina_maps_url"] for trip in details} <= SUPPLIED_MAPS_URLS
+    assert {trip["marina_maps_url"] for trip in details} <= REGISTERED_MAPS_URLS
+    assert all(trip["marina_id"] for trip in details)
     assert len({trip["marina_maps_url"] for trip in details}) == 6
 
 
@@ -194,9 +192,14 @@ def test_invalid_schedules_are_rejected(db: psycopg.Connection, start: time, end
         insert_listing(db, "draft", start, end)
 
 
-def test_maps_url_must_be_a_google_maps_short_link(showcase: psycopg.Connection) -> None:
+def test_maps_url_must_be_a_google_maps_short_link(db: psycopg.Connection) -> None:
     with pytest.raises(psycopg.errors.CheckViolation):
-        showcase.execute("UPDATE trip_listings SET marina_maps_url = 'https://example.com/map'")
+        db.execute("UPDATE marinas SET maps_url = 'https://example.com/map' WHERE marina_id = 1")
+
+
+def test_registered_listing_cannot_also_keep_typed_marina_text(showcase: psycopg.Connection) -> None:
+    with pytest.raises(psycopg.errors.CheckViolation):
+        showcase.execute("UPDATE trip_listings SET marina_location = 'Typed marina'")
 
 
 def test_seed_command_refuses_outside_development(monkeypatch: pytest.MonkeyPatch) -> None:

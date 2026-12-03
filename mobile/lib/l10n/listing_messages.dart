@@ -102,7 +102,6 @@ String listingInputErrorText(ListingInputError error, AppLocalizations l10n, {in
     ListingInputError.priceTooHigh => l10n.errorPriceTooHigh(ListingLimits.priceMax),
     ListingInputError.invalidCapacity => l10n.errorCapacityInvalid,
     ListingInputError.capacityTooHigh => l10n.errorCapacityTooHigh(ListingLimits.capacityMax),
-    ListingInputError.invalidMapsUrl => l10n.errorMapsUrl,
     ListingInputError.endBeforeStart => l10n.errorEndBeforeStart,
     ListingInputError.durationTooShort => l10n.errorDurationTooShort(ListingLimits.durationMinMinutes),
     ListingInputError.durationTooLong => l10n.errorDurationTooLong(ListingLimits.durationMaxMinutes ~/ 60),

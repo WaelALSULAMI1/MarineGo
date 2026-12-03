@@ -37,6 +37,7 @@ from app.weather_provider import (
     HourlyConditions,
     WeatherProvider,
     WeatherProviderError,
+    distance_km,
 )
 
 logger = logging.getLogger(__name__)
@@ -45,21 +46,49 @@ DEFAULT_CACHE_TTL = timedelta(hours=3)
 # Beyond this age a stale forecast is no longer shown even when the provider is down.
 STALE_LIMIT = timedelta(hours=24)
 
-# Forecast points for marinas whose coordinates were verified (docs/marina-locations.md), keyed by the listing's
-# Google Maps link without its query string. Marina names typed by owners are never matched loosely: a listing with
-# any other link, or none, gets LOCATION_UNAVAILABLE.
-FORECAST_LOCATIONS: dict[str, ForecastLocation] = {
-    "https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8": ForecastLocation(
-        "red_sea_marina_north_obhur", "Red Sea Marina, North Obhur, Jeddah", 21.72466, 39.10533
-    ),
-    "https://maps.app.goo.gl/yZduoYxR5MpdB4r48": ForecastLocation(
-        "al_budai_marina_south_corniche", "Al Budai Marina, South Corniche, Jeddah", 21.27109, 39.12139
-    ),
-}
+LocationBasis = Literal["exact_marina", "nearby_marina"]
+
+
+@dataclass(frozen=True)
+class MarinaLocation:
+    """A registered marina and the reference point of its weather zone; `point.key` keys the zone's forecast."""
+
+    marina_id: int
+    marina_name_en: str
+    zone_name: str
+    point: ForecastLocation
+    is_reference: bool
+    distance_km: float | None
+
+    @property
+    def basis(self) -> LocationBasis:
+        return "exact_marina" if self.is_reference else "nearby_marina"
+
+
+# Each zone is forecast from its reference marina's verified pin, so all marinas in a zone share one cached forecast.
+MARINA_LOCATION = """
+    SELECT m.marina_id, m.name_en, m.latitude, m.longitude, z.zone_key, z.name, r.name_en, r.latitude, r.longitude,
+        r.marina_id = m.marina_id
+    FROM marinas m
+    JOIN weather_zones z ON z.zone_key = m.zone_key
+    JOIN marinas r ON r.zone_key = m.zone_key AND r.is_zone_reference
+    WHERE m.marina_id = %s
+"""
+
+
+def marina_location(connection: psycopg.Connection, marina_id: int | None) -> MarinaLocation | None:
+    row = None if marina_id is None else connection.execute(MARINA_LOCATION, (marina_id,)).fetchone()
+    if row is None:
+        return None
+    marina_id, name_en, latitude, longitude, zone_key, zone_name, reference, ref_latitude, ref_longitude, same = row
+    point = ForecastLocation(zone_key, reference, ref_latitude, ref_longitude)
+    distance = None if latitude is None else round(distance_km(latitude, longitude, ref_latitude, ref_longitude), 1)
+    return MarinaLocation(marina_id, name_en, zone_name, point, same, distance)
+
 
 Status = Literal["ASSESSED", "LOCATION_UNAVAILABLE", "FORECAST_UNAVAILABLE", "WEATHER_UNAVAILABLE"]
 STATUS_REASONS: dict[Status, str] = {
-    "LOCATION_UNAVAILABLE": "No verified forecast coordinates are recorded for this trip's departure marina.",
+    "LOCATION_UNAVAILABLE": "The departure marina is not a registered marina with a weather zone.",
     "FORECAST_UNAVAILABLE": "The selected date is beyond the period the weather forecast currently covers.",
     "WEATHER_UNAVAILABLE": "The weather provider could not be reached and no usable forecast is cached. "
     "Try again later.",
@@ -92,11 +121,19 @@ class InvalidWeatherDate(ValueError):
 
 
 class ForecastLocationInfo(BaseModel):
+    """`key` identifies the zone's forecast; the coordinates are its reference point, not the listing's marina."""
+
     key: str
-    name: str
+    zone: str
+    reference_name: str
     latitude: float
     longitude: float
-    basis: Literal["departure_marina"] = "departure_marina"
+    basis: LocationBasis
+    approximate: bool
+    marina_id: int
+    marina_name: str
+    marina_name_en: str | None
+    distance_from_reference_km: float | None
     marine_grid: GridPoint | None = None
     atmosphere_grid: GridPoint | None = None
 
@@ -132,10 +169,6 @@ class WeatherAssessment(WeatherReport):
 class TimeWindowComparison(WeatherReport):
     windows: list[TimeWindow]
     differences: list[Notice]
-
-
-def forecast_location_for(maps_url: str | None) -> ForecastLocation | None:
-    return None if maps_url is None else FORECAST_LOCATIONS.get(maps_url.split("?", 1)[0])
 
 
 # --- Cache storage ---------------------------------------------------------------------------------
@@ -197,7 +230,8 @@ class _Context:
     day: date
     departure_at: datetime
     return_at: datetime
-    location: ForecastLocation | None
+    trip: trips.TripDetail
+    location: MarinaLocation | None
     retrieved: _Retrieved
     now: datetime
 
@@ -260,13 +294,13 @@ class WeatherAssessmentService:
         if not today <= day <= last:
             raise InvalidWeatherDate(f"Choose a date between {today.isoformat()} and {last.isoformat()}")
         departure_at, return_at = departure_times(day, trip.start_time, trip.end_time)
-        location = forecast_location_for(trip.marina_maps_url)
+        location = marina_location(connection, trip.marina_id)
         retrieved = (
-            self._forecast_for(connection, location, hourly_times(departure_at, return_at), now)
+            self._forecast_for(connection, location.point, hourly_times(departure_at, return_at), now)
             if location
             else _Retrieved(None, provider_failed=False)
         )
-        return _Context(trip.id, day, departure_at, return_at, location, retrieved, now)
+        return _Context(trip.id, day, departure_at, return_at, trip, location, retrieved, now)
 
     def _forecast_for(
         self, connection: psycopg.Connection, location: ForecastLocation, expected: Sequence[datetime], now: datetime
@@ -319,7 +353,7 @@ class WeatherAssessmentService:
             "return_at": context.return_at.astimezone(UTC),
             "status": status,
             "retryable": context.retrieved.provider_failed,
-            "forecast_location": _location_info(context.location, forecast),
+            "forecast_location": _location_info(context, forecast),
             "provider": forecast.provider if forecast else None,
             "source_attribution": forecast.attribution if forecast else None,
             "retrieved_at": forecast.retrieved_at if forecast else None,
@@ -332,15 +366,7 @@ class WeatherAssessmentService:
     def _limitations(self, context: _Context, forecast: Forecast | None, stale: bool) -> list[Notice]:
         notices = list(GENERAL_LIMITATIONS)
         if context.location is not None and forecast is not None:
-            notices.append(
-                Notice(
-                    code="MARINA_AREA_FORECAST",
-                    message=f"Forecast for the area of {context.location.name}, the departure marina. The model grid "
-                    f"points are {forecast.marine_grid.distance_km:g} km (waves) and "
-                    f"{forecast.atmosphere_grid.distance_km:g} km (wind and weather) away. Conditions along the route "
-                    "and further offshore may differ.",
-                )
-            )
+            notices.append(_location_notice(context.location, forecast))
         if stale and forecast is not None:
             notices.append(
                 Notice(
@@ -360,14 +386,48 @@ class WeatherAssessmentService:
         return notices
 
 
-def _location_info(location: ForecastLocation | None, forecast: Forecast | None) -> ForecastLocationInfo | None:
+def _location_notice(location: MarinaLocation, forecast: Forecast) -> Notice:
+    point = location.point
+    grids = (
+        f"The model grid points are {forecast.marine_grid.distance_km:g} km (waves) and "
+        f"{forecast.atmosphere_grid.distance_km:g} km (wind and weather) from {point.name}."
+    )
+    if location.is_reference:
+        return Notice(
+            code="MARINA_AREA_FORECAST",
+            message=f"Forecast for the area of {point.name}, the departure marina. {grids} Conditions along the route "
+            "and further offshore may differ.",
+        )
+    where = (
+        f"is about {location.distance_km:g} km from {point.name}"
+        if location.distance_km is not None
+        else f"has no verified coordinates of its own and is in the same area as {point.name}"
+    )
+    return Notice(
+        code="NEARBY_MARINA_FORECAST",
+        message=f"{location.marina_name_en} {where}. This forecast is for {point.name}, the reference point of "
+        f"{location.zone_name}. {grids} Conditions at the departure marina, along the route and further offshore "
+        "may differ.",
+    )
+
+
+def _location_info(context: _Context, forecast: Forecast | None) -> ForecastLocationInfo | None:
+    location = context.location
     if location is None:
         return None
+    point = location.point
     return ForecastLocationInfo(
-        key=location.key,
-        name=location.name,
-        latitude=location.latitude,
-        longitude=location.longitude,
+        key=point.key,
+        zone=location.zone_name,
+        reference_name=point.name,
+        latitude=point.latitude,
+        longitude=point.longitude,
+        basis=location.basis,
+        approximate=not location.is_reference,
+        marina_id=location.marina_id,
+        marina_name=context.trip.marina_name,
+        marina_name_en=context.trip.marina_name_en,
+        distance_from_reference_km=location.distance_km,
         marine_grid=forecast.marine_grid if forecast else None,
         atmosphere_grid=forecast.atmosphere_grid if forecast else None,
     )

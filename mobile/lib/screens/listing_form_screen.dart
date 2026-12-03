@@ -38,9 +38,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
   late final _boatDetails = TextEditingController(text: _existing?.boatDetails);
   late final _price = TextEditingController(text: _existing == null ? null : formatApiPrice(_existing.price));
   late final _capacity = TextEditingController(text: _existing?.capacity.toString());
-  late final _marina = TextEditingController(text: _existing?.marinaName);
-  late final _marinaEn = TextEditingController(text: _existing?.marinaNameEn);
-  late final _mapsUrl = TextEditingController(text: _existing?.marinaMapsUrl);
+  late int? _marinaId = _existing?.marinaId;
+  late Future<List<RegisteredMarina>> _marinas = _loadMarinas();
   late TripCategory? _category = _existing?.category;
   late BookingType _bookingType = _existing?.bookingType ?? BookingType.shared;
   late TimeOfDay? _start = _existing?.startTime;
@@ -57,11 +56,11 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     return value % 1 == 0 ? value.toInt().toString() : price;
   }
 
+  Future<List<RegisteredMarina>> _loadMarinas() => widget.auth.authorized((api, idToken) => api.fetchMarinas(idToken));
+
   @override
   void dispose() {
-    for (final controller in [
-      _title, _titleEn, _description, _descriptionEn, _boatDetails, _price, _capacity, _marina, _marinaEn, _mapsUrl,
-    ]) {
+    for (final controller in [_title, _titleEn, _description, _descriptionEn, _boatDetails, _price, _capacity]) {
       controller.dispose();
     }
     super.dispose();
@@ -97,7 +96,8 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       _failure = null;
     });
     final fieldsValid = _formKey.currentState!.validate();
-    if (!fieldsValid || validateSchedule(_start, _end) != null) {
+    final marinaId = _marinaId;
+    if (!fieldsValid || marinaId == null || validateSchedule(_start, _end) != null) {
       setState(() => _failure = l10n.formHasErrors);
       return;
     }
@@ -111,9 +111,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
       bookingType: _bookingType,
       price: normalizeNumber(_price.text),
       capacity: int.parse(normalizeNumber(_capacity.text)),
-      marinaName: normalizeListingText(_marina.text),
-      marinaNameEn: _optional(_marinaEn),
-      marinaMapsUrl: _mapsUrl.text.trim().isEmpty ? null : _mapsUrl.text.trim(),
+      marinaId: marinaId,
       startTime: _start!,
       endTime: _end!,
       coverImage: _cover,
@@ -335,31 +333,58 @@ class _ListingFormScreenState extends State<ListingFormScreen> {
     );
   }
 
-  Widget _marinaAndScheduleSection(AppLocalizations l10n) {
-    String? Function(String?) marina({bool optional = false}) => listingValidator(
-          (value) => validateListingText(value, min: ListingLimits.marinaMin, max: ListingLimits.marinaMax,
-              optional: optional),
-          l10n,
-          min: ListingLimits.marinaMin,
-          max: ListingLimits.marinaMax,
+  /// The registered marinas from the server; a listing cannot name any other marina.
+  Widget _marinaField(AppLocalizations l10n) {
+    return FutureBuilder<List<RegisteredMarina>>(
+      future: _marinas,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Row(
+            children: [
+              Expanded(child: FormErrorText(message: l10n.marinasLoadFailed)),
+              TextButton(
+                onPressed: _busy ? null : () => setState(() {
+                  _marinas = _loadMarinas();
+                }),
+                child: Text(l10n.retry),
+              ),
+            ],
+          );
+        }
+        final marinas = snapshot.data;
+        return DropdownButtonFormField<int>(
+          // Rebuilt once the marinas arrive, so the listing's current marina is selected.
+          key: ValueKey(marinas == null),
+          initialValue: marinas != null && marinas.any((marina) => marina.id == _marinaId) ? _marinaId : null,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: l10n.marinaLabel,
+            helperText: l10n.marinaHelper,
+            helperMaxLines: 3,
+            prefixIcon: const Icon(Icons.place_outlined),
+          ),
+          items: [
+            for (final marina in marinas ?? const <RegisteredMarina>[])
+              DropdownMenuItem(
+                value: marina.id,
+                child: Text(marina.localizedName(l10n.localeName), overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: _busy || marinas == null ? null : (value) => setState(() => _marinaId = value),
+          validator: (value) => value == null ? l10n.errorRequired : null,
         );
+      },
+    );
+  }
+
+  Widget _marinaAndScheduleSection(AppLocalizations l10n) {
     final scheduleError = _submitted ? validateSchedule(_start, _end) : null;
     final start = _start;
     final end = _end;
     return _FormSection(
       title: l10n.sectionMarinaSchedule,
       children: [
-        _text(_marina, label: l10n.marinaLabel, icon: Icons.place_outlined, validator: marina()),
-        _text(_marinaEn, label: l10n.marinaEnLabel, direction: TextDirection.ltr, validator: marina(optional: true)),
-        _text(
-          _mapsUrl,
-          label: l10n.mapsUrlLabel,
-          helper: l10n.mapsUrlHelper,
-          icon: Icons.map_outlined,
-          direction: TextDirection.ltr,
-          keyboard: TextInputType.url,
-          validator: listingValidator(validateMapsUrl, l10n),
-        ),
+        _marinaField(l10n),
         Wrap(
           spacing: AppSpacing.md,
           runSpacing: AppSpacing.sm,

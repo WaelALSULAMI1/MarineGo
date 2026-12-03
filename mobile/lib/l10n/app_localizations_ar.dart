@@ -661,13 +661,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get marinaLabel => 'مرسى الانطلاق';
 
   @override
-  String get marinaEnLabel => 'اسم المرسى بالإنجليزية (اختياري)';
+  String get marinaHelper =>
+      'اختر من المراسي المعتمدة في MarineGo. يحدد المرسى أيضًا منطقة الطقس.';
 
   @override
-  String get mapsUrlLabel => 'رابط خرائط Google (اختياري)';
+  String get marinasLoadFailed => 'تعذّر تحميل المراسي.';
 
   @override
-  String get mapsUrlHelper => 'رابط مشاركة يبدأ بـ https://maps.app.goo.gl/';
+  String get mapsUrlLabel => 'رابط خرائط Google';
 
   @override
   String get departureTimeLabel => 'الانطلاق';
@@ -802,10 +803,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String errorCapacityTooHigh(int max) {
     return 'لا يمكن أن تزيد السعة على $max راكب';
   }
-
-  @override
-  String get errorMapsUrl =>
-      'استخدم رابط مشاركة من خرائط Google يبدأ بـ https://maps.app.goo.gl/';
 
   @override
   String get errorEndBeforeStart =>

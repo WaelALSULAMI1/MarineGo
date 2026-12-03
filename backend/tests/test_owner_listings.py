@@ -27,6 +27,9 @@ OWNER = bearer(make_token(OWNER_UID, "owner.test@example.com"))
 OTHER_OWNER = bearer(make_token(OTHER_OWNER_UID, "owner.two@example.com"))
 CUSTOMER = bearer(make_token(CUSTOMER_UID, "customer.test@example.com"))
 SHOWCASE_OWNER = bearer(make_token("showcase-owner-001", "showcase.owner.one@example.com"))
+RED_SEA_MARINA_ID = 1  # Registry rows are inserted by migration 0009 in a fixed order.
+RED_SEA_MARINA = ("مرسى البحر الأحمر، أبحر الشمالية، جدة", "Red Sea Marina, North Obhur, Jeddah",
+                  "https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8")
 
 
 def valid_body(**overrides: Any) -> dict[str, Any]:
@@ -40,9 +43,7 @@ def valid_body(**overrides: Any) -> dict[str, Any]:
         "booking_type": "shared",
         "price_sar": "175.50",
         "capacity": 10,
-        "marina_name": "Obhur Marina, Jeddah",
-        "marina_name_en": None,
-        "marina_maps_url": None,
+        "marina_id": RED_SEA_MARINA_ID,
         "start_time": "17:00",
         "end_time": "19:00",
         "cover_image": "leisure_sunset_sailboat.jpg",
@@ -175,18 +176,13 @@ def test_text_is_normalized_and_arabic_is_accepted(client: TestClient) -> None:
         title="  رحلة   صيد  صباحية ",
         title_en="  Morning   fishing ",
         description="  رحلة صيد ممتعة مع طاقم ذي خبرة.  \n\n\n\n  المعدات متوفرة.  ",
-        marina_name=" مرسى   أبحر ",
-        marina_name_en="   ",
         boat_details="",
-        marina_maps_url="https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8?g_st=iw",
         price_sar=900,
     )
 
     assert listing["title"] == "رحلة صيد صباحية"
     assert listing["title_en"] == "Morning fishing"
     assert listing["description"] == "رحلة صيد ممتعة مع طاقم ذي خبرة.\n\nالمعدات متوفرة."
-    assert listing["marina_name"] == "مرسى أبحر"
-    assert listing["marina_name_en"] is None
     assert listing["boat_details"] is None
     assert listing["price_sar"] == "900.00"
 
@@ -204,7 +200,11 @@ def test_text_is_normalized_and_arabic_is_accepted(client: TestClient) -> None:
         pytest.param({"description": "Too short"}, id="description-too-short"),
         pytest.param({"description": "a" * 2001}, id="description-too-long"),
         pytest.param({"boat_details": "x" * 501}, id="boat-details-too-long"),
-        pytest.param({"marina_name": ""}, id="blank-marina"),
+        pytest.param({"marina_id": 0}, id="marina-id-zero"),
+        pytest.param({"marina_id": "1"}, id="marina-id-string"),
+        pytest.param({"marina_id": None}, id="marina-id-null"),
+        pytest.param({"marina_name": "My own marina"}, id="typed-marina"),
+        pytest.param({"marina_maps_url": "https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8"}, id="typed-maps-url"),
         pytest.param({"price_sar": "0"}, id="price-zero"),
         pytest.param({"price_sar": "-10"}, id="price-negative"),
         pytest.param({"price_sar": "10.555"}, id="price-three-decimals"),
@@ -226,8 +226,6 @@ def test_text_is_normalized_and_arabic_is_accepted(client: TestClient) -> None:
         pytest.param({"start_time": "17:00:30"}, id="time-with-seconds"),
         pytest.param({"start_time": "25:00"}, id="time-invalid"),
         pytest.param({"start_time": "17:00+03:00"}, id="time-with-zone"),
-        pytest.param({"marina_maps_url": "https://example.com/map"}, id="maps-url-other-host"),
-        pytest.param({"marina_maps_url": "javascript:alert(1)"}, id="maps-url-script"),
         pytest.param({"cover_image": "../../secret.jpg"}, id="cover-image-path"),
         pytest.param({"cover_image": "https://example.com/a.jpg"}, id="cover-image-url"),
         pytest.param({"status": "approved"}, id="self-approval"),
@@ -246,7 +244,7 @@ def test_invalid_listing_is_rejected_and_nothing_is_stored(
 
 
 @pytest.mark.parametrize("field", ["title", "description", "trip_type", "booking_type", "price_sar", "capacity",
-                                   "marina_name", "start_time", "end_time"])
+                                   "marina_id", "start_time", "end_time"])
 def test_required_fields_cannot_be_missing(client: TestClient, field: str) -> None:
     body = valid_body()
     del body[field]
@@ -254,6 +252,61 @@ def test_required_fields_cannot_be_missing(client: TestClient, field: str) -> No
     response = client.post("/owner/listings", headers=OWNER, json=body)
 
     assert response.status_code == 422
+
+
+def test_marina_details_come_from_the_registry(client: TestClient, db: psycopg.Connection) -> None:
+    listing = create(client)
+
+    assert listing["marina_id"] == RED_SEA_MARINA_ID
+    assert (listing["marina_name"], listing["marina_name_en"], listing["marina_maps_url"]) == RED_SEA_MARINA
+    stored = db.execute(
+        "SELECT marina_id, marina_location, marina_location_en, marina_maps_url FROM trip_listings"
+    ).fetchone()
+    assert stored == (RED_SEA_MARINA_ID, None, None, None)
+
+
+@pytest.mark.parametrize("marina_id", [999, "inactive"])
+def test_only_active_registered_marinas_can_be_chosen(
+    client: TestClient, db: psycopg.Connection, marina_id: int | str
+) -> None:
+    listing = create(client)
+    if marina_id == "inactive":
+        db.execute("UPDATE marinas SET is_active = false WHERE marina_id = 2")
+        marina_id = 2
+
+    created = client.post("/owner/listings", headers=OWNER, json=valid_body(marina_id=marina_id))
+    edited = client.put(f"/owner/listings/{listing['id']}", headers=OWNER, json=valid_body(marina_id=marina_id))
+
+    for response in (created, edited):
+        assert response.status_code == 422
+        assert response.json() == {"detail": "Choose one of the registered marinas"}
+    assert listing_count(db) == 1
+    assert client.get(f"/owner/listings/{listing['id']}", headers=OWNER).json()["marina_id"] == RED_SEA_MARINA_ID
+
+
+def test_owner_form_lists_the_active_registered_marinas(client: TestClient, db: psycopg.Connection) -> None:
+    db.execute("UPDATE marinas SET is_active = false WHERE name_en LIKE 'Samaco%'")
+
+    response = client.get("/owner/marinas", headers=OWNER)
+
+    assert response.status_code == 200
+    marinas = response.json()
+    assert [marina["name_en"] for marina in marinas] == [
+        "Al Ahlam Marina, South Obhur, Jeddah",
+        "Al Budai Marina, South Corniche, Jeddah",
+        "Al Lulua Marina, South Obhur, Jeddah",
+        "Jeddah Municipality Marina, Obhur, Jeddah",
+        "Jeddah Yacht Club & Marina, Obhur, Jeddah",
+        "Red Sea Marina, North Obhur, Jeddah",
+    ]
+    assert set(marinas[0]) == {"id", "name", "name_en", "maps_url"}
+    assert client.get("/owner/marinas").status_code == 401
+
+
+def test_customers_cannot_list_owner_marinas(client: TestClient) -> None:
+    register_customer(client)
+
+    assert client.get("/owner/marinas", headers=CUSTOMER).status_code == 403
 
 
 def test_validation_error_names_the_field(client: TestClient) -> None:
@@ -461,9 +514,36 @@ def test_incomplete_legacy_listing_cannot_be_submitted(client: TestClient, db: p
     assert response.json() == {
         "detail": "Complete the listing details and upload every required document before submitting"
     }
-    assert client.put(f"/owner/listings/{listing_id}", headers=OWNER, json=valid_body()).status_code == 200
+    assert listing["marina_id"] is None and listing["marina_name"] == "Old marina"
+    edited = client.put(f"/owner/listings/{listing_id}", headers=OWNER, json=valid_body())
+    assert edited.status_code == 200
+    assert (edited.json()["marina_id"], edited.json()["marina_name"]) == (RED_SEA_MARINA_ID, RED_SEA_MARINA[0])
+    assert db.execute("SELECT marina_location FROM trip_listings WHERE listing_id = %s", (listing_id,)).fetchone() == (
+        None,
+    )
     assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code == 409
     add_required_documents(db, listing_id)
+    assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code == 200
+
+
+def test_legacy_listing_with_its_details_still_needs_a_registered_marina(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    owner_id = db.execute("SELECT owner_id FROM boat_owners").fetchone()[0]
+    listing_id = db.execute(
+        """
+        INSERT INTO trip_listings (owner_id, title, trip_type, booking_type, price, capacity, marina_location,
+                                   description, start_time, end_time)
+        VALUES (%s, 'Old listing', 'fishing', 'shared', 100, 4, 'Old marina', 'An older listing with details.',
+                '09:00', '11:00')
+        RETURNING listing_id
+        """,
+        (owner_id,),
+    ).fetchone()[0]
+    add_required_documents(db, listing_id)
+
+    assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code == 409
+    client.put(f"/owner/listings/{listing_id}", headers=OWNER, json=valid_body())
     assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code == 200
 
 

@@ -267,14 +267,16 @@ OCCUPANCY = """
 
 BOOKING_COLUMNS = """
     b.booking_id AS id, b.listing_id AS trip_id, l.title AS trip_title, l.title_en AS trip_title_en,
-    l.marina_location AS marina_name, l.marina_location_en AS marina_name_en, l.cover_image,
+    lm.marina_name, lm.marina_name_en, l.cover_image,
     b.booking_type, b.departure_at, l.end_time, b.seat_count, b.unit_price AS unit_price_sar,
     b.total_price AS total_price_sar, b.status, b.created_at, b.cancelled_at, b.request_id,
     (SELECT count(*) FROM passenger_info p WHERE p.booking_id = b.booking_id)::int AS passengers_submitted
 """
 SELECT_BOOKINGS = f"""
     SELECT {BOOKING_COLUMNS}
-    FROM bookings b JOIN trip_listings l ON l.listing_id = b.listing_id
+    FROM bookings b
+    JOIN trip_listings l ON l.listing_id = b.listing_id
+    JOIN listing_marinas lm ON lm.listing_id = l.listing_id
 """
 
 

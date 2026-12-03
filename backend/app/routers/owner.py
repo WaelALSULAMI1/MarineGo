@@ -3,11 +3,12 @@ from typing import Annotated, NoReturn
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 
-from app import listings, passengers, users
+from app import listings, marinas, passengers, users
 from app.auth import ROLE_ERROR_RESPONSES, Connection, require_role
 from app.document_storage import DocumentStorage, get_document_storage
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
 from app.listings import ListingInput, OwnerListing, StatusAction
+from app.marinas import Marina, UnknownMarina
 from app.passengers import PassengerManifest
 from app.routers.trips import BIGINT_MAX
 from app.users import OwnerSummary, UserAccount
@@ -62,6 +63,12 @@ def read_owner_summary(owner: BoatOwner, connection: Connection) -> OwnerSummary
     return users.owner_summary(connection, owner)
 
 
+@router.get("/marinas")
+def list_marinas(owner: BoatOwner, connection: Connection) -> list[Marina]:
+    """The registered departure marinas a listing can use."""
+    return marinas.active_marinas(connection)
+
+
 @router.get("/listings")
 def list_own_listings(owner: BoatOwner, connection: Connection) -> list[OwnerListing]:
     return listings.list_listings(connection, owner_id_of(owner))
@@ -80,7 +87,10 @@ def read_passenger_manifest(listing_id: ListingId, owner: BoatOwner, connection:
 @router.post("/listings", status_code=status.HTTP_201_CREATED)
 def create_listing(body: ListingInput, owner: BoatOwner, connection: Connection) -> OwnerListing:
     """Creates a draft. It stays private until submitted for review and approved by an administrator."""
-    return listings.create_listing(connection, owner_id_of(owner), body)
+    try:
+        return listings.create_listing(connection, owner_id_of(owner), body)
+    except UnknownMarina as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
 
 
 @router.get("/listings/{listing_id}", responses=NOT_FOUND_RESPONSE)
@@ -97,7 +107,10 @@ def update_listing(
 ) -> OwnerListing:
     """Edits a draft or rejected listing. A rejected listing returns to draft."""
     owner_id = owner_id_of(owner)
-    listing = listings.update_listing(connection, owner_id, listing_id, body)
+    try:
+        listing = listings.update_listing(connection, owner_id, listing_id, body)
+    except UnknownMarina as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
     if listing is None:
         _refuse_change(connection, owner_id, listing_id)
     return listing

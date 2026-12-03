@@ -655,14 +655,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get marinaLabel => 'Departure marina';
 
   @override
-  String get marinaEnLabel => 'Marina name in English (optional)';
+  String get marinaHelper =>
+      'Choose from the marinas MarineGo supports. The marina also sets the weather area.';
 
   @override
-  String get mapsUrlLabel => 'Google Maps link (optional)';
+  String get marinasLoadFailed => 'Could not load the marinas.';
 
   @override
-  String get mapsUrlHelper =>
-      'Share link starting with https://maps.app.goo.gl/';
+  String get mapsUrlLabel => 'Google Maps link';
 
   @override
   String get departureTimeLabel => 'Departs';
@@ -798,10 +798,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String errorCapacityTooHigh(int max) {
     return 'Capacity cannot be more than $max passengers';
   }
-
-  @override
-  String get errorMapsUrl =>
-      'Use a Google Maps share link starting with https://maps.app.goo.gl/';
 
   @override
   String get errorEndBeforeStart =>

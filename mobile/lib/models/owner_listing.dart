@@ -111,6 +111,7 @@ class OwnerListing {
         bookingType = BookingType.fromApi(json['booking_type'] as String?),
         price = json['price_sar'] as String,
         capacity = json['capacity'] as int,
+        marinaId = json['marina_id'] as int?,
         marinaName = json['marina_name'] as String,
         marinaNameEn = json['marina_name_en'] as String?,
         marinaMapsUrl = json['marina_maps_url'] as String?,
@@ -143,6 +144,9 @@ class OwnerListing {
   /// Exact decimal text from the server, for example "150.00".
   final String price;
   final int capacity;
+
+  /// The registered marina, or null for a listing whose marina was typed before the marina registry.
+  final int? marinaId;
   final String marinaName;
   final String? marinaNameEn;
   final String? marinaMapsUrl;
@@ -184,6 +188,20 @@ class OwnerListing {
       description == null ? null : localized(description!, descriptionEn, languageCode);
 }
 
+/// A departure marina owners can choose, from `GET /owner/marinas`.
+class RegisteredMarina {
+  RegisteredMarina.fromJson(Map<String, dynamic> json)
+      : id = json['id'] as int,
+        name = json['name'] as String,
+        nameEn = json['name_en'] as String;
+
+  final int id;
+  final String name;
+  final String nameEn;
+
+  String localizedName(String languageCode) => localized(name, nameEn, languageCode);
+}
+
 /// What the owner types in the listing form. Sent unchanged to create (`POST`) or edit (`PUT`) a listing.
 class ListingDraft {
   const ListingDraft({
@@ -196,9 +214,7 @@ class ListingDraft {
     required this.bookingType,
     required this.price,
     required this.capacity,
-    required this.marinaName,
-    this.marinaNameEn,
-    this.marinaMapsUrl,
+    required this.marinaId,
     required this.startTime,
     required this.endTime,
     this.coverImage,
@@ -213,9 +229,7 @@ class ListingDraft {
   final BookingType bookingType;
   final String price;
   final int capacity;
-  final String marinaName;
-  final String? marinaNameEn;
-  final String? marinaMapsUrl;
+  final int marinaId;
   final TimeOfDay startTime;
   final TimeOfDay endTime;
   final String? coverImage;
@@ -230,9 +244,7 @@ class ListingDraft {
         'booking_type': bookingType.apiValue,
         'price_sar': price,
         'capacity': capacity,
-        'marina_name': marinaName,
-        'marina_name_en': marinaNameEn,
-        'marina_maps_url': marinaMapsUrl,
+        'marina_id': marinaId,
         'start_time': _formatApiTime(startTime),
         'end_time': _formatApiTime(endTime),
         'cover_image': coverImage,

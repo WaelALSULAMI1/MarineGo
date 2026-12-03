@@ -324,12 +324,13 @@ def _to_document(document_type: DocumentType, row: _DocumentRow | None, context:
 
 LISTING_QUERY = """
     SELECT l.listing_id AS id, l.title, l.title_en, l.description, l.description_en, l.boat_details, l.trip_type,
-        l.booking_type, l.price AS price_sar, l.capacity, l.marina_location AS marina_name,
-        l.marina_location_en AS marina_name_en, l.marina_maps_url, l.start_time, l.end_time, l.cover_image,
+        l.booking_type, l.price AS price_sar, l.capacity, lm.marina_name, lm.marina_name_en, lm.marina_maps_url,
+        l.start_time, l.end_time, l.cover_image,
         l.status, l.version, l.created_at, l.updated_at, l.submitted_at,
         o.business_name, o.business_name_en, owner_user.full_name AS owner_name, o.contact_number,
         l.review_decision, l.review_note, l.reviewed_at, reviewer.full_name AS reviewer_name
     FROM trip_listings l
+    JOIN listing_marinas lm ON lm.listing_id = l.listing_id
     JOIN boat_owners o ON o.owner_id = l.owner_id
     JOIN users owner_user ON owner_user.user_id = o.user_id
     LEFT JOIN administrators a ON a.admin_id = l.reviewed_by_admin_id
@@ -359,8 +360,7 @@ HISTORY_QUERY = """
 
 QUEUE_QUERY = """
     WITH queue AS (
-        SELECT l.listing_id AS id, l.title, l.title_en, l.trip_type, l.marina_location AS marina_name,
-            l.marina_location_en AS marina_name_en, l.status, o.business_name, o.business_name_en,
+        SELECT l.listing_id AS id, l.title, l.title_en, l.trip_type, lm.marina_name, lm.marina_name_en, l.status, o.business_name, o.business_name_en,
             u.full_name AS owner_name, l.submitted_at, l.updated_at, l.reviewed_at,
             count(*) FILTER (WHERE d.storage_key IS NOT NULL AND d.validation_status = 'approved')
                 AS documents_approved,
@@ -371,11 +371,12 @@ QUEUE_QUERY = """
             ) AS documents_rejected,
             %(required_count)s - count(*) FILTER (WHERE d.storage_key IS NOT NULL) AS documents_missing
         FROM trip_listings l
+        JOIN listing_marinas lm ON lm.listing_id = l.listing_id
         JOIN boat_owners o ON o.owner_id = l.owner_id
         JOIN users u ON u.user_id = o.user_id
         LEFT JOIN documents d ON d.listing_id = l.listing_id AND d.document_type = ANY(%(required)s)
         WHERE NOT l.is_showcase AND l.status = ANY(%(statuses)s)
-        GROUP BY l.listing_id, o.owner_id, u.user_id
+        GROUP BY l.listing_id, lm.marina_name, lm.marina_name_en, o.owner_id, u.user_id
     )
     SELECT * FROM queue
     WHERE {document_filter}

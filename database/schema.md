@@ -1,6 +1,6 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql) and the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql), the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql) and the marina registry by [migrations/0009_marina_registry.sql](migrations/0009_marina_registry.sql).
 
 ## Listing details (migration 0002)
 
@@ -9,7 +9,7 @@ The browse and trip details screens (Issue #4) need data the ERD did not include
 | Column | Purpose |
 |---|---|
 | `trip_listings.title_en`, `description`, `description_en` | Trip text. `title` and `description` hold the owner's main text (Arabic for the showcase trips); the `_en` columns hold an optional English translation. |
-| `trip_listings.marina_location_en`, `marina_maps_url` | English marina label and the Google Maps short link opened by the app (`maps.app.goo.gl` links only). |
+| `trip_listings.marina_location_en`, `marina_maps_url` | English marina label and the Google Maps short link opened by the app (`maps.app.goo.gl` links only). Since migration 0009 they, like `marina_location`, are kept only for listings without a registered marina. |
 | `trip_listings.start_time`, `end_time` | Usual departure and return time, Saudi Arabia local time (UTC+03:00, no daylight saving). Both or neither must be set, and the return must be later the same day. Duration is calculated from them and never stored. |
 | `trip_listings.cover_image` | File name of the listing photo. |
 | `trip_listings.is_showcase` | Marks development showcase content. The `bookings_reject_showcase` trigger rejects any booking for these listings. |
@@ -91,12 +91,26 @@ Saving passengers never changes a booking's seats, price or status, so the capac
 
 | Column | Purpose |
 |---|---|
-| `location_key` | Primary key: the forecast location (one per verified marina), shared by every trip departing from it. |
+| `location_key` | Primary key: the weather zone (`weather_zones.zone_key`), shared by every trip departing from a marina in it. |
 | `retrieved_at` | When the backend downloaded the forecast. It is replaced after the three-hour TTL when a request needs it; it is not the model run time. |
 | `last_hour` | Last forecast hour. Rows more than a day past it are deleted when another forecast is saved, so the table stays small without a scheduled job. |
 | `forecast` | The normalised hourly forecast (JSON object), already in MarineGo units. |
 
 The ERD's `weather_recommendations` table (one row per booking) is unchanged and not yet written to: Phase A assesses trips before booking, and links no assessment to a booking.
+
+## Marina registry (migration 0009, Issue #10)
+
+Owners choose a departure marina from `marinas` instead of typing one, and the marina decides the weather zone.
+
+| Table / column | Purpose |
+|---|---|
+| `weather_zones` | `zone_key` and name of each forecast area: `jeddah_obhur`, `jeddah_south_corniche`. |
+| `marinas` | Arabic and English name, Google Maps short link (no query string), verified `latitude`/`longitude` or NULL, `zone_key`, `is_active`. Names (ignoring case and surrounding spaces) and links are unique. |
+| `marinas.is_zone_reference` | The zone's forecast is requested for this marina's pin; at most one per zone, and it must have coordinates. |
+| `trip_listings.marina_id` | The registered marina. Required to submit a listing for review. |
+| `listing_marinas` (view) | The marina shown for each listing: the registered one, or the legacy typed text. All read queries use it. |
+
+The migration links existing listings whose Google Maps link is exactly a registered marina's link, and moves the development showcase and demo seed listings (identified by their seed accounts) from marinas outside Jeddah or unnamed marinas to registered Obhur marinas. A linked listing's typed marina columns are cleared (`trip_listings_marina_source`: a listing has either `marina_id` or typed text, never both). Listings that match nothing keep their typed text and `marina_id` NULL; they display as before, get no weather assessment, and must choose a registered marina before they can be submitted again. Bookings are not changed.
 
 ## Accounts and roles (Issue #5)
 

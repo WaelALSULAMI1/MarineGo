@@ -170,7 +170,7 @@ void main() {
     testWidgets('searches by title and marina, with a clear-filters empty state', (tester) async {
       await pumpApp(tester);
 
-      await tester.enterText(find.byType(TextField), 'مستورة');
+      await tester.enterText(find.byType(TextField), 'لليخوت');
       await tester.pump(searchDebounce);
       await tester.pumpAndSettle();
       expect(find.byType(TripCard), findsOneWidget);

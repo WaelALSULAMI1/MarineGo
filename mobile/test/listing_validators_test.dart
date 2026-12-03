@@ -71,14 +71,6 @@ void main() {
     });
   });
 
-  test('maps link is optional but must be a Google Maps share link', () {
-    expect(validateMapsUrl(''), isNull);
-    expect(validateMapsUrl('https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8?g_st=iw'), isNull);
-    for (final invalid in ['https://example.com/map', 'http://maps.app.goo.gl/abc', 'javascript:alert(1)']) {
-      expect(validateMapsUrl(invalid), ListingInputError.invalidMapsUrl, reason: invalid);
-    }
-  });
-
   test('schedule needs both times, a later return and a reasonable duration', () {
     const nine = TimeOfDay(hour: 9, minute: 0);
     expect(validateSchedule(null, nine), ListingInputError.required);

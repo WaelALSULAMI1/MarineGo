@@ -86,8 +86,8 @@ final sampleTrips = [
     tripType: 'diving',
     price: '350.00',
     capacity: 8,
-    marina: 'مرسى مستورة، مستورة',
-    marinaEn: 'Mastoorah Marina, Mastoorah',
+    marina: 'نادي جدة لليخوت، أبحر، جدة',
+    marinaEn: 'Jeddah Yacht Club & Marina, Obhur, Jeddah',
     start: '08:00:00',
     end: '12:30:00',
     duration: 270,
@@ -519,6 +519,7 @@ class FakeBackend {
   /// Error status and detail for every listing change (create, edit, status actions, delete).
   int? changeStatus;
   String? changeDetail;
+  int? marinasStatus;
   var _nextListingId = 100;
 
   Future<http.Response> handle(http.Request request) async {
@@ -540,7 +541,7 @@ class FakeBackend {
       }
       return tripRoutes(request, trips: trips);
     }
-    if (!['/me', '/owner/summary', '/admin/summary'].contains(path) &&
+    if (!['/me', '/owner/summary', '/owner/marinas', '/admin/summary'].contains(path) &&
         !path.startsWith('/owner/listings') &&
         !path.startsWith('/admin/listings') &&
         !path.startsWith('/bookings')) {
@@ -576,6 +577,12 @@ class FakeBackend {
       return path == '/me'
           ? jsonResponse({'detail': 'Profile not found'}, 404)
           : jsonResponse({'detail': 'Complete your MarineGo profile first'}, 403);
+    }
+    if (path == '/owner/marinas') {
+      if (current['role'] != 'boat_owner') {
+        return jsonResponse({'detail': 'You do not have permission for this action'}, 403);
+      }
+      return marinasStatus == null ? jsonResponse(fakeMarinas) : jsonResponse({'detail': 'error'}, marinasStatus!);
     }
     if (path.startsWith('/owner/listings')) {
       return current['role'] == 'boat_owner'
@@ -1142,8 +1149,8 @@ Map<String, dynamic> queueItemJson({
     'title': title,
     'title_en': titleEn,
     'trip_type': 'leisure_cruise',
-    'marina_name': 'مرسى أبحر، جدة',
-    'marina_name_en': 'Obhur Marina, Jeddah',
+    'marina_name': fakeMarinas.first['name'],
+    'marina_name_en': fakeMarinas.first['name_en'],
     'status': status,
     'business_name': 'قوارب البحر الأحمر',
     'business_name_en': 'Red Sea Boats',
@@ -1226,7 +1233,9 @@ Map<String, dynamic> ownerListingJson({
   int capacity = 10,
   bool isShowcase = false,
   List<String> missingDocuments = const [],
+  int? marinaId = 1,
 }) {
+  final marina = fakeMarinas.where((marina) => marina['id'] == marinaId).firstOrNull;
   return _withActions({
     'id': id,
     'title': title,
@@ -1238,9 +1247,11 @@ Map<String, dynamic> ownerListingJson({
     'booking_type': bookingType,
     'price_sar': price,
     'capacity': capacity,
-    'marina_name': 'مرسى أبحر، جدة',
-    'marina_name_en': 'Obhur Marina, Jeddah',
-    'marina_maps_url': null,
+    'marina_id': marina?['id'],
+    // A listing without a registered marina keeps the marina its owner typed before the registry existed.
+    'marina_name': marina?['name'] ?? 'مرسى قديم',
+    'marina_name_en': marina?['name_en'],
+    'marina_maps_url': marina?['maps_url'],
     'start_time': '17:00:00',
     'end_time': '19:00:00',
     'duration_minutes': 120,
@@ -1253,13 +1264,29 @@ Map<String, dynamic> ownerListingJson({
   });
 }
 
+/// Registered marinas, as `GET /owner/marinas` returns them.
+const fakeMarinas = [
+  {
+    'id': 1,
+    'name': 'مرسى البحر الأحمر، أبحر الشمالية، جدة',
+    'name_en': 'Red Sea Marina, North Obhur, Jeddah',
+    'maps_url': 'https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8',
+  },
+  {
+    'id': 5,
+    'name': 'نادي جدة لليخوت، أبحر، جدة',
+    'name_en': 'Jeddah Yacht Club & Marina, Obhur, Jeddah',
+    'maps_url': 'https://maps.app.goo.gl/s1VHHcHcKKXpShqH8',
+  },
+];
+
 /// The listing the fake server stores for a create or edit request body.
 Map<String, dynamic> listingFromBody(int id, Map<String, dynamic> body) {
   int minutes(String time) => int.parse(time.substring(0, 2)) * 60 + int.parse(time.substring(3, 5));
   final start = body['start_time'] as String;
   final end = body['end_time'] as String;
   return {
-    ...ownerListingJson(id: id),
+    ...ownerListingJson(id: id, marinaId: body['marina_id'] as int),
     ...body,
     'price_sar': num.parse(body['price_sar'] as String).toStringAsFixed(2),
     'start_time': '$start:00',

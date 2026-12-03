@@ -149,6 +149,12 @@ class ApiClient {
         idToken: idToken);
   }
 
+  Future<List<RegisteredMarina>> fetchMarinas(String idToken) {
+    return _parse('/owner/marinas', (body) => [
+          for (final item in body as List) RegisteredMarina.fromJson(item as Map<String, dynamic>),
+        ], idToken: idToken);
+  }
+
   Future<List<OwnerListing>> fetchOwnerListings(String idToken) {
     return _parse('/owner/listings', (body) => [
           for (final item in body as List) OwnerListing.fromJson(item as Map<String, dynamic>),

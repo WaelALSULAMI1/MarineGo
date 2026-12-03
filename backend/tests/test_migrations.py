@@ -13,6 +13,11 @@ from app.migrations import (
 )
 from tests.conftest import ConnectionFactory
 
+# Seeds follow the latest schema; older migrations are tested with the seeds as they were before the registry.
+FIXTURES = Path(__file__).parent / "fixtures"
+OLD_DEMO_SEED = FIXTURES / "demo_seed_before_0009.sql"
+OLD_SHOWCASE_SEED = FIXTURES / "showcase_trips_before_0009.sql"
+
 
 def write(directory: Path, name: str, content: str = "SELECT 1;") -> None:
     (directory / name).write_bytes(content.encode("utf-8"))
@@ -87,7 +92,7 @@ def test_admin_review_migration_keeps_existing_data(connect: ConnectionFactory) 
     migrations = discover_migrations()
     with connect() as connection:
         apply_migrations(connection, [migration for migration in migrations if migration.version < "0005"])
-        load_seed(connection)
+        load_seed(connection, OLD_DEMO_SEED)
 
         up_to_0005 = [migration for migration in migrations if migration.version <= "0005"]
         assert [m.version for m in apply_migrations(connection, up_to_0005)] == ["0005"]
@@ -110,7 +115,7 @@ def test_customer_bookings_migration_keeps_existing_bookings(connect: Connection
     migrations = discover_migrations()
     with connect() as connection:
         apply_migrations(connection, [migration for migration in migrations if migration.version < "0006"])
-        load_seed(connection)
+        load_seed(connection, OLD_DEMO_SEED)
         before = connection.execute(
             "SELECT booking_id, status, seat_count, departure_at FROM bookings ORDER BY booking_id"
         ).fetchall()
@@ -133,7 +138,7 @@ def test_passenger_details_migration_keeps_existing_passengers(connect: Connecti
     columns = "passenger_id, booking_id, submitted_by_user_id, full_name, national_id, date_of_birth, submitted_at"
     with connect() as connection:
         apply_migrations(connection, [migration for migration in migrations if migration.version < "0007"])
-        load_seed(connection)
+        load_seed(connection, OLD_DEMO_SEED)
         before = connection.execute(f"SELECT {columns} FROM passenger_info ORDER BY passenger_id").fetchall()
         bookings_before = connection.execute("SELECT * FROM bookings ORDER BY booking_id").fetchall()
 
@@ -148,3 +153,46 @@ def test_passenger_details_migration_keeps_existing_passengers(connect: Connecti
         after = connection.execute("SELECT * FROM bookings ORDER BY booking_id").fetchall()
         assert [row[:-1] for row in after] == bookings_before
         assert {row[-1] for row in after} == {0}
+
+
+def test_marina_registry_migration_links_existing_listings(connect: ConnectionFactory) -> None:
+    migrations = discover_migrations()
+    with connect() as connection:
+        apply_migrations(connection, [migration for migration in migrations if migration.version < "0009"])
+        load_seed(connection, OLD_DEMO_SEED)
+        load_seed(connection, OLD_SHOWCASE_SEED)
+        owner_id = connection.execute("SELECT min(owner_id) FROM boat_owners").fetchone()[0]
+        typed = connection.execute(
+            """
+            INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_location, marina_location_en,
+                                       marina_maps_url)
+            VALUES (%(owner)s, 'Owner trip', 'fishing', 100, 4, 'Red Sea Marina', NULL,
+                    'https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8'),
+                   (%(owner)s, 'Unregistered trip', 'fishing', 100, 4, 'مرسى خاص', 'Private Marina',
+                    'https://maps.app.goo.gl/XuKKT6KV2PGX5ux56?g_st=iw')
+            RETURNING listing_id
+            """,
+            {"owner": owner_id},
+        ).fetchall()
+        bookings_before = connection.execute("SELECT * FROM bookings ORDER BY booking_id").fetchall()
+
+        up_to_0009 = [migration for migration in migrations if migration.version <= "0009"]
+        assert [m.version for m in apply_migrations(connection, up_to_0009)] == ["0009"]
+
+        linked = connection.execute(
+            """
+            SELECT coalesce(l.title_en, l.title), m.name_en FROM trip_listings l JOIN marinas m USING (marina_id)
+            WHERE l.marina_location IS NULL AND l.marina_location_en IS NULL AND l.marina_maps_url IS NULL
+            """
+        ).fetchall()
+        assert len(linked) == 10
+        assert ("Owner trip", "Red Sea Marina, North Obhur, Jeddah") in linked
+        assert ("Coastal Fishing Trip", "Jeddah Municipality Marina, Obhur, Jeddah") in linked
+        assert ("Coral Reef Diving Trip", "Jeddah Yacht Club & Marina, Obhur, Jeddah") in linked
+        assert ("Sunset Leisure Cruise", "Samaco Marina, Obhur, Jeddah") in linked
+        unmatched = connection.execute(
+            "SELECT marina_id, marina_name, marina_name_en, marina_maps_url FROM listing_marinas WHERE listing_id = %s",
+            (typed[1][0],),
+        ).fetchone()
+        assert unmatched == (None, "مرسى خاص", "Private Marina", "https://maps.app.goo.gl/XuKKT6KV2PGX5ux56?g_st=iw")
+        assert connection.execute("SELECT * FROM bookings ORDER BY booking_id").fetchall() == bookings_before

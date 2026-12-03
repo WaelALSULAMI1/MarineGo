@@ -8,8 +8,6 @@ abstract final class ListingLimits {
   static const descriptionMax = 2000;
   static const boatDetailsMin = 3;
   static const boatDetailsMax = 500;
-  static const marinaMin = 3;
-  static const marinaMax = 150;
   static const priceMax = 100000;
   static const capacityMax = 500;
   static const durationMinMinutes = 30;
@@ -26,7 +24,6 @@ enum ListingInputError {
   priceTooHigh,
   invalidCapacity,
   capacityTooHigh,
-  invalidMapsUrl,
   endBeforeStart,
   durationTooShort,
   durationTooLong,
@@ -44,7 +41,6 @@ bool _hasForbiddenCharacter(String text) => text.runes.any(
     (rune) => (rune < 0x20 && rune != 0x0A) || (rune >= 0x7F && rune <= 0x9F) || _bidiControls.contains(rune));
 final _price = RegExp(r'^\d{1,6}(\.\d{1,2})?$');
 final _wholeNumber = RegExp(r'^\d{1,4}$');
-final _mapsUrl = RegExp(r'^https://maps\.app\.goo\.gl/[A-Za-z0-9]+(\?[A-Za-z0-9_=&-]+)?$');
 
 /// Trims and collapses spaces as the server does. Multi-line text keeps single blank lines between paragraphs.
 String normalizeListingText(String input, {bool multiline = false}) {
@@ -119,11 +115,6 @@ ListingInputError? validateCapacity(String? input) {
     return ListingInputError.invalidCapacity;
   }
   return value > ListingLimits.capacityMax ? ListingInputError.capacityTooHigh : null;
-}
-
-ListingInputError? validateMapsUrl(String? input) {
-  final text = (input ?? '').trim();
-  return text.isEmpty || _mapsUrl.hasMatch(text) ? null : ListingInputError.invalidMapsUrl;
 }
 
 int minutesBetween(TimeOfDay start, TimeOfDay end) => (end.hour * 60 + end.minute) - (start.hour * 60 + start.minute);

@@ -249,6 +249,7 @@ def test_every_route_outside_public_browsing_requires_a_token(client: TestClient
     assert protected == {
         "/me",
         "/owner/summary",
+        "/owner/marinas",
         "/owner/listings",
         "/owner/listings/{listing_id}",
         "/owner/listings/{listing_id}/submit",

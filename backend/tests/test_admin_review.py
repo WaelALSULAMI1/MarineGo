@@ -180,7 +180,7 @@ def test_queue_lists_submitted_listings_only(client: TestClient, db: psycopg.Con
     assert item["title"] == "Sunset family cruise"
     assert item["owner_name"] == "Test Owner"
     assert item["business_name"] == "Test Boats"
-    assert item["marina_name"] == "Obhur Marina, Jeddah"
+    assert item["marina_name"] == "مرسى البحر الأحمر، أبحر الشمالية، جدة"
     assert item["status"] == "pending_review"
     assert item["submitted_at"] is not None
     assert (item["documents_pending_review"], item["documents_approved"], item["documents_missing"]) == (4, 0, 0)

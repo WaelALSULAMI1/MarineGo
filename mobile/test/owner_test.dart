@@ -44,19 +44,26 @@ Future<void> acceptTime(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> fillValidListing(WidgetTester tester, {String price = '175.5'}) async {
+Future<void> fillValidListing(WidgetTester tester, {String price = '175.5', bool chooseMarinaFromList = true}) async {
   await tester.enterText(field(arabic.listingTitleLabel), '  رحلة   صيد صباحية ');
   await tester.enterText(field(arabic.descriptionLabel), 'رحلة صيد ممتعة مع طاقم ذي خبرة ومعدات كاملة.');
   await tap(tester, find.byType(DropdownButtonFormField<TripCategory>));
   await tap(tester, find.text(arabic.categoryFishing).last);
   await tester.enterText(field(arabic.priceFieldLabel), price);
   await tester.enterText(field(arabic.capacityFieldLabel), '8');
-  await tester.enterText(field(arabic.marinaLabel), ' مرسى   أبحر ');
+  if (chooseMarinaFromList) {
+    await chooseMarina(tester, 'نادي جدة لليخوت، أبحر، جدة');
+  }
   await acceptTime(tester, arabic.departureTimeLabel);
   await acceptTime(tester, arabic.returnTimeLabel);
 }
 
 Future<void> openListing(WidgetTester tester, String title) => tap(tester, find.text(title));
+
+Future<void> chooseMarina(WidgetTester tester, String name) async {
+  await tap(tester, find.byType(DropdownButtonFormField<int>));
+  await tap(tester, find.text(name).last);
+}
 
 void main() {
   group('dashboard', () {
@@ -195,7 +202,6 @@ void main() {
       await tester.enterText(field(arabic.listingTitleLabel), '12345');
       await tester.enterText(field(arabic.descriptionLabel), 'قصير');
       await tester.enterText(field(arabic.capacityFieldLabel), '2.5');
-      await tester.enterText(field(arabic.mapsUrlLabel), 'https://example.com/map');
 
       await save(tester);
 
@@ -203,7 +209,6 @@ void main() {
       expect(find.text(arabic.errorMinLength(20)), findsOneWidget);
       expect(find.text(arabic.errorPriceInvalid), findsOneWidget);
       expect(find.text(arabic.errorCapacityInvalid), findsOneWidget);
-      expect(find.text(arabic.errorMapsUrl), findsOneWidget);
       expect(backend.listingBodies, isEmpty);
     });
 
@@ -244,9 +249,7 @@ void main() {
         'booking_type': 'full_charter',
         'price_sar': '150.5',
         'capacity': 8,
-        'marina_name': 'مرسى أبحر',
-        'marina_name_en': null,
-        'marina_maps_url': null,
+        'marina_id': 5,
         'start_time': '08:00',
         'end_time': '10:00',
         'cover_image': 'fishing_trawler_open_sea.jpg',
@@ -351,8 +354,56 @@ void main() {
       expect(backend.listingRequests.last, 'PUT /owner/listings/1');
       expect(backend.listingBodies.single['title'], 'رحلة غروب محدثة');
       expect(backend.listingBodies.single['start_time'], '17:00');
+      expect(backend.listingBodies.single['marina_id'], 1);
       expect(find.text(arabic.statusDraftHint), findsOneWidget);
       expect(find.text('رحلة غروب محدثة'), findsWidgets);
+    });
+
+    testWidgets('the marina is chosen from the registered marinas only', (tester) async {
+      await start(tester);
+      await openDashboard(tester);
+      await openNewListingForm(tester);
+      await tap(tester, find.byType(DropdownButtonFormField<int>));
+
+      for (final marina in fakeMarinas) {
+        expect(find.text(marina['name']! as String), findsWidgets);
+      }
+      expect(find.text(arabic.marinaHelper), findsOneWidget);
+      expect(field(arabic.marinaLabel), findsNothing);
+    });
+
+    testWidgets('a listing typed before the registry must choose a registered marina', (tester) async {
+      final backend = await start(tester, listings: [ownerListingJson(status: 'rejected', marinaId: null)]);
+      await openDashboard(tester);
+      await openListing(tester, 'رحلة غروب عائلية');
+      await tap(tester, find.text(arabic.actionEdit));
+
+      await tap(tester, find.text(arabic.saveChanges));
+      expect(find.text(arabic.errorRequired), findsOneWidget);
+      expect(backend.listingBodies, isEmpty);
+
+      await chooseMarina(tester, 'مرسى البحر الأحمر، أبحر الشمالية، جدة');
+      await tap(tester, find.text(arabic.saveChanges));
+      expect(backend.listingBodies.single['marina_id'], 1);
+    });
+
+    testWidgets('marinas that fail to load can be retried and nothing is sent meanwhile', (tester) async {
+      final backend = await start(tester);
+      backend.marinasStatus = 503;
+      await openDashboard(tester);
+      await openNewListingForm(tester);
+      expect(find.text(arabic.marinasLoadFailed), findsOneWidget);
+      await fillValidListing(tester, chooseMarinaFromList: false);
+
+      await save(tester);
+      expect(find.text(arabic.formHasErrors), findsOneWidget);
+      expect(backend.listingBodies, isEmpty);
+
+      backend.marinasStatus = null;
+      await tap(tester, find.text(arabic.retry));
+      await chooseMarina(tester, 'نادي جدة لليخوت، أبحر، جدة');
+      await save(tester);
+      expect(backend.listingBodies.single['marina_id'], 5);
     });
 
     testWidgets('an approved listing can only be archived, after confirming', (tester) async {

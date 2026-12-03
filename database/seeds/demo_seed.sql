@@ -59,16 +59,19 @@ BEGIN
     VALUES ('demo-customer-003', 'Fahad Demo', 'customer.three.demo@example.com', 'customer')
     RETURNING user_id INTO customer_three_id;
 
-    INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_location, status)
-    VALUES (owner_one_id, 'Sunset Leisure Cruise', 'leisure_cruise', 150.00, 12, 'Jeddah Corniche Marina', 'approved')
+    INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_id, status)
+    SELECT owner_one_id, 'Sunset Leisure Cruise', 'leisure_cruise', 150.00, 12, marina_id, 'approved'
+    FROM marinas WHERE maps_url = 'https://maps.app.goo.gl/eVGhHm43v7ui621EA'
     RETURNING listing_id INTO sunset_cruise_id;
 
-    INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_location, status)
-    VALUES (owner_one_id, 'Deep Sea Fishing Morning', 'fishing', 900.00, 6, 'Obhur Marina', 'approved')
+    INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_id, status)
+    SELECT owner_one_id, 'Deep Sea Fishing Morning', 'fishing', 900.00, 6, marina_id, 'approved'
+    FROM marinas WHERE maps_url = 'https://maps.app.goo.gl/RpzYXemDptRBxDXD9'
     RETURNING listing_id INTO fishing_trip_id;
 
-    INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_location, status)
-    VALUES (owner_two_id, 'Coral Reef Diving Trip', 'diving', 350.00, 8, 'Obhur Marina', 'pending_review')
+    INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_id, status)
+    SELECT owner_two_id, 'Coral Reef Diving Trip', 'diving', 350.00, 8, marina_id, 'pending_review'
+    FROM marinas WHERE maps_url = 'https://maps.app.goo.gl/s1VHHcHcKKXpShqH8'
     RETURNING listing_id INTO diving_trip_id;
 
     INSERT INTO documents (listing_id, reviewed_by_admin_id, document_type, expiry_date, validation_status, reviewed_at)

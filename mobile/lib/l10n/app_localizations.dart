@@ -1178,23 +1178,23 @@ abstract class AppLocalizations {
   /// **'Departure marina'**
   String get marinaLabel;
 
-  /// No description provided for @marinaEnLabel.
+  /// No description provided for @marinaHelper.
   ///
   /// In en, this message translates to:
-  /// **'Marina name in English (optional)'**
-  String get marinaEnLabel;
+  /// **'Choose from the marinas MarineGo supports. The marina also sets the weather area.'**
+  String get marinaHelper;
+
+  /// No description provided for @marinasLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the marinas.'**
+  String get marinasLoadFailed;
 
   /// No description provided for @mapsUrlLabel.
   ///
   /// In en, this message translates to:
-  /// **'Google Maps link (optional)'**
+  /// **'Google Maps link'**
   String get mapsUrlLabel;
-
-  /// No description provided for @mapsUrlHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'Share link starting with https://maps.app.goo.gl/'**
-  String get mapsUrlHelper;
 
   /// No description provided for @departureTimeLabel.
   ///
@@ -1429,12 +1429,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Capacity cannot be more than {max} passengers'**
   String errorCapacityTooHigh(int max);
-
-  /// No description provided for @errorMapsUrl.
-  ///
-  /// In en, this message translates to:
-  /// **'Use a Google Maps share link starting with https://maps.app.goo.gl/'**
-  String get errorMapsUrl;
 
   /// No description provided for @errorEndBeforeStart.
   ///

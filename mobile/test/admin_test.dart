@@ -180,7 +180,7 @@ void main() {
       expect(find.text('رحلة بانتظار المراجعة'), findsOneWidget);
       expect(find.text('قوارب البحر الأحمر'), findsOneWidget);
       expect(find.text('Omar Owner'), findsOneWidget);
-      expect(find.text('مرسى أبحر، جدة'), findsOneWidget);
+      expect(find.text('مرسى البحر الأحمر، أبحر الشمالية، جدة'), findsOneWidget);
       expect(find.text(arabic.queueDocsApproved(1, 4)), findsOneWidget);
       expect(find.text(arabic.queueDocsPending(3)), findsOneWidget);
       expect(find.text(arabic.reviewRequest), findsOneWidget);

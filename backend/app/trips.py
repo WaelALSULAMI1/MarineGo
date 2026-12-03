@@ -78,15 +78,17 @@ class TripDetail(TripSummary):
     boat_details: str | None
     operator_name: str
     operator_name_en: str | None
+    marina_id: int | None
     marina_maps_url: str | None
 
 
 SUMMARY_COLUMNS = """
     l.listing_id AS id, l.title, l.title_en, l.trip_type, l.booking_type, l.price AS price_sar, l.capacity,
-    l.marina_location AS marina_name, l.marina_location_en AS marina_name_en,
+    lm.marina_name, lm.marina_name_en,
     l.start_time, l.end_time, l.cover_image, l.is_showcase
 """
 VISIBLE_TO_CUSTOMERS = "l.status = 'approved' AND l.start_time IS NOT NULL"
+LISTINGS = "trip_listings l JOIN listing_marinas lm ON lm.listing_id = l.listing_id"
 
 # Fixed SQL fragments, one per filter. Only the parameter values come from the request.
 SEARCH_CONDITIONS: dict[str, str] = {
@@ -94,10 +96,10 @@ SEARCH_CONDITIONS: dict[str, str] = {
     "q": """(
         strpos(lower(l.title), lower(%(q)s)) > 0
         OR strpos(lower(coalesce(l.title_en, '')), lower(%(q)s)) > 0
-        OR strpos(lower(l.marina_location), lower(%(q)s)) > 0
-        OR strpos(lower(coalesce(l.marina_location_en, '')), lower(%(q)s)) > 0
+        OR strpos(lower(lm.marina_name), lower(%(q)s)) > 0
+        OR strpos(lower(coalesce(lm.marina_name_en, '')), lower(%(q)s)) > 0
     )""",
-    "marina": "(l.marina_location = %(marina)s OR l.marina_location_en = %(marina)s)",
+    "marina": "(lm.marina_name = %(marina)s OR lm.marina_name_en = %(marina)s)",
     "trip_type": "l.trip_type = %(trip_type)s",
     "booking_type": "l.booking_type = %(booking_type)s",
     "min_price": "l.price >= %(min_price)s",
@@ -112,17 +114,17 @@ FILTER_OPTIONS = f"""
     WHERE {VISIBLE_TO_CUSTOMERS}
 """
 MARINAS = f"""
-    SELECT DISTINCT ON (l.marina_location) l.marina_location AS name, l.marina_location_en AS name_en
-    FROM trip_listings l
+    SELECT DISTINCT ON (lm.marina_name) lm.marina_name AS name, lm.marina_name_en AS name_en
+    FROM {LISTINGS}
     WHERE {VISIBLE_TO_CUSTOMERS}
-    ORDER BY l.marina_location, l.marina_location_en NULLS LAST
+    ORDER BY lm.marina_name, lm.marina_name_en NULLS LAST
 """
 
 GET_TRIP = f"""
     SELECT {SUMMARY_COLUMNS},
-        l.description, l.description_en, l.boat_details, l.marina_maps_url,
+        l.description, l.description_en, l.boat_details, lm.marina_id, lm.marina_maps_url,
         o.business_name AS operator_name, o.business_name_en AS operator_name_en
-    FROM trip_listings l
+    FROM {LISTINGS}
     JOIN boat_owners o ON o.owner_id = l.owner_id
     WHERE l.listing_id = %s AND {VISIBLE_TO_CUSTOMERS}
 """
@@ -138,7 +140,7 @@ def list_trips(connection: psycopg.Connection, search: TripSearch | None = None)
     # Bookable trips first, so showcase content never pushes real inventory down the list.
     query = f"""
         SELECT {SUMMARY_COLUMNS}
-        FROM trip_listings l
+        FROM {LISTINGS}
         WHERE {" AND ".join(conditions)}
         ORDER BY l.is_showcase, l.listing_id
     """

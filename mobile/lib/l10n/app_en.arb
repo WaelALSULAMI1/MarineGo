@@ -253,9 +253,9 @@
   "boatDetailsLabel": "Boat details (optional)",
   "boatDetailsHelper": "For example the boat type and length, facilities and safety equipment on board.",
   "marinaLabel": "Departure marina",
-  "marinaEnLabel": "Marina name in English (optional)",
-  "mapsUrlLabel": "Google Maps link (optional)",
-  "mapsUrlHelper": "Share link starting with https://maps.app.goo.gl/",
+  "marinaHelper": "Choose from the marinas MarineGo supports. The marina also sets the weather area.",
+  "marinasLoadFailed": "Could not load the marinas.",
+  "mapsUrlLabel": "Google Maps link",
   "departureTimeLabel": "Departs",
   "returnTimeLabel": "Returns",
   "chooseTime": "Choose",
@@ -310,7 +310,6 @@
       "max": {"type": "int"}
     }
   },
-  "errorMapsUrl": "Use a Google Maps share link starting with https://maps.app.goo.gl/",
   "errorEndBeforeStart": "The return time must be later than the departure time on the same day",
   "errorDurationTooShort": "The trip must last at least {minutes} minutes",
   "@errorDurationTooShort": {

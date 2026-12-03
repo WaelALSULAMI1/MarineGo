@@ -184,12 +184,13 @@ void main() {
       bookingType: BookingType.fullCharter,
       price: '1200.5',
       capacity: 8,
-      marinaName: 'Obhur Marina',
+      marinaId: 5,
       startTime: TimeOfDay(hour: 7, minute: 5),
       endTime: TimeOfDay(hour: 9, minute: 0),
     );
 
     test('use the expected methods and paths, always with the bearer token', () async {
+      await client.fetchMarinas(testIdToken);
       await client.fetchOwnerListings(testIdToken);
       await client.fetchOwnerListing(testIdToken, 7);
       await client.createListing(testIdToken, draft);
@@ -199,6 +200,7 @@ void main() {
       await client.deleteListing(testIdToken, 7);
 
       expect(requests.map((request) => '${request.method} ${request.url.path}'), [
+        'GET /owner/marinas',
         'GET /owner/listings',
         'GET /owner/listings/7',
         'POST /owner/listings',
@@ -223,14 +225,13 @@ void main() {
         'booking_type': 'full_charter',
         'price_sar': '1200.5',
         'capacity': 8,
-        'marina_name': 'Obhur Marina',
-        'marina_name_en': null,
-        'marina_maps_url': null,
+        'marina_id': 5,
         'start_time': '07:05',
         'end_time': '09:00',
         'cover_image': null,
       });
       expect(created.status, ListingStatus.draft);
+      expect((created.marinaId, created.marinaNameEn), (5, 'Jeddah Yacht Club & Marina, Obhur, Jeddah'));
       expect(created.bookingType, BookingType.fullCharter);
       expect(created.price, '1200.50');
       // Submitting waits until the required documents are uploaded.
