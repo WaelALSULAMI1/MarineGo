@@ -13,4 +13,6 @@ The project team supplied eight Google Maps links. Each short link was resolved 
 | 7 | https://maps.app.goo.gl/2ovV4nUGNLQHbhbM6?g_st=iw | مرسى القوارب بالشعيبة المفتوحة، شمال مجمع محطات التحلية والكهرباء بالشعيبة | Not in link | Coastal Fishing Trip |
 | 8 | https://maps.app.goo.gl/j2wEkC1s78FQTEAR9?g_st=iw | مرسى اللؤلؤة، طريق الكورنيش الفرعي، أبحر الجنوبية، جدة | Not in link | Yacht Day Trip |
 
+**Weather forecasts (Issue #10).** The app still opens the supplied links. The backend uses the two decoded coordinates, for Red Sea Marina (link 2) and Al Budai Marina (link 3), as forecast points (`FORECAST_LOCATIONS` in `backend/app/weather.py`, matched by the exact link). The other marinas have no verified coordinates, so their trips report the weather location as unavailable. To add one, verify its coordinates (for example from a plus code with a known locality), record them in this table and add the entry in the backend.
+
 English labels in the showcase seed are transliterations of the Arabic names returned by Google Maps (Google returned an English name only for Red Sea Marina). Link 6 points to a Border Guard centre and link 4's locality could not be placed, so neither is assigned to a trip.

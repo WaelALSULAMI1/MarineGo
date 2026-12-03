@@ -1,6 +1,6 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql) and passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql) and the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql).
 
 ## Listing details (migration 0002)
 
@@ -84,6 +84,19 @@ The database requires a note for every rejection: `documents_rejection_explained
 Saving passengers never changes a booking's seats, price or status, so the capacity trigger and the Issue #8 locking are unchanged. A cancelled booking keeps its passengers, read-only, and they are left out of the owner's manifest.
 
 **Fictional IDs only.** The API accepts only IDs starting with `DEMO`; the database keeps the 0001 format check (`^[A-Z0-9]{5,20}$`). Real identity numbers must not be stored in this prototype.
+
+## Weather forecast cache (migration 0008, Issue #10)
+
+`weather_forecasts` is a cache-aside copy of provider forecasts for the trip weather assessment (see [backend/README.md](../backend/README.md#trip-weather-issue-10-phase-a)). It has no foreign keys and holds no user, booking or passenger data.
+
+| Column | Purpose |
+|---|---|
+| `location_key` | Primary key: the forecast location (one per verified marina), shared by every trip departing from it. |
+| `retrieved_at` | When the backend downloaded the forecast. It is replaced after the three-hour TTL when a request needs it; it is not the model run time. |
+| `last_hour` | Last forecast hour. Rows more than a day past it are deleted when another forecast is saved, so the table stays small without a scheduled job. |
+| `forecast` | The normalised hourly forecast (JSON object), already in MarineGo units. |
+
+The ERD's `weather_recommendations` table (one row per booking) is unchanged and not yet written to: Phase A assesses trips before booking, and links no assessment to a booking.
 
 ## Accounts and roles (Issue #5)
 

@@ -97,7 +97,7 @@ def test_all_erd_entities_exist(db: psycopg.Connection) -> None:
     assert tables == {
         "users", "boat_owners", "administrators", "trip_listings", "bookings", "passenger_info",
         "documents", "weather_recommendations", "payment_protections", "rating_reviews",
-        "notifications", "review_events", "schema_migrations",
+        "notifications", "review_events", "weather_forecasts", "schema_migrations",
     }
 
 

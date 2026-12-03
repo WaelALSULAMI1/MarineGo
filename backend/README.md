@@ -42,6 +42,8 @@ uvicorn app.main:app --reload
 | `GET /trips/filters` | Marinas, trip types, price range and largest capacity among visible trips, for the browse filters | `200` |
 | `GET /trips/{trip_id}` | One visible trip with description, operator name and Google Maps link | `200`; `404` if not visible; `422` for an invalid id |
 | `GET /trips/{trip_id}/availability` | Seats left on one departure; optional `?date=YYYY-MM-DD` (default: first bookable day) and `?seats=n` for a price quote | `200`; `404` if not visible; `409` for showcase trips; `422` outside the booking window or for a party larger than the boat |
+| `GET /trips/{trip_id}/weather?date=YYYY-MM-DD` | Forecast weather risk from departure to return on that date, with every factor, hourly values, source and freshness | `200` (also when `overall_risk` is `UNKNOWN`, see `status`); `404` if not visible; `422` for a missing date, a past date or one after the booking window |
+| `GET /trips/{trip_id}/weather/windows?date=YYYY-MM-DD` | Morning, afternoon and evening forecast risk on that date | as above |
 | `GET /me` | Signed-in user's profile and role | `200`; `404` until the profile is created |
 | `POST /me` | Create the profile once after sign-up: `full_name`, `role` (`customer` or `boat_owner`) and, for boat owners only, `business_name` | `201`; `409` if it already exists; `422` for invalid data |
 | `GET /owner/summary` | Boat owners only: verification status and listing counts by status | `200` |
@@ -130,6 +132,20 @@ Administrators review submitted listings by hand in `app/admin_review.py`. Nothi
 - **Owner manifest**: only for the owner's own listings (`404` otherwise). Departures from today (Saudi date) onward, cancelled bookings left out. Each booking shows its number, type, status, seats, how many passengers were added and their names with only the last 4 characters of the ID; never the customer's account, email or payment. Missing passengers are counted, not filled in.
 - **Administrators** have no passenger endpoints (`403`). Public `/trips` responses never include passengers.
 
+### Trip weather (Issue #10, Phase A)
+
+Decision support only: a forecast-based risk category, never a safety guarantee, sailing permission or check of official warnings. It does not change, cancel or block bookings or listings.
+
+- **Flow**: route → `WeatherAssessmentService` (`app/weather.py`) → `WeatherProvider` interface (`app/weather_provider.py`) → `OpenMeteoWeatherAdapter` (`app/open_meteo.py`). The adapter (Adapter pattern) is the only code that knows Open-Meteo's request parameters and JSON; it returns provider-independent hourly values in km/h, m, s, mm and degrees with UTC times. Null, negative, non-numeric and misaligned values, or values in an unexpected unit, become `null`, never `0`. The future trip concierge must call the same service.
+- **Open-Meteo**: Marine API `wave_height`, `wave_direction`, `wave_period`; Forecast API `wind_speed_10m`, `wind_gusts_10m` (preceding-hour maximum), `wind_direction_10m`, `precipitation` (preceding-hour total), `visibility`. Both use `cell_selection=sea` and `WEATHER_FORECAST_DAYS` days (default 7; the Marine API allows at most 8). Each API's grid cell and its distance from the marina are returned. Timeouts `WEATHER_HTTP_TIMEOUT_SECONDS` (default 8 s), two attempts per API, and only network errors and `5xx` are retried. HTTPS uses the operating system's certificate store. Data are CC BY 4.0: show `source_attribution` ("Weather data by Open-Meteo.com", linking to https://open-meteo.com/) wherever the data appear. The free API is non-commercial only (under 10,000 calls a day); a commercial deployment needs an Open-Meteo subscription.
+- **Locations**: listings store no coordinates. `FORECAST_LOCATIONS` in `app/weather.py` maps the exact Google Maps link of a marina (query string ignored) to coordinates verified in [docs/marina-locations.md](../docs/marina-locations.md); currently Red Sea Marina and Al Budai Marina. Any other listing gets `status: LOCATION_UNAVAILABLE`. To add a marina, verify its coordinates, record them in that document and add one entry. The forecast is for the departure marina area, not the whole route.
+- **Interval**: the departure is the listing's `start_time` on the requested date and the return its `end_time` (Saudi time). Every forecast hour from the departure hour through the return hour is assessed, and the most adverse value of each variable decides. Dates from today to the end of the booking window are accepted; a date beyond the forecast returns `FORECAST_UNAVAILABLE`, and partial coverage gives `UNKNOWN` unless a factor is already high risk.
+- **Risk engine** (`app/marine_risk.py`): `LOWER_RISK`, `CAUTION`, `HIGH_RISK`, `UNKNOWN`. Thresholds are in `RiskThresholds`, documented in the module: wind 20/39 km/h, gusts 29/50 km/h, waves 1.0/2.0 m, rain 2.5/7.6 mm per hour, visibility below 5,000/1,000 m (caution/high). They are project choices based on the Beaufort, WMO sea-state and AMS rain scales, not Saudi regulations. Missing wind, gust or wave data gives `UNKNOWN`; missing rain or visibility allows at best `CAUTION`; a known high-risk value is kept whatever else is missing.
+- **Time windows**: morning 05:00–12:00, afternoon 12:00–17:00, evening 17:00–24:00 Saudi time on the requested date, each assessed on its own hours. `relatively_lower_risk` marks the least risky windows only when they differ. They are weather insights, not other departure times or availability.
+- **Cache-aside** (migration 0008, `weather_forecasts`): one row per forecast location, shared by every trip from that marina. A request uses the cached copy while it is younger than `WEATHER_CACHE_TTL_MINUTES` (default 180) and covers the trip's hours (or a new download could not cover them either); otherwise it downloads, stores and uses a new forecast. There is no scheduler or background refresh, and a re-download does not mean the provider issued a newer forecast (Open-Meteo does not report model run times). Concurrent requests for the same location wait for one download (a per-process lock, not held in a database transaction; each worker process downloads at most once per TTL). Rows whose forecast ended more than a day ago are deleted on the next save.
+- **Failures**: if Open-Meteo fails, a cached forecast up to 24 hours old is used with `stale: true`, its original `retrieved_at` and a `STALE_FORECAST` limitation; otherwise `status: WEATHER_UNAVAILABLE`, `overall_risk: UNKNOWN`, `retryable: true`.
+- Responses give UTC times, stable `code`s with English `message`s (for the app to translate) and no owner, customer or passenger data.
+
 ### Document storage
 
 Files are written to `DOCUMENT_STORAGE_DIR` (default `backend/storage/documents`, ignored by Git), a directory no route serves. Each file is named with a random 32-character key generated by the server; the uploaded file name is never used in a path, and keys read back from the database are checked against that format before use. PostgreSQL stores only the key and metadata (`file_name`, `content_type`, `size_bytes`). On Linux and macOS the directory is created with mode `700` and files with `600`.
@@ -188,7 +204,7 @@ The emulator issues unsigned tokens, so the setting is refused unless `APP_ENV=d
 pytest
 ```
 
-Health tests replace the database dependency with a stub, except one `/health/db` test that uses the real database. Trips and account API tests run against migrated temporary schemas. Authentication tests sign real tokens with a key generated during the test and let the Firebase Admin SDK verify them; only the download of Google's certificates is replaced. `tests/test_auth_emulator.py` runs only when `FIREBASE_AUTH_EMULATOR_HOST` is set and the emulator is running. Schema and migration tests run against the PostgreSQL server in `DATABASE_URL`. Each test creates its own temporary schema and drops it afterwards, so existing data is not touched. Every test also gets its own empty `DOCUMENT_STORAGE_DIR` in pytest's temporary directory, so uploaded test files never reach `backend/storage`. If PostgreSQL is unreachable, these tests are skipped.
+Health tests replace the database dependency with a stub, except one `/health/db` test that uses the real database. Weather tests never call Open-Meteo: the adapter is tested with `httpx.MockTransport` and the service with a fake provider and clock. Trips and account API tests run against migrated temporary schemas. Authentication tests sign real tokens with a key generated during the test and let the Firebase Admin SDK verify them; only the download of Google's certificates is replaced. `tests/test_auth_emulator.py` runs only when `FIREBASE_AUTH_EMULATOR_HOST` is set and the emulator is running. Schema and migration tests run against the PostgreSQL server in `DATABASE_URL`. Each test creates its own temporary schema and drops it afterwards, so existing data is not touched. Every test also gets its own empty `DOCUMENT_STORAGE_DIR` in pytest's temporary directory, so uploaded test files never reach `backend/storage`. If PostgreSQL is unreachable, these tests are skipped.
 
 ## Structure
 
@@ -210,10 +226,14 @@ backend/
 │   ├── bookings.py    # Availability policy, booking transactions, history and cancellation
 │   ├── passengers.py  # Passenger details of a booking and the owner's passenger manifest
 │   ├── document_storage.py # Private file storage and PDF/JPEG/PNG content checks
+│   ├── weather_provider.py # Provider-independent forecast models and the WeatherProvider interface
+│   ├── open_meteo.py  # Open-Meteo adapter (Adapter pattern)
+│   ├── marine_risk.py # Deterministic weather risk engine, thresholds and time-of-day windows
+│   ├── weather.py     # Weather assessment service, forecast cache and marina forecast locations
 │   ├── grant_admin.py # Server-side command that grants the administrator role
 │   └── routers/
 │       ├── health.py  # Health endpoints
-│       ├── trips.py   # Trip search, details, filter options and availability endpoints
+│       ├── trips.py   # Trip search, details, filter options, availability and weather endpoints
 │       ├── me.py      # Signed-in user's profile
 │       ├── owner.py   # Boat owner summary and listing management endpoints
 │       ├── documents.py # Listing document upload, download and delete endpoints
@@ -231,7 +251,7 @@ backend/
 | pydantic-settings | Typed configuration from environment variables | MIT |
 | psycopg (v3) | PostgreSQL driver | LGPL-3.0 |
 | firebase-admin | Verifies Firebase Authentication ID tokens | Apache-2.0 |
+| httpx | HTTP client for the Open-Meteo weather APIs; also used by FastAPI's `TestClient` | BSD-3-Clause |
 | pytest (dev) | Test runner | MIT |
-| httpx (dev) | HTTP client used by FastAPI's `TestClient` | BSD-3-Clause |
 
 All are free and open source. psycopg is LGPL-licensed; it is used unmodified as a library, which LGPL permits, but confirm it is acceptable under university policy.

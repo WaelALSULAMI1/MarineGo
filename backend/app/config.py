@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     max_document_bytes: int = Field(default=5 * 1024 * 1024, ge=1024, le=20 * 1024 * 1024)
     # Documents expiring within this many days are flagged for the reviewer. A project choice, not a regulation.
     document_expiry_warning_days: int = Field(default=30, ge=0, le=365)
+    # Cache-aside TTL for weather forecasts. Expiry re-fetches on the next request; nothing refreshes on a timer.
+    weather_cache_ttl_minutes: int = Field(default=180, ge=15, le=720)
+    # The Open-Meteo Marine API serves at most 8 days.
+    weather_forecast_days: int = Field(default=7, ge=1, le=8)
+    weather_http_timeout_seconds: float = Field(default=8.0, gt=0, le=30)
 
     @model_validator(mode="after")
     def emulator_only_in_development(self) -> Self:
