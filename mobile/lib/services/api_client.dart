@@ -12,6 +12,7 @@ import '../models/passenger.dart';
 import '../models/trip.dart';
 import '../models/user_profile.dart';
 import '../models/verification.dart';
+import '../models/weather.dart';
 
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
@@ -41,6 +42,7 @@ class ApiClient {
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 5),
     this.uploadTimeout = const Duration(seconds: 60),
+    this.weatherTimeout = const Duration(seconds: 60),
   }) : _httpClient = httpClient ?? http.Client();
 
   final String baseUrl;
@@ -48,6 +50,9 @@ class ApiClient {
 
   /// Time allowed for sending or receiving a document file.
   final Duration uploadTimeout;
+
+  /// Time allowed for the weather assessment, which includes writing the AI recommendation.
+  final Duration weatherTimeout;
   final http.Client _httpClient;
 
   Future<ServerStatus> checkHealth() async {
@@ -84,6 +89,26 @@ class ApiClient {
     return _parse(
       '/trips/$tripId/availability${query.isEmpty ? '' : '?$query'}',
       (body) => DepartureAvailability.fromJson(body as Map<String, dynamic>),
+    );
+  }
+
+  /// The forecast and AI risk assessment of the departure on [date] (the first bookable day when null).
+  /// Without [recommendation] the server answers at once, leaving out the AI text that takes a few seconds.
+  Future<TripWeather> fetchTripWeather(
+    int tripId, {
+    DateTime? date,
+    required String language,
+    bool recommendation = true,
+  }) {
+    final query = Uri(queryParameters: {
+      if (date != null) 'date': apiDate(date),
+      'language': language,
+      if (!recommendation) 'recommendation': 'false',
+    }).query;
+    return _parse(
+      '/trips/$tripId/weather?$query',
+      (body) => TripWeather.fromJson(body as Map<String, dynamic>),
+      timeout: weatherTimeout,
     );
   }
 
@@ -354,8 +379,9 @@ class ApiClient {
     String? idToken,
     String? method,
     Map<String, Object?>? body,
+    Duration? timeout,
   }) async {
-    final json = await _send(path, idToken: idToken, method: method, body: body);
+    final json = await _send(path, idToken: idToken, method: method, body: body, timeout: timeout);
     try {
       return parse(json);
     } on FormatException catch (error) {
@@ -367,13 +393,20 @@ class ApiClient {
 
   /// Sends a request with [method], which defaults to GET, or POST when [body] is given.
   /// The token is only sent when provided. Returns null for `204 No Content`.
-  Future<Object?> _send(String path, {String? idToken, String? method, Map<String, Object?>? body}) async {
+  Future<Object?> _send(
+    String path, {
+    String? idToken,
+    String? method,
+    Map<String, Object?>? body,
+    Duration? timeout,
+  }) async {
     final response = await _request(
       method ?? (body == null ? 'GET' : 'POST'),
       path,
       idToken: idToken,
       headers: {if (body != null) 'Content-Type': 'application/json'},
       body: body == null ? null : jsonEncode(body),
+      timeout: timeout,
     );
     if (response.statusCode == 204) {
       return null;

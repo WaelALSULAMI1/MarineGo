@@ -15,6 +15,7 @@ import '../widgets/marina_location_card.dart';
 import '../widgets/status_message.dart';
 import '../widgets/trip_card.dart';
 import '../widgets/trip_image.dart';
+import '../widgets/weather_card.dart';
 
 class TripDetailsScreen extends StatefulWidget {
   const TripDetailsScreen({
@@ -36,6 +37,15 @@ class TripDetailsScreen extends StatefulWidget {
 
 class _TripDetailsScreenState extends State<TripDetailsScreen> {
   late Future<TripDetails> _details = widget.apiClient.fetchTrip(widget.trip.id);
+
+  /// The departure date chosen in the booking panel, which the weather card follows.
+  final _departureDate = ValueNotifier<DateTime?>(null);
+
+  @override
+  void dispose() {
+    _departureDate.dispose();
+    super.dispose();
+  }
 
   void _reload() {
     setState(() {
@@ -78,7 +88,9 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                   apiClient: widget.apiClient,
                   auth: widget.auth,
                   onToggleLanguage: widget.onToggleLanguage,
+                  onDateChanged: (date) => _departureDate.value = date,
                 ),
+                weather: WeatherCard(tripId: trip.id, apiClient: widget.apiClient, date: _departureDate),
               );
             },
           ),
@@ -89,10 +101,11 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 }
 
 class _TripDetailsContent extends StatelessWidget {
-  const _TripDetailsContent({required this.trip, required this.booking});
+  const _TripDetailsContent({required this.trip, required this.booking, required this.weather});
 
   final TripDetails trip;
   final Widget booking;
+  final Widget weather;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +156,6 @@ class _TripDetailsContent extends StatelessWidget {
         ? null
         : _SectionCard(title: l10n.boatDetailsTitle, child: Text(trip.boatDetails!));
     final facts = _TripFactsCard(trip: trip);
-    const weather = _WeatherPlaceholderCard();
     final location = MarinaLocationCard(
       marinaName: trip.localizedMarina(locale),
       mapsUrl: trip.marinaMapsUrl,
@@ -154,7 +166,7 @@ class _TripDetailsContent extends StatelessWidget {
           // On phones the booking comes right after the key facts, before the longer descriptions.
           return _Sections(
             children: [
-              image, heading, facts, booking, if (about != null) about, if (boat != null) boat, weather, location,
+              image, heading, facts, booking, if (about != null) about, weather, if (boat != null) boat, location,
             ],
           );
         }
@@ -164,7 +176,7 @@ class _TripDetailsContent extends StatelessWidget {
             Expanded(
               flex: 3,
               child: _Sections(
-                children: [image, heading, if (about != null) about, if (boat != null) boat, weather],
+                children: [image, heading, if (about != null) about, weather, if (boat != null) boat],
               ),
             ),
             const SizedBox(width: AppSpacing.lg),
@@ -196,11 +208,10 @@ class _Sections extends StatelessWidget {
 }
 
 class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.title, required this.child, this.trailing});
+  const _SectionCard({required this.title, required this.child});
 
   final String title;
   final Widget child;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -210,12 +221,7 @@ class _SectionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
-                if (trailing != null) trailing!,
-              ],
-            ),
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
             child,
           ],
@@ -272,26 +278,6 @@ class _TripFactsCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _WeatherPlaceholderCard extends StatelessWidget {
-  const _WeatherPlaceholderCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return _SectionCard(
-      title: l10n.weatherTitle,
-      trailing: Chip(
-        avatar: const Icon(Icons.wb_cloudy_outlined, size: 18),
-        label: Text(l10n.comingSoon),
-      ),
-      child: Text(
-        l10n.weatherPlaceholder,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.muted),
       ),
     );
   }

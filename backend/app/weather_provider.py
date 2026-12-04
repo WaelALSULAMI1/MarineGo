@@ -1,6 +1,6 @@
 """Provider-independent weather forecast models and the interface a weather provider adapter implements.
 
-The risk engine, the cache and the API only see these models, never a provider's own response format.
+The AI client, the cache and the API only see these models, never a provider's own response format.
 """
 
 import math
@@ -18,6 +18,7 @@ MEASUREMENT_UNITS: dict[str, str] = {
     "wave_period_s": "s",
     "precipitation_mm": "mm",
     "visibility_m": "m",
+    "temperature_c": "°C",
 }
 
 
@@ -33,6 +34,7 @@ class HourlyConditions(BaseModel):
     wave_period_s: float | None = None
     precipitation_mm: float | None = Field(default=None, description="Total during the preceding hour.")
     visibility_m: float | None = None
+    temperature_c: float | None = Field(default=None, description="Air temperature at 2 m.")
 
 
 class GridPoint(BaseModel):

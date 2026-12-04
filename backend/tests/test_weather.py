@@ -10,12 +10,14 @@ from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
+from app.bookings import booking_window
 from app.config import Settings
 from app.database import get_connection
 from app.main import create_app
-from app.marine_risk import HOUR
+from app.marine_ai import AiAssessment, Language, MarineAiUnavailable, Risk
 from app.migrations import DEMO_SEED_FILE, SHOWCASE_SEED_FILE, load_seed
 from app.weather import (
+    HOUR,
     WeatherAssessmentService,
     get_weather_service,
     load_cached_forecast,
@@ -24,7 +26,6 @@ from app.weather import (
 )
 from app.weather_provider import Forecast, ForecastLocation, GridPoint, HourlyConditions, WeatherProviderError
 from tests.conftest import ConnectionFactory, make_bookable
-from tests.test_marine_risk import CALM
 
 NOW = datetime(2026, 12, 3, 9, tzinfo=UTC)  # 12:00 in Saudi Arabia
 TOMORROW = "2026-12-04"
@@ -37,6 +38,19 @@ YACHT = "Yacht Day Trip"  # Al Lulua Marina: Obhur, no verified pin
 SNORKELLING = "Reef Snorkelling Trip"  # Al Ahlam Marina: Obhur, no verified pin
 DIVING = "Coral Reef Diving Trip"  # Jeddah Yacht Club & Marina: Obhur, verified pin
 COASTAL = "Coastal Fishing Trip"  # Jeddah Municipality Marina: Obhur, verified pin
+
+
+CALM: dict[str, float] = {
+    "wind_speed_kmh": 10,
+    "wind_gusts_kmh": 15,
+    "wind_direction_deg": 300,
+    "wave_height_m": 0.4,
+    "wave_direction_deg": 310,
+    "wave_period_s": 5,
+    "precipitation_mm": 0,
+    "visibility_m": 20000,
+    "temperature_c": 27,
+}
 
 
 class Clock:
@@ -78,6 +92,24 @@ class FakeProvider:
         )
 
 
+class FakeAi:
+    """Stands in for the local AI service: records what it was asked and answers with `risk`."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[list[HourlyConditions], Language, bool]] = []
+        self.risk = Risk.LOWER_RISK
+        self.fail = False
+
+    def assess(self, hours: list[HourlyConditions], language: Language, recommend: bool) -> AiAssessment:
+        self.calls.append((list(hours), language, recommend))
+        if self.fail:
+            raise MarineAiUnavailable("service down")
+        recommendation = "No notable concerns are forecast." if recommend else None
+        return AiAssessment(
+            risk=self.risk, high_risk_probability=0.01, recommendation=recommendation, model="Fake model"
+        )
+
+
 @pytest.fixture
 def clock() -> Clock:
     return Clock()
@@ -89,8 +121,13 @@ def provider(clock: Clock) -> FakeProvider:
 
 
 @pytest.fixture
-def service(provider: FakeProvider, clock: Clock) -> WeatherAssessmentService:
-    return WeatherAssessmentService(provider, clock=clock)
+def ai() -> FakeAi:
+    return FakeAi()
+
+
+@pytest.fixture
+def service(provider: FakeProvider, ai: FakeAi, clock: Clock) -> WeatherAssessmentService:
+    return WeatherAssessmentService(provider, ai, clock=clock)
 
 
 @pytest.fixture
@@ -140,14 +177,16 @@ def insert_listing(
     return listing_id
 
 
-def weather(client: TestClient, trip_id: int, day: str = TOMORROW, path: str = "weather") -> Any:
-    return client.get(f"/trips/{trip_id}/{path}", params={"date": day})
+def weather(client: TestClient, trip_id: int, day: str = TOMORROW, **params: str) -> Any:
+    return client.get(f"/trips/{trip_id}/weather", params={"date": day, **params})
 
 
 # --- API -------------------------------------------------------------------------------------------
 
 
-def test_assessment_of_a_public_trip(client: TestClient, trips: dict[str, int], provider: FakeProvider) -> None:
+def test_assessment_of_a_public_trip(
+    client: TestClient, trips: dict[str, int], provider: FakeProvider, ai: FakeAi
+) -> None:
     response = weather(client, trips[SUNSET])
 
     assert response.status_code == 200
@@ -161,10 +200,26 @@ def test_assessment_of_a_public_trip(client: TestClient, trips: dict[str, int], 
     assert [hour["time"] for hour in body["measurements"]] == [f"2026-12-04T{h}:00:00Z" for h in range(14, 18)]
     assert body["forecast_coverage"] == {"hours_expected": 4, "hours_with_forecast": 4, "complete": True}
     assert body["missing_variables"] == []
-    assert {factor["variable"] for factor in body["factors"]} == {
-        "wind_speed_kmh", "wind_gusts_kmh", "wave_height_m", "precipitation_mm", "visibility_m",
+    assert body["measurements"][0]["temperature_c"] == 27
+    assert body["ai"] == {
+        "risk": "LOWER_RISK", "high_risk_probability": 0.01, "recommendation": "No notable concerns are forecast.",
+        "model": "Fake model",
     }
+    assert body["reasons"] == []
     assert provider.calls == [RED_SEA_KEY]
+    [(hours, language, recommend)] = ai.calls
+    assert ([hour.time.isoformat() for hour in hours], language, recommend) == (
+        [f"2026-12-04T{h}:00:00+00:00" for h in range(14, 18)], "en", True,
+    )
+
+
+def test_the_recommendation_can_be_left_out_for_a_fast_answer(
+    client: TestClient, trips: dict[str, int], ai: FakeAi
+) -> None:
+    body = weather(client, trips[SUNSET], recommendation="false").json()
+
+    assert (body["overall_risk"], body["ai"]["recommendation"]) == ("LOWER_RISK", None)
+    assert ai.calls[0][2] is False
 
 
 def test_source_location_and_timestamps_are_reported(
@@ -191,20 +246,77 @@ def test_source_location_and_timestamps_are_reported(
         "distance_from_reference_km": 0.0,
     }
     codes = [notice["code"] for notice in body["limitations"]]
-    assert codes == ["DECISION_SUPPORT_ONLY", "FORECAST_NOT_OBSERVATION", "NO_BOOKING_EFFECT", "MARINA_AREA_FORECAST"]
+    assert codes == ["EXPERIMENTAL_AI", "FORECAST_NOT_OBSERVATION", "NO_BOOKING_EFFECT", "MARINA_AREA_FORECAST"]
 
 
-def test_adverse_forecast_is_explained(client: TestClient, trips: dict[str, int], provider: FakeProvider) -> None:
-    provider.values = {"wave_height_m": 2.2, "visibility_m": None}
+@pytest.mark.parametrize("risk", list(Risk))
+def test_the_ai_alone_decides_the_risk(
+    client: TestClient, trips: dict[str, int], provider: FakeProvider, ai: FakeAi, risk: Risk
+) -> None:
+    # Calm values cannot soften a HIGH_RISK answer, and stormy ones cannot raise a LOWER_RISK one.
+    provider.values = {"wave_height_m": 3.0, "wind_gusts_kmh": 80} if risk is Risk.LOWER_RISK else {}
+    ai.risk = risk
+
+    body = weather(client, trips[SUNSET], language="ar").json()
+
+    assert (body["status"], body["overall_risk"], body["ai"]["risk"]) == ("ASSESSED", risk, risk)
+    assert ai.calls[0][1] == "ar"
+
+
+@pytest.mark.parametrize("variable", ["wind_speed_kmh", "wind_gusts_kmh", "wave_height_m"])
+def test_missing_essential_data_is_unknown_without_asking_the_ai(
+    client: TestClient, trips: dict[str, int], provider: FakeProvider, ai: FakeAi, variable: str
+) -> None:
+    provider.values = {variable: None}
 
     body = weather(client, trips[SUNSET]).json()
 
-    assert body["overall_risk"] == "HIGH_RISK"
-    assert [reason["code"] for reason in body["reasons"]] == [
-        "HIGH_RISK_FACTOR", "WAVE_HEIGHT_HIGH_RISK", "VISIBILITY_MISSING",
-    ]
-    assert body["missing_variables"] == ["visibility_m"]
-    assert all(hour["visibility_m"] is None for hour in body["measurements"])
+    assert (body["status"], body["overall_risk"], body["ai"], body["retryable"]) == (
+        "INSUFFICIENT_DATA", "UNKNOWN", None, False,
+    )
+    assert [reason["code"] for reason in body["reasons"]] == ["INSUFFICIENT_DATA"]
+    assert body["missing_variables"] == [variable]
+    assert len(body["measurements"]) == 4
+    assert ai.calls == []
+
+
+def test_missing_rain_or_visibility_still_reaches_the_ai(
+    client: TestClient, trips: dict[str, int], provider: FakeProvider, ai: FakeAi
+) -> None:
+    provider.values = {"precipitation_mm": None, "visibility_m": None}
+
+    body = weather(client, trips[SUNSET]).json()
+
+    assert (body["status"], body["missing_variables"]) == ("ASSESSED", ["precipitation_mm", "visibility_m"])
+    assert len(ai.calls) == 1
+
+
+def test_ai_failure_keeps_the_forecast_and_is_unknown(
+    client: TestClient, trips: dict[str, int], ai: FakeAi
+) -> None:
+    ai.fail = True
+
+    body = weather(client, trips[SUNSET]).json()
+
+    assert (body["status"], body["overall_risk"], body["ai"], body["retryable"]) == (
+        "AI_UNAVAILABLE", "UNKNOWN", None, True,
+    )
+    assert [reason["code"] for reason in body["reasons"]] == ["AI_UNAVAILABLE"]
+    assert len(body["measurements"]) == 4 and body["provider"] == "Fake"
+
+
+def test_the_ai_is_not_asked_without_a_forecast(
+    client: TestClient, trips: dict[str, int], provider: FakeProvider, ai: FakeAi
+) -> None:
+    provider.fail = True
+
+    assert weather(client, trips[SUNSET]).json()["status"] == "WEATHER_UNAVAILABLE"
+    assert weather(client, trips[SUNSET], "2026-12-10").json()["status"] == "WEATHER_UNAVAILABLE"
+    assert ai.calls == []
+
+
+def test_unsupported_language_is_rejected(client: TestClient, trips: dict[str, int]) -> None:
+    assert weather(client, trips[SUNSET], language="fr").status_code == 422
 
 
 def test_showcase_trips_get_weather_but_stay_unbookable(
@@ -221,10 +333,9 @@ def test_trips_customers_cannot_see_are_not_found(
 ) -> None:
     listing_id = insert_listing(db, status)
 
-    for path in ("weather", "weather/windows"):
-        response = weather(client, listing_id, path=path)
-        assert response.status_code == 404
-        assert response.json() == {"detail": "Trip not found"}
+    response = weather(client, listing_id)
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Trip not found"}
     assert provider.calls == []
 
 
@@ -237,8 +348,10 @@ def test_invalid_dates_are_rejected(client: TestClient, trips: dict[str, int], d
     assert weather(client, trips[SUNSET], day).status_code == 422
 
 
-def test_date_is_required(client: TestClient, trips: dict[str, int]) -> None:
-    assert client.get(f"/trips/{trips[SUNSET]}/weather").status_code == 422
+def test_date_defaults_to_the_first_bookable_day(client: TestClient, trips: dict[str, int]) -> None:
+    body = client.get(f"/trips/{trips[SUNSET]}/weather").json()
+
+    assert body["requested_date"] == booking_window(NOW).first.isoformat()
 
 
 def test_today_and_the_last_bookable_day_are_accepted(client: TestClient, trips: dict[str, int]) -> None:
@@ -312,7 +425,7 @@ def test_dates_beyond_the_forecast_are_unknown(
     body = weather(client, trips[SUNSET], "2026-12-10").json()
 
     assert (body["status"], body["overall_risk"], body["retryable"]) == ("FORECAST_UNAVAILABLE", "UNKNOWN", False)
-    assert body["measurements"] == []
+    assert body["measurements"] == [] and body["ai"] is None
     assert body["forecast_coverage"]["hours_with_forecast"] == 0
     # The fresh cached copy already reaches as far as the provider can; asking again does not re-fetch.
     weather(client, trips[SUNSET], "2026-12-11")
@@ -325,31 +438,11 @@ def test_no_private_data_is_exposed(client: TestClient, db: psycopg.Connection, 
     assert set(response.json()) == {
         "listing_id", "requested_date", "departure_at", "return_at", "status", "retryable", "forecast_location",
         "provider", "source_attribution", "retrieved_at", "stale", "forecast_available_until", "assessed_at",
-        "limitations", "overall_risk", "factors", "reasons", "missing_variables", "forecast_coverage", "measurements",
+        "limitations", "overall_risk", "ai", "reasons", "missing_variables", "forecast_coverage", "measurements",
     }
     assert "example.com" not in response.text and "showcase-owner" not in response.text
     cached = db.execute("SELECT forecast FROM weather_forecasts").fetchone()[0]
     assert set(cached) == {"provider", "attribution", "retrieved_at", "marine_grid", "atmosphere_grid", "hours"}
-
-
-def test_time_windows(client: TestClient, trips: dict[str, int]) -> None:
-    body = weather(client, trips[SUNSET], path="weather/windows").json()
-
-    assert body["status"] == "ASSESSED"
-    assert [(w["name"], w["overlaps_trip"], w["overall_risk"]) for w in body["windows"]] == [
-        ("morning", False, "LOWER_RISK"), ("afternoon", False, "LOWER_RISK"), ("evening", True, "LOWER_RISK"),
-    ]
-    assert body["windows"][0]["starts_at"] == "2026-12-04T02:00:00Z"
-    assert not any(w["relatively_lower_risk"] for w in body["windows"])
-    assert body["differences"] == []
-    assert "WEATHER_INSIGHT_ONLY" in [notice["code"] for notice in body["limitations"]]
-
-
-def test_time_windows_beyond_the_forecast(client: TestClient, trips: dict[str, int]) -> None:
-    body = weather(client, trips[SUNSET], "2026-12-12", path="weather/windows").json()
-
-    assert body["status"] == "FORECAST_UNAVAILABLE"
-    assert {w["overall_risk"] for w in body["windows"]} == {"UNKNOWN"}
 
 
 # --- Cache-aside -----------------------------------------------------------------------------------

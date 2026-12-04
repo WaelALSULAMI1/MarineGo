@@ -125,7 +125,57 @@ http.Response tripRoutes(
   if (segments.length == 3 && segments[2] == 'availability') {
     return availabilityResponse(match.first, request.url.queryParameters, const []);
   }
+  if (segments.length == 3 && segments[2] == 'weather') {
+    return jsonResponse(weatherJson(request.url.queryParameters));
+  }
   return jsonResponse(detailsJson(match.first));
+}
+
+/// A `GET /trips/{id}/weather` answer like the backend's: an assessed calm forecast for the requested date
+/// (the fake first bookable day when none is given), with the recommendation in the requested language.
+Map<String, dynamic> weatherJson(
+  Map<String, String> query, {
+  String status = 'ASSESSED',
+  String risk = 'LOWER_RISK',
+  bool retryable = false,
+}) {
+  final date = query['date'] ?? isoDate(fakeBookableFrom);
+  final assessed = status == 'ASSESSED';
+  return {
+    'requested_date': date,
+    'departure_at': '${date}T14:00:00Z',
+    'return_at': '${date}T17:00:00Z',
+    'status': status,
+    'retryable': retryable,
+    'overall_risk': assessed ? risk : 'UNKNOWN',
+    'ai': assessed
+        ? {
+            'risk': risk,
+            'high_risk_probability': 0.01,
+            'recommendation': query['recommendation'] == 'false'
+                ? null
+                : query['language'] == 'en'
+                    ? 'No notable concerns are forecast.'
+                    : 'لا تُظهر التوقعات ما يدعو للقلق.',
+            'model': 'Qwen3-8B + MarineGo QLoRA v2',
+          }
+        : null,
+    'source_attribution': 'Weather data by Open-Meteo.com (CC BY 4.0), https://open-meteo.com/',
+    'retrieved_at': '${date}T09:00:00Z',
+    'stale': false,
+    'forecast_location': {'reference_name': 'Red Sea Marina, North Obhur, Jeddah', 'approximate': false},
+    'measurements': [
+      for (final hour in [14, 15, 16, 17])
+        {
+          'time': '${date}T$hour:00:00Z',
+          'temperature_c': 26.0 + hour - 14,
+          'wind_speed_kmh': 12.0,
+          'wind_gusts_kmh': 18.0,
+          'wave_height_m': 0.4,
+          'precipitation_mm': 0.0,
+        },
+    ],
+  };
 }
 
 /// Mirrors the filters of backend/app/trips.py, so the app's filters are tested against server behaviour.
@@ -514,6 +564,12 @@ class FakeBackend {
   int? marinasStatus;
   var _nextListingId = 100;
 
+  /// Query parameters of every `GET /trips/{id}/weather` request.
+  final weatherQueries = <Map<String, String>>[];
+
+  /// Makes the weather requests that ask for the AI recommendation fail.
+  bool weatherRecommendationFails = false;
+
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
     if (path.startsWith('/trips')) {
@@ -521,6 +577,12 @@ class FakeBackend {
         tripQueries.add(request.url.queryParameters);
       }
       final segments = request.url.pathSegments;
+      if (segments.length == 3 && segments[2] == 'weather') {
+        weatherQueries.add(request.url.queryParameters);
+        if (weatherRecommendationFails && request.url.queryParameters['recommendation'] != 'false') {
+          return jsonResponse({'detail': 'Service temporarily unavailable'}, 503);
+        }
+      }
       if (segments.length == 3 && segments[2] == 'availability') {
         final match = trips.where((trip) => trip['id'] == int.tryParse(segments[1]));
         if (match.isEmpty) {

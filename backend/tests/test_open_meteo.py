@@ -40,6 +40,7 @@ def forecast_body(**hourly: Any) -> dict[str, Any]:
             "wind_direction_10m": "°",
             "precipitation": "mm",
             "visibility": "m",
+            "temperature_2m": "°C",
         },
         "hourly": {
             "time": TIMES,
@@ -48,6 +49,7 @@ def forecast_body(**hourly: Any) -> dict[str, Any]:
             "wind_direction_10m": [300, 310, 320],
             "precipitation": [0.0, 0.0, 0.2],
             "visibility": [24000.0, 23000.0, 22000.0],
+            "temperature_2m": [27.5, 27.0, -0.5],
             **hourly,
         },
     }
@@ -85,8 +87,14 @@ def test_requests_each_variable_from_the_right_api() -> None:
     marine, forecast = (dict(r.url.params) for r in requests)
     assert str(requests[0].url).startswith(MARINE_URL) and str(requests[1].url).startswith(FORECAST_URL)
     assert marine["hourly"] == "wave_height,wave_direction,wave_period"
-    assert forecast["hourly"] == "wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,visibility"
-    assert (forecast["wind_speed_unit"], forecast["precipitation_unit"]) == ("kmh", "mm")
+    assert forecast["hourly"] == (
+        "wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation,visibility,temperature_2m"
+    )
+    assert (forecast["wind_speed_unit"], forecast["precipitation_unit"], forecast["temperature_unit"]) == (
+        "kmh", "mm", "celsius",
+    )
+    # The models the AI classifier was trained on.
+    assert (marine["models"], forecast["models"]) == ("meteofrance_wave", "ecmwf_ifs")
     for params in (marine, forecast):
         assert (params["latitude"], params["longitude"]) == ("21.72466", "39.10533")
         assert (params["timeformat"], params["timezone"], params["cell_selection"]) == ("unixtime", "GMT", "sea")
@@ -110,7 +118,9 @@ def test_normalises_both_apis_into_utc_hours() -> None:
         "wave_period_s": 5.0,
         "precipitation_mm": 0.0,
         "visibility_m": 24000.0,
+        "temperature_c": 27.5,
     }
+    assert forecast.hours[2].temperature_c == -0.5
     assert forecast.provider == "Open-Meteo"
     assert "Open-Meteo.com" in forecast.attribution
     assert forecast.retrieved_at.tzinfo is not None

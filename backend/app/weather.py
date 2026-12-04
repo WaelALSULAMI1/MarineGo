@@ -1,4 +1,4 @@
-"""Marine weather assessment of a trip departure (Issue #10, Phase A).
+"""Marine weather assessment of a trip departure (Issue #10).
 
 Cache-aside with a three-hour TTL. A request first reads the cached forecast of the trip's forecast location from
 PostgreSQL. The provider is called only when that copy is missing, older than the TTL, or does not reach the trip's
@@ -6,8 +6,11 @@ hours (and a new forecast would). The new forecast is stored for the next reques
 background, and an expired copy only means it is downloaded again, not that the provider has issued a newer one.
 
 If the provider fails, a cached forecast up to `STALE_LIMIT` old is still used, marked `stale`; otherwise the result
-is UNKNOWN with status WEATHER_UNAVAILABLE. Assessments are decision support only: they never change bookings,
-listings or approvals.
+is UNKNOWN with status WEATHER_UNAVAILABLE.
+
+The risk level comes only from the MarineGo AI service (`app.marine_ai`). It is asked only when every trip hour has
+wind, gusts and waves; otherwise, or when the service fails, the result is UNKNOWN. The forecast is returned either
+way. Assessments are decision support only: they never change bookings, listings or approvals.
 """
 
 import logging
@@ -15,7 +18,7 @@ import ssl
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from typing import Annotated, Any, Literal
 
@@ -23,14 +26,15 @@ import httpx
 import psycopg
 from fastapi import Depends
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, computed_field
 
 from app import trips
 from app.bookings import SAUDI_TIME, TripNotFound, booking_window, departure_times, utc_now
 from app.config import Settings, get_settings
-from app.marine_risk import HOUR, Coverage, Factor, MarineRiskEngine, Notice, Risk, TimeWindow, hourly_times
+from app.marine_ai import AiAssessment, Language, MarineAi, MarineAiClient, MarineAiUnavailable, Risk
 from app.open_meteo import OpenMeteoWeatherAdapter
 from app.weather_provider import (
+    MEASUREMENT_UNITS,
     Forecast,
     ForecastLocation,
     GridPoint,
@@ -42,11 +46,40 @@ from app.weather_provider import (
 
 logger = logging.getLogger(__name__)
 
+HOUR = timedelta(hours=1)
 DEFAULT_CACHE_TTL = timedelta(hours=3)
 # Beyond this age a stale forecast is no longer shown even when the provider is down.
 STALE_LIMIT = timedelta(hours=24)
 
+# The AI classifier needs these in every trip hour.
+ESSENTIAL_VARIABLES = ("wind_speed_kmh", "wind_gusts_kmh", "wave_height_m")
+
 LocationBasis = Literal["exact_marina", "nearby_marina"]
+
+
+class Notice(BaseModel):
+    """A stable `code` for the app to translate, and an English `message`."""
+
+    code: str
+    message: str
+
+
+class Coverage(BaseModel):
+    hours_expected: int
+    hours_with_forecast: int
+
+    @computed_field
+    @property
+    def complete(self) -> bool:
+        return self.hours_expected > 0 and self.hours_with_forecast == self.hours_expected
+
+
+def hourly_times(start: datetime, end: datetime) -> list[datetime]:
+    """Whole UTC hours from the hour containing `start` to the first whole hour at or after `end`, inclusive."""
+    times = [start.astimezone(UTC).replace(minute=0, second=0, microsecond=0)]
+    while times[-1] < end:
+        times.append(times[-1] + HOUR)
+    return times
 
 
 @dataclass(frozen=True)
@@ -86,19 +119,26 @@ def marina_location(connection: psycopg.Connection, marina_id: int | None) -> Ma
     return MarinaLocation(marina_id, name_en, zone_name, point, same, distance)
 
 
-Status = Literal["ASSESSED", "LOCATION_UNAVAILABLE", "FORECAST_UNAVAILABLE", "WEATHER_UNAVAILABLE"]
+Status = Literal[
+    "ASSESSED", "LOCATION_UNAVAILABLE", "FORECAST_UNAVAILABLE", "WEATHER_UNAVAILABLE", "INSUFFICIENT_DATA",
+    "AI_UNAVAILABLE",
+]
 STATUS_REASONS: dict[Status, str] = {
     "LOCATION_UNAVAILABLE": "The departure marina is not a registered marina with a weather zone.",
     "FORECAST_UNAVAILABLE": "The selected date is beyond the period the weather forecast currently covers.",
     "WEATHER_UNAVAILABLE": "The weather provider could not be reached and no usable forecast is cached. "
     "Try again later.",
+    "INSUFFICIENT_DATA": "Wind, gust or wave forecasts are missing for part of the trip, so the risk cannot be "
+    "assessed.",
+    "AI_UNAVAILABLE": "The AI risk assessment is not available right now. The forecast is shown without a risk "
+    "level. Try again later.",
 }
 GENERAL_LIMITATIONS = (
     Notice(
-        code="DECISION_SUPPORT_ONLY",
-        message="Prototype decision support, not an official maritime safety rating or sailing permission. "
-        "Lower risk does not mean safe. Official weather warnings were not checked; follow official warnings, "
-        "the authorities and the boat's captain.",
+        code="EXPERIMENTAL_AI",
+        message="Experimental AI assessment by a fine-tuned Qwen3-8B model, trained on provisional labels. It is "
+        "not an official maritime safety rating or sailing permission, and lower risk does not mean safe. Official "
+        "weather warnings were not checked; follow official warnings, the authorities and the boat's captain.",
     ),
     Notice(
         code="FORECAST_NOT_OBSERVATION",
@@ -108,11 +148,6 @@ GENERAL_LIMITATIONS = (
         code="NO_BOOKING_EFFECT",
         message="This assessment does not change, cancel or block any booking.",
     ),
-)
-WINDOWS_LIMITATION = Notice(
-    code="WEATHER_INSIGHT_ONLY",
-    message="Time-of-day comparisons describe forecast weather only. The trip departs at its scheduled time; "
-    "they are not alternative departures or booking availability.",
 )
 
 
@@ -159,16 +194,11 @@ class WeatherReport(BaseModel):
 
 class WeatherAssessment(WeatherReport):
     overall_risk: Risk
-    factors: list[Factor]
+    ai: AiAssessment | None
     reasons: list[Notice]
     missing_variables: list[str]
     forecast_coverage: Coverage
     measurements: list[HourlyConditions]
-
-
-class TimeWindowComparison(WeatherReport):
-    windows: list[TimeWindow]
-    differences: list[Notice]
 
 
 # --- Cache storage ---------------------------------------------------------------------------------
@@ -246,51 +276,61 @@ class WeatherAssessmentService:
     def __init__(
         self,
         provider: WeatherProvider,
-        engine: MarineRiskEngine | None = None,
+        ai: MarineAi,
         cache_ttl: timedelta = DEFAULT_CACHE_TTL,
         clock: Callable[[], datetime] = utc_now,
     ) -> None:
         self._provider = provider
-        self._engine = engine or MarineRiskEngine()
+        self._ai = ai
         self._cache_ttl = cache_ttl
         self._clock = clock
 
-    def assess_trip(self, connection: psycopg.Connection, trip_id: int, day: date) -> WeatherAssessment:
-        """The most adverse forecast conditions from departure to return on `day`."""
+    def assess_trip(
+        self,
+        connection: psycopg.Connection,
+        trip_id: int,
+        day: date | None,
+        language: Language = "en",
+        recommend: bool = True,
+    ) -> WeatherAssessment:
+        """The forecast from departure to return on `day` (the first bookable day when None) and its AI risk, with
+        the AI recommendation when `recommend`."""
         context = self._context(connection, trip_id, day)
         expected = hourly_times(context.departure_at, context.return_at)
+        by_time = {hour.time: hour for hour in context.hours}
+        measurements = [by_time[time] for time in expected if time in by_time]
+        missing = _missing_variables(measurements, len(expected))
         status = self._status(context, expected)
-        result = self._engine.assess(context.hours, expected)
-        reasons = result.reasons if status == "ASSESSED" else [Notice(code=status, message=STATUS_REASONS[status])]
-        wanted = set(expected)
-        return WeatherAssessment(
-            **self._report(context, status),
-            overall_risk=result.overall_risk,
-            factors=result.factors,
-            reasons=reasons,
-            missing_variables=result.missing_variables,
-            forecast_coverage=result.coverage,
-            measurements=[hour for hour in context.hours if hour.time in wanted],
-        )
-
-    def compare_time_windows(self, connection: psycopg.Connection, trip_id: int, day: date) -> TimeWindowComparison:
-        context = self._context(connection, trip_id, day)
-        windows, differences = self._engine.compare_windows(
-            context.hours, day, context.departure_at, context.return_at
-        )
-        start = datetime.combine(day, time(), SAUDI_TIME)
-        status = self._status(context, hourly_times(start, start + 24 * HOUR - HOUR))
+        if status == "ASSESSED" and any(variable in missing for variable in ESSENTIAL_VARIABLES):
+            status = "INSUFFICIENT_DATA"
+        ai = None
+        if status == "ASSESSED":
+            try:
+                ai = self._ai.assess(measurements, language, recommend)
+            except MarineAiUnavailable as error:
+                logger.warning("AI risk assessment unavailable: %s", error)
+                status = "AI_UNAVAILABLE"
         report = self._report(context, status)
-        report["limitations"].append(WINDOWS_LIMITATION)
-        return TimeWindowComparison(**report, windows=windows, differences=differences)
+        report["retryable"] = report["retryable"] or status == "AI_UNAVAILABLE"
+        return WeatherAssessment(
+            **report,
+            overall_risk=ai.risk if ai else Risk.UNKNOWN,
+            ai=ai,
+            reasons=[] if ai else [Notice(code=status, message=STATUS_REASONS[status])],
+            missing_variables=missing,
+            forecast_coverage=Coverage(hours_expected=len(expected), hours_with_forecast=len(measurements)),
+            measurements=measurements,
+        )
 
-    def _context(self, connection: psycopg.Connection, trip_id: int, day: date) -> _Context:
+    def _context(self, connection: psycopg.Connection, trip_id: int, day: date | None) -> _Context:
         trip = trips.get_trip(connection, trip_id)
         if trip is None:
             raise TripNotFound
         now = self._clock()
         today = now.astimezone(SAUDI_TIME).date()
-        last = booking_window(now).last
+        window = booking_window(now)
+        day = day or window.first
+        last = window.last
         if not today <= day <= last:
             raise InvalidWeatherDate(f"Choose a date between {today.isoformat()} and {last.isoformat()}")
         departure_at, return_at = departure_times(day, trip.start_time, trip.end_time)
@@ -386,6 +426,15 @@ class WeatherAssessmentService:
         return notices
 
 
+def _missing_variables(measurements: Sequence[HourlyConditions], hours_expected: int) -> list[str]:
+    """Variables without a value in some trip hour; every variable when trip hours are missing altogether."""
+    return [
+        variable
+        for variable in MEASUREMENT_UNITS
+        if len(measurements) < hours_expected or any(getattr(hour, variable) is None for hour in measurements)
+    ]
+
+
 def _location_notice(location: MarinaLocation, forecast: Forecast) -> Notice:
     point = location.point
     grids = (
@@ -444,5 +493,6 @@ def get_weather_service(settings: Annotated[Settings, Depends(get_settings)]) ->
     with httpx.Client(timeout=settings.weather_http_timeout_seconds, verify=_tls_context()) as client:
         yield WeatherAssessmentService(
             OpenMeteoWeatherAdapter(client, settings.weather_forecast_days),
+            MarineAiClient(client, settings.marine_ai_url, settings.marine_ai_timeout_seconds),
             cache_ttl=timedelta(minutes=settings.weather_cache_ttl_minutes),
         )
