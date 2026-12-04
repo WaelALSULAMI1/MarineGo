@@ -227,7 +227,8 @@ void main() {
       );
       expect(bookingButton.onPressed, isNull);
       expect(find.text(arabic.showcaseTripNotice), findsOneWidget);
-      expect(find.text(arabic.weatherPlaceholder), findsOneWidget);
+      expect(find.text(arabic.weatherTitle), findsOneWidget);
+      expect(find.text('لا تُظهر التوقعات ما يدعو للقلق.'), findsOneWidget);
     });
 
     testWidgets('non-showcase trips have no showcase marking', (tester) async {

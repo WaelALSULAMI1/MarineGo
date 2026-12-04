@@ -332,17 +332,209 @@ abstract class AppLocalizations {
   /// **'Smart weather assistant'**
   String get weatherTitle;
 
-  /// No description provided for @comingSoon.
+  /// No description provided for @weatherExperimental.
   ///
   /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get comingSoon;
+  /// **'Experimental AI assessment, not a guarantee of marine safety. Always follow the captain and official weather warnings.'**
+  String get weatherExperimental;
 
-  /// No description provided for @weatherPlaceholder.
+  /// No description provided for @weatherForTrip.
   ///
   /// In en, this message translates to:
-  /// **'Marine weather recommendations will appear here before each trip. No live weather data is shown in this version.'**
-  String get weatherPlaceholder;
+  /// **'Forecast for {day}, {from} – {to}'**
+  String weatherForTrip(String day, String from, String to);
+
+  /// No description provided for @weatherLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the marine forecast…'**
+  String get weatherLoading;
+
+  /// No description provided for @weatherWritingRecommendation.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing the AI recommendation…'**
+  String get weatherWritingRecommendation;
+
+  /// No description provided for @weatherLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The weather assessment could not be loaded.'**
+  String get weatherLoadFailed;
+
+  /// No description provided for @weatherRiskLower.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower risk'**
+  String get weatherRiskLower;
+
+  /// No description provided for @weatherRiskCaution.
+  ///
+  /// In en, this message translates to:
+  /// **'Caution'**
+  String get weatherRiskCaution;
+
+  /// No description provided for @weatherRiskHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High risk'**
+  String get weatherRiskHigh;
+
+  /// No description provided for @weatherRiskUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Risk unknown'**
+  String get weatherRiskUnknown;
+
+  /// No description provided for @weatherTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature'**
+  String get weatherTemperature;
+
+  /// No description provided for @weatherWind.
+  ///
+  /// In en, this message translates to:
+  /// **'Wind'**
+  String get weatherWind;
+
+  /// No description provided for @weatherWaves.
+  ///
+  /// In en, this message translates to:
+  /// **'Waves'**
+  String get weatherWaves;
+
+  /// No description provided for @weatherGusts.
+  ///
+  /// In en, this message translates to:
+  /// **'Gusts'**
+  String get weatherGusts;
+
+  /// No description provided for @weatherRain.
+  ///
+  /// In en, this message translates to:
+  /// **'Rain'**
+  String get weatherRain;
+
+  /// No description provided for @weatherCelsius.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} °C'**
+  String weatherCelsius(String value);
+
+  /// No description provided for @weatherKmh.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} km/h'**
+  String weatherKmh(String value);
+
+  /// No description provided for @weatherMetres.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} m'**
+  String weatherMetres(String value);
+
+  /// No description provided for @weatherMillimetres.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} mm'**
+  String weatherMillimetres(String value);
+
+  /// No description provided for @weatherAdviceLower.
+  ///
+  /// In en, this message translates to:
+  /// **'The forecast looks calm for this trip. Follow the captain\'s instructions on board.'**
+  String get weatherAdviceLower;
+
+  /// No description provided for @weatherAdviceCaution.
+  ///
+  /// In en, this message translates to:
+  /// **'Conditions may be choppy. Take extra care, especially if you are prone to seasickness.'**
+  String get weatherAdviceCaution;
+
+  /// No description provided for @weatherAdviceHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI assessment shows high risk for this trip. Consider another date or check with the trip operator.'**
+  String get weatherAdviceHigh;
+
+  /// No description provided for @weatherAdviceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The risk could not be assessed. Check with the trip operator before departure.'**
+  String get weatherAdviceUnknown;
+
+  /// No description provided for @weatherLocationUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No weather forecast is available for this marina.'**
+  String get weatherLocationUnavailable;
+
+  /// No description provided for @weatherForecastUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The forecast does not reach this date yet. Forecasts cover about the next 7 days.'**
+  String get weatherForecastUnavailable;
+
+  /// No description provided for @weatherServiceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The weather service could not be reached. Try again later.'**
+  String get weatherServiceUnavailable;
+
+  /// No description provided for @weatherInsufficientData.
+  ///
+  /// In en, this message translates to:
+  /// **'Wind or wave forecasts are missing for part of this trip, so the risk cannot be assessed.'**
+  String get weatherInsufficientData;
+
+  /// No description provided for @weatherAiUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI assessment is unavailable right now, so no risk level is shown.'**
+  String get weatherAiUnavailable;
+
+  /// No description provided for @weatherStale.
+  ///
+  /// In en, this message translates to:
+  /// **'The weather provider could not be reached; this is an older forecast.'**
+  String get weatherStale;
+
+  /// No description provided for @weatherDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Hourly forecast and source'**
+  String get weatherDetails;
+
+  /// No description provided for @weatherHourLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hour'**
+  String get weatherHourLabel;
+
+  /// No description provided for @weatherApproximate.
+  ///
+  /// In en, this message translates to:
+  /// **'Forecast for {place}, the nearest reference point. Conditions at your marina may differ.'**
+  String weatherApproximate(String place);
+
+  /// No description provided for @weatherForecastPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Forecast for the area of {place}.'**
+  String weatherForecastPoint(String place);
+
+  /// No description provided for @weatherRetrieved.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrieved {time}'**
+  String weatherRetrieved(String time);
+
+  /// No description provided for @weatherModel.
+  ///
+  /// In en, this message translates to:
+  /// **'AI model: {model}'**
+  String weatherModel(String model);
 
   /// No description provided for @bookingUnavailable.
   ///

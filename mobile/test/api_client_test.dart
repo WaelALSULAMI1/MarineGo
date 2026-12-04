@@ -10,6 +10,7 @@ import 'package:marinego/models/owner_listing.dart';
 import 'package:marinego/models/trip.dart';
 import 'package:marinego/models/user_profile.dart';
 import 'package:marinego/models/verification.dart';
+import 'package:marinego/models/weather.dart';
 import 'package:marinego/services/api_client.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -77,6 +78,28 @@ void main() {
       expect(details.localizedOperator('ar'), 'شراع الأفق');
       expect(details.localizedOperator('en'), 'Horizon Sail');
       expect(details.marinaMapsUrl, 'https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8?g_st=iw');
+    });
+
+    test('parses the trip weather for a date and language', () async {
+      final urls = <Uri>[];
+      final weather = await fakeApiClient(onRequest: urls.add)
+          .fetchTripWeather(1, date: DateTime(2035, 12, 5), language: 'en');
+
+      expect(urls.single.path, '/trips/1/weather');
+      expect(urls.single.queryParameters, {'date': '2035-12-05', 'language': 'en'});
+      expect((weather.status, weather.risk), (WeatherStatus.assessed, WeatherRisk.lowerRisk));
+      expect(weather.recommendation, 'No notable concerns are forecast.');
+      expect(weather.requestedDate, DateTime(2035, 12, 5));
+      expect(weather.range((hour) => hour.temperatureC), (min: 26.0, max: 29.0));
+      expect(weather.range((hour) => hour.rainMm), (min: 0.0, max: 0.0));
+    });
+
+    test('an unavailable assessment has no AI part and an unknown risk', () {
+      final weather = TripWeather.fromJson(weatherJson(const {}, status: 'AI_UNAVAILABLE', retryable: true));
+
+      expect((weather.status, weather.risk, weather.recommendation), (WeatherStatus.aiUnavailable, WeatherRisk.unknown, null));
+      expect(weather.retryable, isTrue);
+      expect(WeatherStatus.fromApi('SOMETHING_NEW'), WeatherStatus.weatherUnavailable);
     });
 
     test('falls back to the primary marina name when no English one exists', () {

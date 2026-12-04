@@ -1,7 +1,8 @@
 """Adapter from the Open-Meteo Marine and Forecast APIs to MarineGo's provider-independent `Forecast`.
 
-Waves come from the Marine API and wind, rain and visibility from the Forecast API; the two use different model
-grids, so each grid cell is kept with its distance from the marina. Times are requested as Unix seconds (UTC).
+Waves come from the Marine API (MFWAM) and wind, rain, visibility and temperature from the Forecast API (ECMWF
+IFS), the models the MarineGo AI classifier was trained on. The two use different model grids, so each grid cell is
+kept with its distance from the marina. Times are requested as Unix seconds (UTC).
 
 Licence: Open-Meteo data are CC BY 4.0 and must be credited next to where they are shown. The free API is for
 non-commercial use (fewer than 10,000 calls a day); a commercial deployment needs an Open-Meteo API subscription.
@@ -33,8 +34,12 @@ ATMOSPHERE_VARIABLES = {
     "wind_direction_10m": ("wind_direction_deg", "°"),
     "precipitation": ("precipitation_mm", "mm"),
     "visibility": ("visibility_m", "m"),
+    "temperature_2m": ("temperature_c", "°C"),
 }
 DIRECTION_FIELDS = {"wind_direction_deg", "wave_direction_deg"}
+SIGNED_FIELDS = {"temperature_c"}
+MARINE_MODEL = "meteofrance_wave"
+ATMOSPHERE_MODEL = "ecmwf_ifs"
 HOUR_SECONDS = 3600
 
 Variables = dict[str, tuple[str, str]]
@@ -56,10 +61,17 @@ class OpenMeteoWeatherAdapter:
             "forecast_days": self.forecast_days,
             "cell_selection": "sea",
         }
-        marine = self._get(MARINE_URL, {**common, "hourly": ",".join(MARINE_VARIABLES)})
+        marine = self._get(MARINE_URL, {**common, "models": MARINE_MODEL, "hourly": ",".join(MARINE_VARIABLES)})
         atmosphere = self._get(
             FORECAST_URL,
-            {**common, "hourly": ",".join(ATMOSPHERE_VARIABLES), "wind_speed_unit": "kmh", "precipitation_unit": "mm"},
+            {
+                **common,
+                "models": ATMOSPHERE_MODEL,
+                "hourly": ",".join(ATMOSPHERE_VARIABLES),
+                "wind_speed_unit": "kmh",
+                "precipitation_unit": "mm",
+                "temperature_unit": "celsius",
+            },
         )
         rows = _parse_hourly(marine, MARINE_VARIABLES)
         for time, values in _parse_hourly(atmosphere, ATMOSPHERE_VARIABLES).items():
@@ -137,7 +149,9 @@ def _parse_hourly(body: dict[str, Any], variables: Variables) -> dict[datetime, 
 
 
 def _measurement(value: object, field: str) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or value < 0:
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+        return None
+    if value < 0 and field not in SIGNED_FIELDS:
         return None
     if field in DIRECTION_FIELDS and value > 360:
         return None

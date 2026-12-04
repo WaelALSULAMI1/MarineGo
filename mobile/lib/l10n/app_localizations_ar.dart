@@ -179,11 +179,134 @@ class AppLocalizationsAr extends AppLocalizations {
   String get weatherTitle => 'مساعد الطقس الذكي';
 
   @override
-  String get comingSoon => 'قريبًا';
+  String get weatherExperimental =>
+      'تقييم تجريبي بالذكاء الاصطناعي، وليس ضمانًا للسلامة البحرية. اتبع دائمًا تعليمات القبطان وتحذيرات الطقس الرسمية.';
 
   @override
-  String get weatherPlaceholder =>
-      'ستظهر هنا توصيات الطقس البحري قبل كل رحلة. لا تُعرض بيانات طقس مباشرة في هذا الإصدار.';
+  String weatherForTrip(String day, String from, String to) {
+    return 'توقعات $day، $from – $to';
+  }
+
+  @override
+  String get weatherLoading => 'جارٍ التحقق من توقعات الطقس البحري…';
+
+  @override
+  String get weatherWritingRecommendation =>
+      'جارٍ كتابة توصية الذكاء الاصطناعي…';
+
+  @override
+  String get weatherLoadFailed => 'تعذّر تحميل تقييم الطقس.';
+
+  @override
+  String get weatherRiskLower => 'خطورة منخفضة';
+
+  @override
+  String get weatherRiskCaution => 'حذر';
+
+  @override
+  String get weatherRiskHigh => 'خطورة عالية';
+
+  @override
+  String get weatherRiskUnknown => 'الخطورة غير معروفة';
+
+  @override
+  String get weatherTemperature => 'الحرارة';
+
+  @override
+  String get weatherWind => 'الرياح';
+
+  @override
+  String get weatherWaves => 'الأمواج';
+
+  @override
+  String get weatherGusts => 'الهبّات';
+
+  @override
+  String get weatherRain => 'الأمطار';
+
+  @override
+  String weatherCelsius(String value) {
+    return '$value °م';
+  }
+
+  @override
+  String weatherKmh(String value) {
+    return '$value كم/س';
+  }
+
+  @override
+  String weatherMetres(String value) {
+    return '$value م';
+  }
+
+  @override
+  String weatherMillimetres(String value) {
+    return '$value ملم';
+  }
+
+  @override
+  String get weatherAdviceLower =>
+      'تبدو التوقعات هادئة لهذه الرحلة. اتبع تعليمات القبطان على متن القارب.';
+
+  @override
+  String get weatherAdviceCaution =>
+      'قد يكون البحر متقلبًا. توخَّ مزيدًا من الحذر، خاصة إذا كنت تعاني من دوار البحر.';
+
+  @override
+  String get weatherAdviceHigh =>
+      'يُظهر تقييم الذكاء الاصطناعي خطورة عالية لهذه الرحلة. فكّر في موعد آخر أو تواصل مع منظم الرحلة.';
+
+  @override
+  String get weatherAdviceUnknown =>
+      'تعذّر تقييم الخطورة. تواصل مع منظم الرحلة قبل الانطلاق.';
+
+  @override
+  String get weatherLocationUnavailable => 'لا تتوفر توقعات طقس لهذا المرسى.';
+
+  @override
+  String get weatherForecastUnavailable =>
+      'لا تصل التوقعات إلى هذا التاريخ بعد. تغطي التوقعات نحو 7 أيام قادمة.';
+
+  @override
+  String get weatherServiceUnavailable =>
+      'تعذّر الوصول إلى خدمة الطقس. حاول مرة أخرى لاحقًا.';
+
+  @override
+  String get weatherInsufficientData =>
+      'توقعات الرياح أو الأمواج ناقصة لجزء من الرحلة، لذا لا يمكن تقييم الخطورة.';
+
+  @override
+  String get weatherAiUnavailable =>
+      'تقييم الذكاء الاصطناعي غير متاح حاليًا، لذا لا يظهر مستوى الخطورة.';
+
+  @override
+  String get weatherStale => 'تعذّر الوصول إلى مزود الطقس؛ هذه توقعات أقدم.';
+
+  @override
+  String get weatherDetails => 'التوقعات بالساعة والمصدر';
+
+  @override
+  String get weatherHourLabel => 'الساعة';
+
+  @override
+  String weatherApproximate(String place) {
+    return 'التوقعات لـ $place، أقرب نقطة مرجعية. قد تختلف الظروف في مرساك.';
+  }
+
+  @override
+  String weatherForecastPoint(String place) {
+    return 'التوقعات لمنطقة $place.';
+  }
+
+  @override
+  String weatherRetrieved(String time) {
+    return 'حُدّثت $time';
+  }
+
+  @override
+  String weatherModel(String model) {
+    return 'نموذج الذكاء الاصطناعي: $model';
+  }
 
   @override
   String get bookingUnavailable => 'غير متاحة للحجز';

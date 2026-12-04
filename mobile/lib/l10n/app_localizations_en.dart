@@ -172,11 +172,135 @@ class AppLocalizationsEn extends AppLocalizations {
   String get weatherTitle => 'Smart weather assistant';
 
   @override
-  String get comingSoon => 'Coming soon';
+  String get weatherExperimental =>
+      'Experimental AI assessment, not a guarantee of marine safety. Always follow the captain and official weather warnings.';
 
   @override
-  String get weatherPlaceholder =>
-      'Marine weather recommendations will appear here before each trip. No live weather data is shown in this version.';
+  String weatherForTrip(String day, String from, String to) {
+    return 'Forecast for $day, $from – $to';
+  }
+
+  @override
+  String get weatherLoading => 'Checking the marine forecast…';
+
+  @override
+  String get weatherWritingRecommendation => 'Writing the AI recommendation…';
+
+  @override
+  String get weatherLoadFailed => 'The weather assessment could not be loaded.';
+
+  @override
+  String get weatherRiskLower => 'Lower risk';
+
+  @override
+  String get weatherRiskCaution => 'Caution';
+
+  @override
+  String get weatherRiskHigh => 'High risk';
+
+  @override
+  String get weatherRiskUnknown => 'Risk unknown';
+
+  @override
+  String get weatherTemperature => 'Temperature';
+
+  @override
+  String get weatherWind => 'Wind';
+
+  @override
+  String get weatherWaves => 'Waves';
+
+  @override
+  String get weatherGusts => 'Gusts';
+
+  @override
+  String get weatherRain => 'Rain';
+
+  @override
+  String weatherCelsius(String value) {
+    return '$value °C';
+  }
+
+  @override
+  String weatherKmh(String value) {
+    return '$value km/h';
+  }
+
+  @override
+  String weatherMetres(String value) {
+    return '$value m';
+  }
+
+  @override
+  String weatherMillimetres(String value) {
+    return '$value mm';
+  }
+
+  @override
+  String get weatherAdviceLower =>
+      'The forecast looks calm for this trip. Follow the captain\'s instructions on board.';
+
+  @override
+  String get weatherAdviceCaution =>
+      'Conditions may be choppy. Take extra care, especially if you are prone to seasickness.';
+
+  @override
+  String get weatherAdviceHigh =>
+      'The AI assessment shows high risk for this trip. Consider another date or check with the trip operator.';
+
+  @override
+  String get weatherAdviceUnknown =>
+      'The risk could not be assessed. Check with the trip operator before departure.';
+
+  @override
+  String get weatherLocationUnavailable =>
+      'No weather forecast is available for this marina.';
+
+  @override
+  String get weatherForecastUnavailable =>
+      'The forecast does not reach this date yet. Forecasts cover about the next 7 days.';
+
+  @override
+  String get weatherServiceUnavailable =>
+      'The weather service could not be reached. Try again later.';
+
+  @override
+  String get weatherInsufficientData =>
+      'Wind or wave forecasts are missing for part of this trip, so the risk cannot be assessed.';
+
+  @override
+  String get weatherAiUnavailable =>
+      'The AI assessment is unavailable right now, so no risk level is shown.';
+
+  @override
+  String get weatherStale =>
+      'The weather provider could not be reached; this is an older forecast.';
+
+  @override
+  String get weatherDetails => 'Hourly forecast and source';
+
+  @override
+  String get weatherHourLabel => 'Hour';
+
+  @override
+  String weatherApproximate(String place) {
+    return 'Forecast for $place, the nearest reference point. Conditions at your marina may differ.';
+  }
+
+  @override
+  String weatherForecastPoint(String place) {
+    return 'Forecast for the area of $place.';
+  }
+
+  @override
+  String weatherRetrieved(String time) {
+    return 'Retrieved $time';
+  }
+
+  @override
+  String weatherModel(String model) {
+    return 'AI model: $model';
+  }
 
   @override
   String get bookingUnavailable => 'Not available for booking';
