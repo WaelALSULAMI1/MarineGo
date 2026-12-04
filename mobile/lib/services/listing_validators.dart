@@ -8,6 +8,8 @@ abstract final class ListingLimits {
   static const descriptionMax = 2000;
   static const boatDetailsMin = 3;
   static const boatDetailsMax = 500;
+  static const boatNameMin = 2;
+  static const boatNameMax = 100;
   static const priceMax = 100000;
   static const capacityMax = 500;
   static const durationMinMinutes = 30;
@@ -27,6 +29,7 @@ enum ListingInputError {
   endBeforeStart,
   durationTooShort,
   durationTooLong,
+  invalidRegistration,
 }
 
 final _letter = RegExp(r'\p{L}', unicode: true);
@@ -41,6 +44,7 @@ bool _hasForbiddenCharacter(String text) => text.runes.any(
     (rune) => (rune < 0x20 && rune != 0x0A) || (rune >= 0x7F && rune <= 0x9F) || _bidiControls.contains(rune));
 final _price = RegExp(r'^\d{1,6}(\.\d{1,2})?$');
 final _wholeNumber = RegExp(r'^\d{1,4}$');
+final _registrationNumber = RegExp(r'^[A-Z0-9][A-Z0-9 /-]{1,48}[A-Z0-9]$');
 
 /// Trims and collapses spaces as the server does. Multi-line text keeps single blank lines between paragraphs.
 String normalizeListingText(String input, {bool multiline = false}) {
@@ -91,6 +95,18 @@ ListingInputError? validateListingText(
     return ListingInputError.needsLetters;
   }
   return _hasForbiddenCharacter(text) ? ListingInputError.invalidCharacters : null;
+}
+
+/// A boat registration number as the server stores it: upper case, single spaces.
+String normalizeRegistrationNumber(String input) => normalizeNumber(input).split(_whitespace).where((part) => part.isNotEmpty).join(' ').toUpperCase();
+
+/// 3 to 50 letters, digits, spaces, '-' or '/', starting and ending with a letter or digit (backend/app/fleet.py).
+ListingInputError? validateRegistrationNumber(String? input) {
+  final text = normalizeRegistrationNumber(input ?? '');
+  if (text.isEmpty) {
+    return ListingInputError.required;
+  }
+  return _registrationNumber.hasMatch(text) ? null : ListingInputError.invalidRegistration;
 }
 
 ListingInputError? validatePrice(String? input) {

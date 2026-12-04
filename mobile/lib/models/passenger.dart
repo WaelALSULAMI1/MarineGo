@@ -18,7 +18,6 @@ class BookingPassengers {
   BookingPassengers.fromJson(Map<String, dynamic> json)
       : bookingId = json['booking_id'] as int,
         tripTitle = json['trip_title'] as String,
-        tripTitleEn = json['trip_title_en'] as String?,
         bookingType = BookingType.fromApi(json['booking_type'] as String)!,
         status = BookingStatus.fromApi(json['status'] as String),
         departureAt = DateTime.parse(json['departure_at'] as String),
@@ -34,7 +33,6 @@ class BookingPassengers {
 
   final int bookingId;
   final String tripTitle;
-  final String? tripTitleEn;
   final BookingType bookingType;
   final BookingStatus status;
   final DateTime departureAt;
@@ -46,7 +44,6 @@ class BookingPassengers {
   final int version;
   final List<Passenger> passengers;
 
-  String localizedTitle(String languageCode) => localized(tripTitle, tripTitleEn, languageCode);
 }
 
 /// What the app sends for one passenger. [id] is set for a passenger that is already saved.
@@ -118,15 +115,12 @@ class PassengerManifest {
   PassengerManifest.fromJson(Map<String, dynamic> json)
       : listingId = json['listing_id'] as int,
         title = json['title'] as String,
-        titleEn = json['title_en'] as String?,
         departures = [
           for (final item in json['departures'] as List) ManifestDeparture.fromJson(item as Map<String, dynamic>),
         ];
 
   final int listingId;
   final String title;
-  final String? titleEn;
   final List<ManifestDeparture> departures;
 
-  String localizedTitle(String languageCode) => localized(title, titleEn, languageCode);
 }

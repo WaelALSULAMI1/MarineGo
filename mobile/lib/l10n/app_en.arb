@@ -144,12 +144,9 @@
   "emailVerified": "Email verified",
   "emailNotVerified": "Email not verified yet. Check your inbox for the verification link.",
   "ownerAreaTitle": "Boat owner area",
-  "operatorVerified": "Verified operator: an administrator has approved at least one of your listings.",
-  "operatorNotVerified": "Not verified yet: your trips appear to customers only after an administrator approves their documents.",
-  "listingsApproved": "Approved",
-  "listingsPendingReview": "Pending review",
+  "operatorVerified": "Verified owner: MarineGo checked your national ID.",
+  "operatorNotVerified": "Not verified yet: open My Verification and upload your national ID before publishing trips.",
   "listingsDraft": "Drafts",
-  "listingsRejected": "Rejected",
   "listingsArchived": "Archived",
   "listingsTotal": "All listings",
   "openOwnerDashboard": "Manage my listings",
@@ -157,8 +154,6 @@
   "adminCustomers": "Customers",
   "adminBoatOwners": "Boat owners",
   "adminAdministrators": "Administrators",
-  "adminListingsPending": "Listings awaiting review",
-  "adminDocumentsPending": "Documents awaiting review",
   "customerAreaHint": "Your trips are listed under My bookings.",
   "sectionLoadFailed": "Could not load this section.",
   "errorRequired": "This field is required",
@@ -200,17 +195,18 @@
   "noListingsYetHint": "Create your first trip listing. It stays a private draft until you submit it for review.",
   "createFirstListing": "Create a listing",
   "statusDraft": "Draft",
-  "statusPendingReview": "Pending review",
-  "statusApproved": "Approved",
-  "statusRejected": "Rejected",
   "statusArchived": "Archived",
-  "statusDraftHint": "Only you can see this draft. Submit it for review when it is ready.",
-  "statusPendingReviewHint": "A MarineGo administrator will review this listing. Customers cannot see it yet. Withdraw it if you need to make changes.",
-  "statusApprovedHint": "Approved by a MarineGo administrator and visible to customers. Approved listings cannot be edited; archive it to remove it from the app.",
-  "statusRejectedHint": "An administrator did not approve this listing. Update it, then submit it again.",
+  "statusDraftHint": "Only you can see this draft. Publish it when it is ready.",
+  "statusPublished": "Published",
+  "statusSuspended": "Suspended",
+  "statusPublishedHint": "Customers can see and book this trip.",
+  "statusSuspendedHint": "MarineGo suspended this trip. Customers cannot see or book it; existing bookings are kept.",
+  "listingsPublished": "Published",
+  "listingsSuspended": "Suspended",
   "statusArchivedHint": "Archived listings are hidden from customers. Restore it as a draft to use it again; it will need a new review.",
   "listingStatusTitle": "Listing status",
-  "listingIncompleteNotice": "This listing is missing details customers need. Edit it before submitting it for review.",
+  "listingIncompleteNotice": "Before publishing, complete the details and choose a verified boat and captain. Your account must be verified too.",
+  "listingHiddenNotice": "Customers cannot see or book this trip until your account, boat and captain are verified again. Existing bookings are kept.",
   "showcaseReadOnly": "Showcase listings are demonstration content and cannot be changed.",
   "lastUpdated": "Last updated {date}",
   "@lastUpdated": {
@@ -218,7 +214,6 @@
       "date": {"type": "String"}
     }
   },
-  "englishVersion": "English version",
   "boatDetailsTitle": "About the boat",
   "scheduleNotSet": "Not set",
   "bookingShared": "Shared seats",
@@ -242,11 +237,9 @@
   "sectionMarinaSchedule": "Marina and schedule",
   "sectionCoverPhoto": "Cover photo",
   "listingTitleLabel": "Trip title",
-  "titleEnLabel": "English title (optional)",
   "tripTypeLabel": "Trip type",
   "descriptionLabel": "Description",
   "descriptionHelper": "What customers will do and what is included.",
-  "descriptionEnLabel": "English description (optional)",
   "bookingTypeLabel": "How the trip is sold",
   "priceFieldLabel": "Price (SAR)",
   "capacityFieldLabel": "Passenger capacity",
@@ -273,20 +266,20 @@
   "listingSaved": "Listing saved as a draft.",
   "formHasErrors": "Some fields need your attention. Check the messages above.",
   "actionEdit": "Edit",
-  "actionSubmit": "Submit for review",
-  "actionWithdraw": "Withdraw from review",
+  "actionPublish": "Publish",
+  "actionUnpublish": "Unpublish",
   "actionArchive": "Archive",
   "actionRestore": "Restore as draft",
   "actionDelete": "Delete draft",
   "cancel": "Cancel",
-  "confirmSubmitTitle": "Submit for review?",
-  "confirmSubmitBody": "A MarineGo administrator will review the listing. You cannot edit it during the review unless you withdraw it.",
+  "confirmPublishTitle": "Publish this trip?",
+  "confirmPublishBody": "Customers can see and book it right away. It stays bookable while your account, boat and captain remain verified.",
   "confirmArchiveTitle": "Archive this listing?",
   "confirmArchiveBody": "Customers will no longer see it. You can restore it later as a draft, which must be reviewed again.",
   "confirmDeleteTitle": "Delete this draft?",
   "confirmDeleteBody": "The draft will be deleted permanently. This cannot be undone.",
-  "listingSubmitted": "Listing submitted for review.",
-  "listingWithdrawn": "Listing moved back to drafts.",
+  "listingPublished": "Trip published.",
+  "listingUnpublished": "Trip moved back to drafts.",
   "listingArchived": "Listing archived.",
   "listingRestored": "Listing restored as a draft.",
   "listingDeleted": "Draft deleted.",
@@ -323,17 +316,6 @@
       "hours": {"type": "int"}
     }
   },
-  "listSeparator": ", ",
-  "documentsTitle": "Documents",
-  "documentsReviewNote": "MarineGo administrators review these documents manually. This is not an official government verification.",
-  "documentsFormatsHint": "PDF, JPEG or PNG files up to {maxMb} MB. All four documents are needed before submitting for review.",
-  "@documentsFormatsHint": {
-    "placeholders": {
-      "maxMb": {"type": "int"}
-    }
-  },
-  "documentsLockedNotice": "Documents can only be changed while the listing is a draft or rejected. Withdraw it from review, or restore it as a draft, to change them.",
-  "documentsLoadFailed": "Could not load the documents.",
   "documentOwnerId": "Owner ID (national ID or Iqama)",
   "documentCaptainLicense": "Captain licence",
   "documentBoatLicense": "Boat licence",
@@ -343,43 +325,15 @@
   "documentStatusApproved": "Accepted by an administrator",
   "documentStatusRejected": "Not accepted – replace it",
   "documentNotUploaded": "Not uploaded",
-  "documentUpload": "Upload",
-  "documentReplace": "Replace",
   "documentView": "View",
   "documentDownload": "Download",
-  "documentDelete": "Delete",
-  "documentExpiryLabel": "Expiry date on the document (optional)",
-  "documentChooseExpiry": "Choose date",
-  "documentReplaceNote": "The new file replaces the current one and will be reviewed again.",
-  "documentExpires": "Expires {date}",
-  "@documentExpires": {
-    "placeholders": {
-      "date": {"type": "String"}
-    }
-  },
   "documentUploadedOn": "Uploaded {date}",
   "@documentUploadedOn": {
     "placeholders": {
       "date": {"type": "String"}
     }
   },
-  "documentUploaded": "Document uploaded.",
-  "documentReplaced": "Document replaced. It will be reviewed again.",
-  "documentDeleted": "Document deleted.",
   "documentSaved": "Document saved.",
-  "confirmDocumentDeleteTitle": "Delete this document?",
-  "confirmDocumentDeleteBody": "The uploaded file for \"{type}\" will be deleted permanently.",
-  "@confirmDocumentDeleteBody": {
-    "placeholders": {
-      "type": {"type": "String"}
-    }
-  },
-  "missingDocumentsNotice": "Upload these documents before submitting for review: {documents}.",
-  "@missingDocumentsNotice": {
-    "placeholders": {
-      "documents": {"type": "String"}
-    }
-  },
   "documentErrorEmpty": "The file is empty.",
   "documentErrorTooLarge": "The file is too large. The maximum size is {maxMb} MB.",
   "@documentErrorTooLarge": {
@@ -410,13 +364,7 @@
       "note": {"type": "String"}
     }
   },
-  "rejectionReasonTitle": "Reason given by the administrator",
-  "previousReviewFeedback": "Feedback from the review on {date}",
-  "@previousReviewFeedback": {
-    "placeholders": {
-      "date": {"type": "String"}
-    }
-  },
+  "moderationNoteTitle": "Suspended by MarineGo",
   "adminOnlyTitle": "This page is for administrators",
   "adminOnlyHint": "Sign in with an administrator account to review listings.",
   "adminDashboardTitle": "Review dashboard",
@@ -440,106 +388,24 @@
   },
   "heroAllClear": "Nothing is waiting for your review right now.",
   "pendingLoadFailed": "Could not load the waiting requests.",
-  "chartTitle": "Listings by status",
-  "chartHint": "Select a status to filter the review queue. Select it again to show all.",
-  "chartTotal": "Total listings",
-  "chartEmpty": "No listings have been submitted yet.",
-  "chartPercent": "{value}%",
-  "@chartPercent": {
-    "placeholders": {
-      "value": {"type": "int"}
-    }
-  },
-  "chartShowAll": "Show all",
-  "chartSemantics": "Listings by status: {pending} awaiting review, {approved} published, {rejected} rejected, out of {total}.",
-  "@chartSemantics": {
-    "placeholders": {
-      "pending": {"type": "int"},
-      "approved": {"type": "int"},
-      "rejected": {"type": "int"},
-      "total": {"type": "int"}
-    }
-  },
-  "metricOwnersHint": "Registered boat owner accounts",
-  "metricCustomersHint": "Registered customer accounts",
-  "filtersTitle": "Filter requests",
-  "overviewTitle": "Overview",
-  "overviewHint": "Select a number to filter the queue.",
   "summaryLoadFailed": "Could not load the overview.",
   "reviewDisclaimer": "Automatic checks cover only the file format and dates. Approval is an administrative decision by MarineGo, not a government verification.",
   "adminCountPending": "Requests awaiting review",
-  "adminCountApproved": "Published listings",
-  "adminCountRejected": "Rejected listings",
-  "adminCountDocuments": "Documents awaiting a decision",
-  "metricDocumentsHint": "Uploaded by owners and not yet approved or rejected",
-  "metricApprovedHint": "Approved and visible to customers",
-  "metricRejectedHint": "Returned to owners for changes",
-  "reviewQueueTitle": "Review queue",
-  "queueResultCount": "{count, plural, =0{No requests} =1{1 request} other{{count} requests}}",
-  "@queueResultCount": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "filterListingStatus": "Request status",
-  "filterDocuments": "Documents",
-  "filterAwaitingReview": "Awaiting a decision",
-  "filterRejectedDocuments": "Rejected",
-  "filterIncomplete": "Missing",
-  "filterAllApproved": "All approved",
   "loadingQueue": "Loading requests…",
   "queueLoadFailed": "Could not load the requests. Please try again.",
   "queueEmpty": "No requests match these filters",
   "queueEmptyHint": "Try another status or show all requests.",
-  "queueAllCaughtUp": "You're all caught up",
-  "queueAllCaughtUpHint": "New requests appear here as soon as owners submit them.",
-  "reviewRequest": "Review request",
-  "viewRequest": "View details",
-  "queueDocsApproved": "Documents approved: {approved} of {total}",
-  "@queueDocsApproved": {
-    "placeholders": {
-      "approved": {"type": "int"},
-      "total": {"type": "int"}
-    }
-  },
-  "queueDocsPending": "{count} awaiting",
-  "@queueDocsPending": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "queueDocsRejected": "{count} rejected",
-  "@queueDocsRejected": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
-  "queueDocsMissing": "{count} missing",
-  "@queueDocsMissing": {
-    "placeholders": {
-      "count": {"type": "int"}
-    }
-  },
   "submittedOn": "Submitted {date}",
   "@submittedOn": {
     "placeholders": {
       "date": {"type": "String"}
     }
   },
-  "reviewedOn": "Reviewed {date}",
-  "@reviewedOn": {
-    "placeholders": {
-      "date": {"type": "String"}
-    }
-  },
   "loadingReview": "Loading the request…",
   "reviewLoadFailed": "Could not load this request",
-  "operatorTitle": "Operator",
   "ownerNameLabel": "Owner",
   "contactNumberLabel": "Contact number",
   "tripDetailsTitle": "Trip details",
-  "requiredDocumentsTitle": "Required documents",
-  "requiredDocumentsHint": "Open each document and check it, then approve it or reject it with a reason.",
   "adminDocPending": "Awaiting review",
   "adminDocApproved": "Administratively approved",
   "adminDocRejected": "Rejected — waiting for the owner",
@@ -589,7 +455,6 @@
       "document": {"type": "String"}
     }
   },
-  "optionalNoteLabel": "Note for the owner (optional)",
   "rejectDocumentTitle": "Reject {document}",
   "@rejectDocumentTitle": {
     "placeholders": {
@@ -601,32 +466,8 @@
   "rejectionNoteRequired": "Please explain the reason in at least 5 characters.",
   "documentApprovedMessage": "Document approved.",
   "documentRejectedMessage": "Document rejected. The owner will see your note.",
-  "decisionTitle": "Final decision",
-  "decisionReady": "All documents are approved. You can approve and publish this listing.",
-  "decisionBlockedTitle": "Before you can approve",
-  "approveListing": "Approve and publish",
-  "rejectListing": "Reject request",
-  "confirmApproveListingTitle": "Approve and publish this listing?",
-  "confirmApproveListingBody": "Customers will see it in the app. All required documents are administratively approved.",
-  "rejectListingTitle": "Reject this request",
-  "rejectionReasonLabel": "Reason shown to the owner",
-  "listingApprovedMessage": "Request approved. The trip is now published.",
-  "listingRejectedMessage": "Request rejected. The owner can update it and submit it again.",
-  "blockerNotPending": "Only requests waiting for review can be decided.",
-  "blockerDocumentsMissing": "Some required documents have not been uploaded.",
-  "blockerDocumentsNotApproved": "Approve every document first.",
-  "blockerDocumentsFailedChecks": "Some documents failed the file or date checks.",
-  "lastReviewTitle": "Latest decision",
   "historyTitle": "Review history",
   "historyEmpty": "No decisions have been made yet.",
-  "historyWholeListing": "Whole listing",
-  "historyUpload": "{document} (upload of {date})",
-  "@historyUpload": {
-    "placeholders": {
-      "document": {"type": "String"},
-      "date": {"type": "String"}
-    }
-  },
   "decisionApproved": "Approved",
   "decisionRejected": "Rejected",
   "reviewChanged": "This item changed since you opened it. It has been reloaded; please review it again.",
@@ -866,5 +707,264 @@
     }
   },
   "detailsComplete": "Details complete",
-  "detailsIncomplete": "Details incomplete"
+  "detailsIncomplete": "Details incomplete",
+  "actionRevoke": "Revoke",
+  "actionSuspend": "Suspend",
+  "addBoat": "Add boat",
+  "addCaptain": "Add captain",
+  "adminSectionOverview": "Overview",
+  "adminSectionRequests": "Verification requests",
+  "adminSectionOwners": "Boat owners",
+  "adminSectionBoats": "Registered boats",
+  "adminSectionTrips": "Trips management",
+  "alreadySuspended": "It is already suspended with another reason. Restore it first.",
+  "amenitiesHelper": "Choose what is available on board. Customers see this list; it does not change the price.",
+  "amenitiesPriceNote": "Available on board as described by the operator. Not a list of extras included in the price.",
+  "amenitiesTitle": "On board",
+  "amenityMeals": "Meals",
+  "amenityDrinks": "Drinks",
+  "amenitySnacks": "Snacks",
+  "amenityFishingEquipment": "Fishing equipment",
+  "amenitySnorkelingEquipment": "Snorkeling equipment",
+  "amenityShadedSeating": "Shaded seating",
+  "amenityToilet": "Toilet",
+  "amenityAudioSystem": "Audio system",
+  "anotherCaptain": "Another captain",
+  "archiveFleetBody": "It is hidden from your lists and cannot be chosen for new trips. Its documents and history are kept.",
+  "archivedMessage": "Archived.",
+  "blockerOwnerNotVerified": "Your identity is not verified yet.",
+  "blockerOwnerSuspended": "Your account is suspended by MarineGo.",
+  "blockerBoatMissing": "Choose a boat for this trip.",
+  "blockerBoatNotVerified": "The chosen boat is not verified yet.",
+  "blockerCapacityExceedsBoat": "The trip capacity is higher than the boat's capacity.",
+  "blockerCaptainMissing": "Choose a captain for this trip.",
+  "blockerCaptainNotVerified": "The chosen captain's license is not verified yet.",
+  "blockerMarinaMissing": "Choose a marina.",
+  "blockerDetailsIncomplete": "Some trip details are missing.",
+  "blockersTitle": "Before this trip can be published",
+  "boatAddedMessage": "Boat added. Upload its license and registration.",
+  "boatApprovedMessage": "Boat details approved.",
+  "boatRejectedMessage": "Boat details rejected.",
+  "boatSavedMessage": "Boat saved.",
+  "boatDetailsWaiting": "The boat's name, registration number or capacity waits for your decision.",
+  "boatDetailsWaitingOwner": "The boat's details are waiting for MarineGo review.",
+  "boatEditReviewHint": "Changing the name, registration number or capacity sends the boat back to review.",
+  "boatLabel": "Boat",
+  "boatNameLabel": "Boat name",
+  "boatsEmpty": "No registered boats",
+  "boatsTitle": "Boats",
+  "captainAddedMessage": "Captain added. Upload the captain's license.",
+  "captainLabel": "Captain",
+  "captainLicenseHint": "A trip can be published once the captain's license is verified.",
+  "captainsTitle": "Captains",
+  "chooseDate": "Choose date",
+  "clearDate": "Clear date",
+  "confirmBoatApproveTitle": "Approve boat details?",
+  "confirmRestoreBody": "It will be active again. Trips become visible only when all their requirements are met.",
+  "decisionRevoked": "Revoked",
+  "decisionSuspended": "Suspended",
+  "decisionRestored": "Restored",
+  "documentRenewal": "Renewal",
+  "documentRevokedMessage": "Approval revoked.",
+  "documentSentForReview": "Uploaded. MarineGo will review it.",
+  "documentStatusRevoked": "Approval revoked",
+  "documentStatusSuperseded": "Replaced by a newer version",
+  "documentUpload": "Upload",
+  "documentWithdrawnMessage": "Upload withdrawn.",
+  "editBoat": "Edit boat",
+  "errorRegistrationInvalid": "Use 3 to 50 letters, digits, spaces, '-' or '/'.",
+  "expiryDateOptional": "Expiry date on the document (optional)",
+  "fleetDuplicate": "You already registered this.",
+  "fleetInUse": "A published trip uses it. Unpublish or archive that trip first.",
+  "fleetLoadFailed": "Your boats and captains could not be loaded.",
+  "fleetNotFound": "This boat or captain no longer exists. Reload the page.",
+  "historyOwner": "Owner account",
+  "iAmTheCaptain": "I am the captain",
+  "identityTitle": "National ID",
+  "legacyDocumentsTitle": "Earlier documents",
+  "legacyDocumentsHint": "Uploaded for this trip before owner verification existed. Kept for history only.",
+  "listingSuspendedMessage": "Trip suspended. Customers can no longer see or book it.",
+  "listingRestoredMessage": "Trip restored and published again.",
+  "loadingVerification": "Loading your verification…",
+  "metricVerifiedOwners": "Verified owners",
+  "metricSuspendedOwners": "Suspended owners",
+  "metricRegisteredBoats": "Registered boats",
+  "metricBoatsAwaiting": "Boats awaiting approval",
+  "metricPublishedTrips": "Published trips",
+  "metricSuspendedTrips": "Suspended trips",
+  "moderationNotPublished": "Only published trips can be suspended.",
+  "moderationPanelTitle": "Moderation",
+  "moderationTitle": "Trip moderation",
+  "noAmenities": "None selected",
+  "noBoatsYet": "No boats yet.",
+  "noCaptainsYet": "No captains yet.",
+  "noDocumentYet": "No document uploaded yet.",
+  "notChosen": "Not chosen",
+  "openOwner": "Open owner",
+  "openVerification": "My Verification",
+  "ownerReviewTitle": "Boat owner",
+  "ownerStatusUnverifiedHint": "Upload your national ID to start. MarineGo checks it by hand.",
+  "ownerStatusPendingHint": "Your national ID is waiting for MarineGo review.",
+  "ownerStatusVerifiedHint": "Your identity is verified by MarineGo. This is MarineGo's own check, not a government certification.",
+  "ownerStatusExpiredHint": "Your national ID has expired. Upload a renewed one.",
+  "ownerStatusRejectedHint": "Your national ID was not accepted. See the reason below and upload a new one.",
+  "ownerStatusSuspendedHint": "MarineGo suspended your account. Your trips cannot be booked.",
+  "ownersEmpty": "No boat owners",
+  "publishBlockedNotice": "The trip was saved as a draft but cannot be published yet. See what is missing below.",
+  "publishHint": "Publishing makes the trip visible and bookable right away. MarineGo may suspend trips that break the rules.",
+  "publishListing": "Publish",
+  "registerFleetAction": "Register boats and captains",
+  "registrationNumberLabel": "Registration number",
+  "renewDocument": "Upload a renewed version",
+  "renewalWaitingHint": "A renewal is waiting for review. The approved version stays valid meanwhile.",
+  "replaceWaitingDocument": "Replace the waiting file",
+  "requestOwnerIdentity": "National ID",
+  "requestCaptainLicense": "Captain license",
+  "requestBoat": "Boat details",
+  "requestBoatDocument": "Boat document",
+  "requestsEmpty": "No verification requests",
+  "requestsEmptyHint": "New uploads and boat registrations will appear here.",
+  "restoreBlocked": "The trip cannot be restored until its owner, boat and captain are verified again.",
+  "restoreBoat": "Restore boat",
+  "restoreListing": "Restore trip",
+  "restoreListingTitle": "Restore this trip?",
+  "restoreListingBody": "It will be published again and customers can book it.",
+  "restoreOwner": "Restore owner",
+  "restoredMessage": "Restored.",
+  "reviewChecksFailed": "The file does not pass the file and date checks, so it cannot be approved.",
+  "revokeDialogHint": "The owner sees this reason. Trips that depend on this document stop being bookable.",
+  "saveAction": "Save",
+  "scheduleLabel": "Schedule",
+  "singleLanguageHelper": "Write in Arabic, English or both; customers see it as written.",
+  "suspendBoat": "Suspend boat",
+  "suspendDialogHint": "The owner sees this reason. Nothing is deleted; you can restore later.",
+  "suspendListing": "Suspend trip",
+  "suspendListingTitle": "Suspend this trip?",
+  "suspendListingHint": "Customers can no longer see or book it. Existing bookings are kept. The owner sees this reason.",
+  "suspendOwner": "Suspend owner",
+  "suspendedMessage": "Suspended.",
+  "suspensionReasonLabel": "Reason for suspension",
+  "tabTripDetails": "Trip details",
+  "tabAmenities": "Amenities",
+  "tabReviewPublish": "Review and publish",
+  "tripsEmpty": "No trips",
+  "uploadReviewHint": "MarineGo reviews every upload by hand. An approved version stays valid until the new one is approved.",
+  "verificationCardHint": "Verify your identity, boats and captains to publish trips.",
+  "verificationLoadFailed": "Your verification could not be loaded.",
+  "verificationRequirements": "To publish a trip you need a verified national ID, a verified boat (license and registration) and a captain with a verified license.",
+  "verificationTitle": "My Verification",
+  "verificationUnverified": "Not verified",
+  "verificationPending": "Pending review",
+  "verificationVerified": "Verified",
+  "verificationExpired": "Expired",
+  "verificationRejected": "Rejected",
+  "verificationSuspended": "Suspended",
+  "verificationIncomplete": "Incomplete",
+  "withdrawDocument": "Withdraw",
+  "withdrawDocumentTitle": "Withdraw this upload?",
+  "withdrawDocumentBody": "The file waiting for review is removed. An approved version stays valid.",
+  "amenitiesCount": "{count, plural, =1{1 selected} other{{count} selected}}",
+  "@amenitiesCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "archiveBoatTitle": "Archive {name}?",
+  "@archiveBoatTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "archiveCaptainTitle": "Archive {name}?",
+  "@archiveCaptainTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "captainIsOwner": "{name} (you)",
+  "@captainIsOwner": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "confirmBoatApproveBody": "Approve the name, registration number and capacity of {name}? The boat is verified once its license and registration are approved too.",
+  "@confirmBoatApproveBody": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "confirmRestoreTitle": "Restore {name}?",
+  "@confirmRestoreTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "documentExpiresOn": "Expires {date}",
+  "@documentExpiresOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "historyBoat": "Boat {name}",
+  "@historyBoat": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "historyListing": "Trip #{id}",
+  "@historyListing": {
+    "placeholders": {
+      "id": {"type": "int"}
+    }
+  },
+  "ownerCounts": "Boats: {boats} · Captains: {captains} · Published trips: {trips}",
+  "@ownerCounts": {
+    "placeholders": {
+      "boats": {"type": "int"},
+      "captains": {"type": "int"},
+      "trips": {"type": "int"}
+    }
+  },
+  "publishedOn": "Published {date}",
+  "@publishedOn": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "rejectBoatTitle": "Reject the details of {name}?",
+  "@rejectBoatTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "revokeDocumentTitle": "Revoke approval of {document}?",
+  "@revokeDocumentTitle": {
+    "placeholders": {
+      "document": {"type": "String"}
+    }
+  },
+  "suspendTitle": "Suspend {name}?",
+  "@suspendTitle": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "suspensionNote": "Suspended: {note}",
+  "@suspensionNote": {
+    "placeholders": {
+      "note": {"type": "String"}
+    }
+  },
+  "verificationStatusLine": "Verification: {status}",
+  "@verificationStatusLine": {
+    "placeholders": {
+      "status": {"type": "String"}
+    }
+  },
+  "waitingCount": "{count, plural, =1{1 waiting} other{{count} waiting}}",
+  "@waitingCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  }
 }

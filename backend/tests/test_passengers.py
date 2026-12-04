@@ -18,7 +18,7 @@ from psycopg.errors import CheckViolation, UniqueViolation
 from app import passengers
 from app.bookings import SAUDI_TIME
 from app.passengers import PassengerListUpdate
-from tests.conftest import ConnectionFactory
+from tests.conftest import ConnectionFactory, make_bookable
 from tests.test_auth import OWNER_UID, bearer, make_token, register_owner
 from tests.test_bookings import (  # noqa: F401  (client and trusted_certificates are fixtures)
     ADMIN,
@@ -47,13 +47,14 @@ def user_id(db: psycopg.Connection, uid: str) -> int:
 
 
 def owned_listing(db: psycopg.Connection, uid: str = OWNER_UID, **options: Any) -> int:
-    """An approved listing that belongs to the registered owner `uid`."""
+    """A published, bookable listing that belongs to the registered owner `uid`."""
     listing_id = insert_listing(db, **options)
     db.execute(
-        "UPDATE trip_listings SET owner_id = (SELECT owner_id FROM boat_owners WHERE user_id = %s) "
-        "WHERE listing_id = %s",
+        "UPDATE trip_listings SET owner_id = (SELECT owner_id FROM boat_owners WHERE user_id = %s), boat_id = NULL, "
+        "captain_id = NULL WHERE listing_id = %s",
         (user_id(db, uid), listing_id),
     )
+    make_bookable(db, listing_id)
     return listing_id
 
 
@@ -479,7 +480,7 @@ def owners(client: TestClient) -> TestClient:
 
 def test_owner_manifest_lists_upcoming_bookings_and_names(owners: TestClient, db: psycopg.Connection) -> None:
     client = owners
-    trip = owned_listing(db, capacity=10, title_en="Sunset cruise")
+    trip = owned_listing(db, capacity=10, title="رحلة غروب Sunset cruise")
     first = book(client, trip, seats=2)
     second = book(client, trip, seats=3, headers=OTHER_CUSTOMER)
     later = book(client, trip, seats=1, day=first_day() + timedelta(days=1))
@@ -492,7 +493,7 @@ def test_owner_manifest_lists_upcoming_bookings_and_names(owners: TestClient, db
 
     assert response.status_code == 200, response.text
     manifest = response.json()
-    assert (manifest["listing_id"], manifest["title_en"]) == (trip, "Sunset cruise")
+    assert (manifest["listing_id"], manifest["title"]) == (trip, "رحلة غروب Sunset cruise")
     day_one, day_two = manifest["departures"]
     assert datetime.fromisoformat(day_one["departure_at"]) == datetime.combine(first_day(), time(17), SAUDI_TIME)
     assert (day_one["reserved"], day_one["submitted"], day_one["complete"]) == (5, 2, False)

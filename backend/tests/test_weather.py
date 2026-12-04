@@ -23,7 +23,7 @@ from app.weather import (
     save_cached_forecast,
 )
 from app.weather_provider import Forecast, ForecastLocation, GridPoint, HourlyConditions, WeatherProviderError
-from tests.conftest import ConnectionFactory
+from tests.conftest import ConnectionFactory, make_bookable
 from tests.test_marine_risk import CALM
 
 NOW = datetime(2026, 12, 3, 9, tzinfo=UTC)  # 12:00 in Saudi Arabia
@@ -106,8 +106,13 @@ def client(db: psycopg.Connection, service: WeatherAssessmentService) -> Iterato
 def trips(db: psycopg.Connection) -> dict[str, int]:
     load_seed(db, DEMO_SEED_FILE)
     load_seed(db, SHOWCASE_SEED_FILE)
-    rows = db.execute("SELECT title_en, listing_id FROM trip_listings WHERE is_showcase").fetchall()
-    return dict(rows)
+    names = {
+        "leisure_sunset_sailboat.jpg": SUNSET, "leisure_yacht_marina.jpg": YACHT,
+        "fishing_trawler_open_sea.jpg": FISHING, "fishing_boat_offshore.jpg": COASTAL,
+        "diving_boats_island.jpg": DIVING, "diving_reef_yacht.jpg": SNORKELLING,
+    }
+    rows = db.execute("SELECT cover_image, listing_id FROM trip_listings WHERE is_showcase").fetchall()
+    return {names[cover]: listing_id for cover, listing_id in rows}
 
 
 def marina_id(db: psycopg.Connection, link: str = RED_SEA_LINK) -> int:
@@ -115,20 +120,24 @@ def marina_id(db: psycopg.Connection, link: str = RED_SEA_LINK) -> int:
 
 
 def insert_listing(
-    db: psycopg.Connection, status: str = "approved", link: str = RED_SEA_LINK, legacy_marina: str | None = None
+    db: psycopg.Connection, status: str = "published", link: str = RED_SEA_LINK, legacy_marina: str | None = None
 ) -> int:
-    """A listing at the registered marina with `link`, or one whose marina was typed before the registry."""
+    """A listing of a verified owner, boat and captain at the registered marina with `link`, or one whose marina
+    was typed before the registry."""
     owner_id = db.execute("SELECT min(owner_id) FROM boat_owners").fetchone()[0]
     registered = None if legacy_marina else marina_id(db, link)
-    return db.execute(
+    listing_id = db.execute(
         """
-        INSERT INTO trip_listings (owner_id, title, trip_type, booking_type, price, capacity, marina_id,
+        INSERT INTO trip_listings (owner_id, title, description, trip_type, booking_type, price, capacity, marina_id,
                                    marina_location, status, start_time, end_time)
-        VALUES (%s, 'Owner trip', 'fishing', 'shared', 100, 4, %s, %s, %s, '09:00', '12:00')
+        VALUES (%s, 'Owner trip', 'A complete owner trip for the test.', 'fishing', 'shared', 100, 4, %s, %s, %s,
+                '09:00', '12:00')
         RETURNING listing_id
         """,
         (owner_id, registered, legacy_marina, status),
     ).fetchone()[0]
+    make_bookable(db, listing_id)
+    return listing_id
 
 
 def weather(client: TestClient, trip_id: int, day: str = TOMORROW, path: str = "weather") -> Any:
@@ -206,7 +215,7 @@ def test_showcase_trips_get_weather_but_stay_unbookable(
     assert db.execute("SELECT count(*) FROM bookings WHERE listing_id = %s", (trips[FISHING],)).fetchone() == (0,)
 
 
-@pytest.mark.parametrize("status", ["draft", "pending_review", "rejected", "archived"])
+@pytest.mark.parametrize("status", ["draft", "archived"])
 def test_trips_customers_cannot_see_are_not_found(
     client: TestClient, db: psycopg.Connection, trips: dict[str, int], provider: FakeProvider, status: str
 ) -> None:
@@ -271,15 +280,12 @@ def test_marina_with_a_verified_pin_reports_its_distance_from_the_reference(
     assert f"is about {distance:g} km from Red Sea Marina" in body["limitations"][-1]["message"]
 
 
-def test_listing_without_a_registered_marina_is_unknown_without_calling_the_provider(
+def test_listing_without_a_registered_marina_is_not_public_and_gets_no_forecast(
     client: TestClient, db: psycopg.Connection, trips: dict[str, int], provider: FakeProvider
 ) -> None:
-    # Typed marina text is never matched, even when it names a registered marina.
+    # Typed marina text is never matched, even when it names a registered marina; such a listing cannot be published.
     for marina in ("Red Sea Marina, North Obhur, Jeddah", "Private jetty"):
-        body = weather(client, insert_listing(db, legacy_marina=marina)).json()
-        assert (body["status"], body["overall_risk"], body["retryable"]) == ("LOCATION_UNAVAILABLE", "UNKNOWN", False)
-        assert body["forecast_location"] is None and body["provider"] is None
-        assert body["reasons"][0]["code"] == "LOCATION_UNAVAILABLE"
+        assert weather(client, insert_listing(db, legacy_marina=marina)).status_code == 404
     assert provider.calls == []
 
 

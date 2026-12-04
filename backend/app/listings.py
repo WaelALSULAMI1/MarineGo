@@ -1,12 +1,11 @@
 """Boat owners' own listings: input validation, lifecycle rules and SQL.
 
-Every query is scoped by the owner's `owner_id`, which comes from the verified account, never from
-the request. Owners can move a listing between draft, pending review and archived; approving or
-rejecting a listing is reserved for administrators (Issue #7).
+Every query is scoped by the owner's `owner_id`, which comes from the verified account, never from the request.
+An owner publishes a listing directly once the shared eligibility rule (app/eligibility.py) is met: a verified
+account, a verified boat and captain and complete details. Administrators no longer approve each listing; they
+can suspend one.
 """
 
-import re
-import unicodedata
 from datetime import datetime, time
 from decimal import Decimal
 from typing import Any, Literal, Self
@@ -15,14 +14,15 @@ import psycopg
 from psycopg.rows import class_row
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
-from app import marinas
+from app import fleet, marinas
 from app.bookings import BIGINT_MAX
-from app.documents import REQUIRED_DOCUMENT_TYPES, USABLE, DocumentType, storage_keys_for_listing
-from app.trips import BookingType, TripType
-from app.users import ListingStatus
+from app.documents import storage_keys_for_listing
+from app.eligibility import ELIGIBILITY, Blocker
+from app.trips import Amenity, BookingType, TripType
+from app.users import ListingStatus, clean_text
 
-ListingAction = Literal["edit", "submit", "withdraw", "archive", "restore", "delete"]
-StatusAction = Literal["submit", "withdraw", "archive", "restore"]
+ListingAction = Literal["edit", "publish", "unpublish", "archive", "restore", "delete"]
+StatusAction = Literal["unpublish", "archive", "restore"]
 
 # Licensed photos bundled with the app (docs/image-sources.md). Owners may pick one as an illustrative cover.
 CoverImage = Literal[
@@ -41,37 +41,20 @@ PRICE_MAX = Decimal("100000")
 CAPACITY_MAX = 500
 DURATION_MINUTES = (30, 720)
 
-# Bidirectional embedding, override and isolate characters can make text display differently from what is stored.
-_BIDI_CONTROLS = {chr(code) for code in (0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069)}
-
-EDITABLE: tuple[ListingStatus, ...] = ("draft", "rejected")
+EDITABLE: tuple[ListingStatus, ...] = ("draft",)
 DELETABLE: tuple[ListingStatus, ...] = ("draft",)
+# Suspended listings change only through an administrator, so archiving cannot be used to leave a suspension.
 TRANSITIONS: dict[StatusAction, tuple[tuple[ListingStatus, ...], ListingStatus]] = {
-    "submit": (("draft", "rejected"), "pending_review"),
-    "withdraw": (("pending_review",), "draft"),
-    "archive": (("draft", "pending_review", "approved", "rejected"), "archived"),
+    "unpublish": (("published",), "draft"),
+    "archive": (("draft", "published"), "archived"),
     "restore": (("archived",), "draft"),
 }
 
 
-def clean_text(value: str, min_length: int, max_length: int, *, multiline: bool = False) -> str:
-    """Trims and collapses whitespace (keeping single line breaks in multi-line text) and checks the content.
-
-    The same rules are applied in the app (mobile/lib/services/listing_validators.dart).
-    """
-    if multiline:
-        lines = [" ".join(line.split()) for line in value.strip().splitlines()]
-        text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
-    else:
-        text = " ".join(value.split())
-    if not min_length <= len(text) <= max_length:
-        raise ValueError(f"must be between {min_length} and {max_length} characters")
-    if not any(character.isalpha() for character in text):
-        raise ValueError("must contain letters")
-    for character in text:
-        if character in _BIDI_CONTROLS or (unicodedata.category(character) == "Cc" and character != "\n"):
-            raise ValueError("contains characters that are not allowed")
-    return text
+class NotPublishable(Exception):
+    def __init__(self, blockers: list[Blocker]) -> None:
+        super().__init__(", ".join(blockers))
+        self.blockers = blockers
 
 
 def minutes_between(start: time, end: time) -> int:
@@ -83,34 +66,43 @@ class ListingInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    title: str
-    title_en: str | None = None
-    description: str
-    description_en: str | None = None
+    title: str = Field(description="Arabic, English or both, as the owner writes it")
+    description: str = Field(description="Arabic, English or both, as the owner writes it")
     boat_details: str | None = None
     trip_type: TripType
     booking_type: BookingType
     price_sar: Decimal = Field(gt=0, le=PRICE_MAX, max_digits=10, decimal_places=2, allow_inf_nan=False)
     capacity: int = Field(ge=1, le=CAPACITY_MAX, strict=True)
     marina_id: int = Field(gt=0, le=BIGINT_MAX, strict=True, description="An active marina from `GET /owner/marinas`")
+    boat_id: int | None = Field(default=None, gt=0, le=BIGINT_MAX, strict=True, description="One of the owner's boats")
+    captain_id: int | None = Field(
+        default=None, gt=0, le=BIGINT_MAX, strict=True, description="One of the owner's captains"
+    )
     start_time: time = Field(description="Usual departure time, Saudi Arabia local time")
     end_time: time = Field(description="Usual return time on the same day")
     cover_image: CoverImage | None = None
 
-    @field_validator("title_en", "description_en", "boat_details", mode="before")
+    amenities: list[Amenity] = Field(default=[], description="What is available on board; not a price change")
+
+    @field_validator("boat_details", mode="before")
     @classmethod
     def blank_optional_is_none(cls, value: Any) -> Any:
         return None if isinstance(value, str) and not value.strip() else value
 
-    @field_validator("title", "title_en")
+    @field_validator("title")
     @classmethod
-    def valid_title(cls, value: str | None) -> str | None:
-        return None if value is None else clean_text(value, *TITLE_LENGTH)
+    def valid_title(cls, value: str) -> str:
+        return clean_text(value, *TITLE_LENGTH)
 
-    @field_validator("description", "description_en")
+    @field_validator("description")
     @classmethod
-    def valid_description(cls, value: str | None) -> str | None:
-        return None if value is None else clean_text(value, *DESCRIPTION_LENGTH, multiline=True)
+    def valid_description(cls, value: str) -> str:
+        return clean_text(value, *DESCRIPTION_LENGTH, multiline=True)
+
+    @field_validator("amenities")
+    @classmethod
+    def distinct_amenities(cls, value: list[Amenity]) -> list[Amenity]:
+        return list(dict.fromkeys(value))
 
     @field_validator("boat_details")
     @classmethod
@@ -140,10 +132,9 @@ class ListingInput(BaseModel):
 class OwnerListing(BaseModel):
     id: int
     title: str
-    title_en: str | None
     description: str | None
-    description_en: str | None
     boat_details: str | None
+    amenities: list[Amenity]
     trip_type: TripType
     booking_type: BookingType | None
     price_sar: Decimal
@@ -152,24 +143,20 @@ class OwnerListing(BaseModel):
     marina_name: str
     marina_name_en: str | None
     marina_maps_url: str | None
+    boat_id: int | None
+    captain_id: int | None
     start_time: time | None
     end_time: time | None
     cover_image: str | None
     status: ListingStatus
     is_showcase: bool
+    moderation_note: str | None = Field(description="Why an administrator suspended the listing.")
     created_at: datetime
     updated_at: datetime
-    review_decision: Literal["approved", "rejected"] | None = Field(
-        description="Latest administrator decision. It stays after the owner edits or resubmits the listing."
+    published_at: datetime | None
+    publish_blockers: list[Blocker] = Field(
+        description="What must be completed or verified before the listing can be published or booked."
     )
-    review_note: str | None = Field(description="Reason given with the latest decision (always set for a rejection).")
-    reviewed_at: datetime | None
-    usable_document_types: list[DocumentType] = Field(exclude=True)
-
-    @computed_field(description="Required document types not uploaded yet, or refused and waiting to be replaced.")
-    @property
-    def missing_documents(self) -> list[DocumentType]:
-        return [kind for kind in REQUIRED_DOCUMENT_TYPES if kind not in self.usable_document_types]
 
     @computed_field
     @property
@@ -186,50 +173,34 @@ class OwnerListing(BaseModel):
         actions: list[ListingAction] = []
         if self.status in EDITABLE:
             actions.append("edit")
-        for action, (sources, _) in TRANSITIONS.items():
-            if self.status in sources and (action != "submit" or self.is_complete):
-                actions.append(action)
+        if self.status == "draft" and not self.publish_blockers:
+            actions.append("publish")
+        actions.extend(action for action, (sources, _) in TRANSITIONS.items() if self.status in sources)
         if self.status in DELETABLE:
             actions.append("delete")
         return actions
 
-    @property
-    def is_complete(self) -> bool:
-        """All details customers need (older listings may lack some) and every required document."""
-        details = (self.description, self.booking_type, self.start_time, self.marina_id)
-        return None not in details and not self.missing_documents
-
 
 SELECT_OWN = f"""
-    SELECT l.listing_id AS id, l.title, l.title_en, l.description, l.description_en, l.boat_details, l.trip_type,
+    SELECT l.listing_id AS id, l.title, l.description, l.boat_details, l.amenities, l.trip_type,
         l.booking_type, l.price AS price_sar, l.capacity, lm.marina_id, lm.marina_name, lm.marina_name_en,
-        lm.marina_maps_url, l.start_time, l.end_time, l.cover_image, l.status, l.is_showcase, l.created_at,
-        l.updated_at, l.review_decision, l.review_note, l.reviewed_at,
-        ARRAY(SELECT d.document_type FROM documents d WHERE d.listing_id = l.listing_id AND {USABLE})
-            AS usable_document_types
+        lm.marina_maps_url, l.boat_id, l.captain_id, l.start_time, l.end_time, l.cover_image, l.status,
+        l.is_showcase, l.moderation_note, l.created_at, l.updated_at, l.published_at,
+        eligibility.blockers AS publish_blockers
     FROM trip_listings l
     JOIN listing_marinas lm ON lm.listing_id = l.listing_id
+    {ELIGIBILITY}
     WHERE l.owner_id = %(owner_id)s
 """
 OWNED = "listing_id = %(listing_id)s AND owner_id = %(owner_id)s"
 WRITABLE = f"{OWNED} AND NOT is_showcase"
-COMPLETE = f"""
-    description IS NOT NULL AND booking_type IS NOT NULL AND start_time IS NOT NULL AND marina_id IS NOT NULL
-    AND NOT EXISTS (
-        SELECT 1 FROM unnest(%(required)s::text[]) AS r(document_type)
-        WHERE NOT EXISTS (
-            SELECT 1 FROM documents d
-            WHERE d.listing_id = trip_listings.listing_id AND d.document_type = r.document_type AND {USABLE}
-        )
-    )
-"""
 
 INPUT_ASSIGNMENTS = """
-    title = %(title)s, title_en = %(title_en)s, description = %(description)s,
-    description_en = %(description_en)s, boat_details = %(boat_details)s, trip_type = %(trip_type)s,
+    title = %(title)s, description = %(description)s, boat_details = %(boat_details)s, amenities = %(amenities)s,
+    trip_type = %(trip_type)s,
     booking_type = %(booking_type)s, price = %(price_sar)s, capacity = %(capacity)s, marina_id = %(marina_id)s,
-    marina_location = NULL, marina_location_en = NULL, marina_maps_url = NULL,
-    start_time = %(start_time)s, end_time = %(end_time)s, cover_image = %(cover_image)s
+    marina_location = NULL, marina_location_en = NULL, marina_maps_url = NULL, boat_id = %(boat_id)s,
+    captain_id = %(captain_id)s, start_time = %(start_time)s, end_time = %(end_time)s, cover_image = %(cover_image)s
 """
 
 
@@ -252,21 +223,27 @@ def _write(connection: psycopg.Connection, owner_id: int, query: str, params: di
     return None if row is None else get_listing(connection, owner_id, row[0])
 
 
-def create_listing(connection: psycopg.Connection, owner_id: int, data: ListingInput) -> OwnerListing:
-    """Raises UnknownMarina if the marina is not registered and active."""
+def _check_references(connection: psycopg.Connection, owner_id: int, data: ListingInput) -> None:
+    """Raises UnknownMarina, UnknownBoat or UnknownCaptain for a marina, boat or captain the owner cannot use."""
     marinas.ensure_selectable(connection, data.marina_id)
+    fleet.ensure_usable(connection, owner_id, data.boat_id, data.captain_id)
+
+
+def create_listing(connection: psycopg.Connection, owner_id: int, data: ListingInput) -> OwnerListing:
+    """Saves a draft. The boat and captain may still be unverified; publishing checks them."""
+    _check_references(connection, owner_id, data)
     listing = _write(
         connection,
         owner_id,
         """
         INSERT INTO trip_listings (
-            owner_id, title, title_en, description, description_en, boat_details, trip_type, booking_type,
-            price, capacity, marina_id, start_time, end_time, cover_image, status
+            owner_id, title, description, boat_details, amenities, trip_type, booking_type,
+            price, capacity, marina_id, boat_id, captain_id, start_time, end_time, cover_image, status
         )
         VALUES (
-            %(owner_id)s, %(title)s, %(title_en)s, %(description)s, %(description_en)s, %(boat_details)s,
-            %(trip_type)s, %(booking_type)s, %(price_sar)s, %(capacity)s, %(marina_id)s, %(start_time)s,
-            %(end_time)s, %(cover_image)s, 'draft'
+            %(owner_id)s, %(title)s, %(description)s, %(boat_details)s, %(amenities)s,
+            %(trip_type)s, %(booking_type)s, %(price_sar)s, %(capacity)s, %(marina_id)s, %(boat_id)s,
+            %(captain_id)s, %(start_time)s, %(end_time)s, %(cover_image)s, 'draft'
         )
         RETURNING listing_id
         """,
@@ -279,18 +256,15 @@ def create_listing(connection: psycopg.Connection, owner_id: int, data: ListingI
 def update_listing(
     connection: psycopg.Connection, owner_id: int, listing_id: int, data: ListingInput
 ) -> OwnerListing | None:
-    """Saves the owner's changes. A rejected listing goes back to draft so it must be submitted again.
-
-    A listing typed before the marina registry loses its typed marina once a registered one is chosen.
-    Raises UnknownMarina if the marina is not registered and active.
-    """
-    marinas.ensure_selectable(connection, data.marina_id)
+    """Saves the owner's changes to a draft. A published listing is unpublished first, so customers never see
+    a half-edited trip. A listing typed before the marina registry loses its typed marina once one is chosen."""
+    _check_references(connection, owner_id, data)
     return _write(
         connection,
         owner_id,
         f"""
         UPDATE trip_listings
-        SET {INPUT_ASSIGNMENTS}, status = 'draft', updated_at = now()
+        SET {INPUT_ASSIGNMENTS}, updated_at = now()
         WHERE {WRITABLE} AND status = ANY(%(editable)s)
         RETURNING listing_id
         """,
@@ -298,32 +272,53 @@ def update_listing(
     )
 
 
+def publish(connection: psycopg.Connection, owner_id: int, listing_id: int) -> OwnerListing | None:
+    """draft → published when the eligibility rule holds, checked under a lock on the listing.
+
+    Returns None if the owner has no such draft; raises NotPublishable with what is missing.
+    """
+    with connection.transaction():
+        row = connection.execute(
+            f"""
+            SELECT eligibility.blockers FROM trip_listings l {ELIGIBILITY}
+            WHERE l.listing_id = %(listing_id)s AND l.owner_id = %(owner_id)s AND NOT l.is_showcase
+                AND l.status = 'draft'
+            FOR NO KEY UPDATE OF l
+            """,
+            {"listing_id": listing_id, "owner_id": owner_id},
+        ).fetchone()
+        if row is None:
+            return None
+        if row[0]:
+            raise NotPublishable(row[0])
+        connection.execute(
+            "UPDATE trip_listings SET status = 'published', published_at = now(), updated_at = now() "
+            "WHERE listing_id = %s",
+            (listing_id,),
+        )
+    return get_listing(connection, owner_id, listing_id)
+
+
 def change_status(
     connection: psycopg.Connection, owner_id: int, listing_id: int, action: StatusAction
 ) -> OwnerListing | None:
     sources, target = TRANSITIONS[action]
-    complete = f"AND {COMPLETE}" if action == "submit" else ""
     return _write(
         connection,
         owner_id,
         f"""
         UPDATE trip_listings
-        SET status = %(target)s, updated_at = now(),
-            submitted_at = CASE WHEN %(target)s = 'pending_review' THEN now() ELSE submitted_at END
-        WHERE {WRITABLE} AND status = ANY(%(sources)s) {complete}
+        SET status = %(target)s, updated_at = now()
+        WHERE {WRITABLE} AND status = ANY(%(sources)s)
         RETURNING listing_id
         """,
-        {
-            "listing_id": listing_id,
-            "sources": list(sources),
-            "target": target,
-            "required": list(REQUIRED_DOCUMENT_TYPES),
-        },
+        {"listing_id": listing_id, "sources": list(sources), "target": target},
     )
 
 
 def delete_listing(connection: psycopg.Connection, owner_id: int, listing_id: int) -> list[str] | None:
-    """Removes a draft for good, with its document rows. Raises ForeignKeyViolation if bookings refer to it.
+    """Removes a draft for good, with any documents uploaded for it before migration 0010. Raises
+    ForeignKeyViolation if bookings refer to it.
 
     Returns the storage keys of the deleted documents, so the caller can delete the files after the commit,
     or None if nothing was deleted.

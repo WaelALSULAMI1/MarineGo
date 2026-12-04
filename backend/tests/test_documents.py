@@ -1,4 +1,5 @@
-"""Listing document uploads against a real PostgreSQL schema, real signed tokens and temporary file storage."""
+"""Owner verification documents, boats and captains against a real PostgreSQL schema, real signed tokens and
+temporary file storage."""
 
 from collections.abc import Iterator
 from datetime import date, timedelta
@@ -12,19 +13,15 @@ from fastapi.testclient import TestClient
 
 from app import documents
 from app.document_storage import PNG_SIGNATURE, DocumentStorage, detect_content_type
-from app.migrations import DEMO_SEED_FILE, SHOWCASE_SEED_FILE, load_seed
-from app.routers import documents as documents_router
 from tests.test_auth import register_customer, register_owner
 from tests.test_owner_listings import (  # noqa: F401  (trusted_certificates is an autouse fixture)
     CUSTOMER,
     OTHER_OWNER,
     OTHER_OWNER_UID,
     OWNER,
-    SHOWCASE_OWNER,
     auth_settings,
     build_client,
     create,
-    set_status,
     trusted_certificates,
 )
 
@@ -32,7 +29,8 @@ PDF = b"%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>
 JPEG = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00" + b"\x11" * 64 + b"\xff\xd9"
 PNG = PNG_SIGNATURE + b"\x00\x00\x00\rIHDR" + b"\x00" * 17 + b"\x00\x00\x00\x00IEND\xaeB`\x82"
 SAMPLES = {"application/pdf": (PDF, "licence.pdf"), "image/jpeg": (JPEG, "licence.jpg"), "image/png": (PNG, "licence.png")}
-ALL_TYPES = ["owner_id", "captain_license", "boat_license", "boat_registration"]
+IDENTITY = "/owner/documents/owner_id"
+BOAT = {"name": "Sea Breeze", "registration_number": "jed-1234", "capacity": 12, "details": "Motor yacht, 12 m."}
 
 
 @pytest.fixture
@@ -42,15 +40,9 @@ def client(db: psycopg.Connection) -> Iterator[TestClient]:
         yield test_client
 
 
-@pytest.fixture
-def listing_id(client: TestClient) -> int:
-    return create(client)["id"]
-
-
 def upload(
     client: TestClient,
-    listing_id: int,
-    document_type: str = "owner_id",
+    path: str = IDENTITY,
     content: Any = PDF,
     content_type: str = "application/pdf",
     name: str | None = "licence.pdf",
@@ -60,12 +52,20 @@ def upload(
     request_headers = {**headers, "Content-Type": content_type}
     if name is not None:
         request_headers["X-Document-Name"] = quote(name)
-    return client.put(
-        f"/owner/listings/{listing_id}/documents/{document_type}",
-        content=content,
-        headers=request_headers,
-        params={"expiry_date": expiry_date} if expiry_date else None,
-    )
+    params = {"expiry_date": expiry_date} if expiry_date else None
+    return client.put(path, content=content, headers=request_headers, params=params)
+
+
+def register_boat(client: TestClient, headers: dict[str, str] = OWNER, **overrides: Any) -> dict[str, Any]:
+    response = client.post("/owner/boats", headers=headers, json=BOAT | overrides)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def register_captain(client: TestClient, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    response = client.post("/owner/captains", headers=OWNER, json=body or {"is_owner": True})
+    assert response.status_code == 201, response.text
+    return response.json()
 
 
 def stored_files(directory: Path) -> dict[str, bytes]:
@@ -74,25 +74,55 @@ def stored_files(directory: Path) -> dict[str, bytes]:
 
 def document_rows(db: psycopg.Connection) -> list[tuple[Any, ...]]:
     return db.execute(
-        "SELECT document_type, storage_key, file_name, content_type, size_bytes, validation_status FROM documents"
+        "SELECT document_type, storage_key, file_name, content_type, size_bytes, validation_status FROM documents "
+        "ORDER BY document_id"
     ).fetchall()
+
+
+def admin_id(db: psycopg.Connection) -> int:
+    admin = db.execute("SELECT admin_id FROM administrators").fetchone()
+    if admin is not None:
+        return admin[0]
+    user_id = db.execute(
+        "INSERT INTO users (firebase_uid, full_name, email, role) "
+        "VALUES ('adminUid1', 'Admin', 'admin@example.com', 'administrator') RETURNING user_id"
+    ).fetchone()[0]
+    return db.execute("INSERT INTO administrators (user_id) VALUES (%s) RETURNING admin_id", (user_id,)).fetchone()[0]
+
+
+def review(db: psycopg.Connection, status: str, note: str | None = None) -> None:
+    """Stands in for an administrator decision on every waiting version (test_admin_review.py covers the API)."""
+    db.execute(
+        "UPDATE documents SET validation_status = %s, review_note = %s, reviewed_by_admin_id = %s, reviewed_at = now() "
+        "WHERE validation_status = 'pending_review'",
+        (status, note, admin_id(db)),
+    )
+
+
+def approve_boats(db: psycopg.Connection) -> None:
+    db.execute(
+        "UPDATE boats SET review_status = 'approved', reviewed_by_admin_id = %s, reviewed_at = now()", (admin_id(db),)
+    )
 
 
 # --- Uploading -----------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("content_type", list(SAMPLES))
-def test_valid_upload_stores_the_file_privately_and_its_metadata(
-    client: TestClient, db: psycopg.Connection, listing_id: int, document_storage_dir: Path, content_type: str
+def test_identity_upload_stores_the_file_privately_and_waits_for_review(
+    client: TestClient, db: psycopg.Connection, document_storage_dir: Path, content_type: str
 ) -> None:
     content, name = SAMPLES[content_type]
 
-    response = upload(client, listing_id, content=content, content_type=content_type, name=name)
+    response = upload(client, content=content, content_type=content_type, name=name)
 
     assert response.status_code == 201, response.text
     body = response.json()
     assert body == {
+        "id": body["id"],
         "document_type": "owner_id",
+        "boat_id": None,
+        "captain_id": None,
         "file_name": name,
         "content_type": content_type,
         "size_bytes": len(content),
@@ -101,54 +131,184 @@ def test_valid_upload_stores_the_file_privately_and_its_metadata(
         "review_note": None,
         "uploaded_at": body["uploaded_at"],
         "reviewed_at": None,
-        "has_file": True,
     }
-    files = stored_files(document_storage_dir)
-    [(key, saved)] = files.items()
-    assert saved == content
-    assert len(key) == 32 and name not in key
+    [(key, saved)] = stored_files(document_storage_dir).items()
+    assert saved == content and len(key) == 32 and name not in key
     assert document_rows(db) == [("owner_id", key, name, content_type, len(content), "pending_review")]
     assert key not in response.text
+    assert client.get("/owner/summary", headers=OWNER).json()["verification_status"] == "pending"
 
 
-def test_arabic_file_name_and_expiry_date_are_kept(client: TestClient, listing_id: int) -> None:
+def test_arabic_file_name_and_expiry_date_are_kept(client: TestClient) -> None:
     expiry = (date.today() + timedelta(days=400)).isoformat()
 
-    response = upload(client, listing_id, "captain_license", name="رخصة القبطان 2026.pdf", expiry_date=expiry)
+    response = upload(client, name="هوية المالك 2026.pdf", expiry_date=expiry)
 
-    assert response.status_code == 201
-    assert response.json()["file_name"] == "رخصة القبطان 2026.pdf"
+    assert response.json()["file_name"] == "هوية المالك 2026.pdf"
     assert response.json()["expiry_date"] == expiry
 
 
-def test_missing_file_name_gets_a_safe_default(client: TestClient, listing_id: int) -> None:
-    response = upload(client, listing_id, "boat_license", content=PNG, content_type="image/png", name=None)
+def test_missing_file_name_gets_a_safe_default(client: TestClient) -> None:
+    boat = register_boat(client)
+
+    response = upload(client, f"/owner/boats/{boat['id']}/documents/boat_license", PNG, "image/png", name=None)
 
     assert response.json()["file_name"] == "boat_license.png"
 
 
-def test_documents_are_listed_and_update_the_listing(client: TestClient, listing_id: int) -> None:
-    upload(client, listing_id, "boat_registration")
-    upload(client, listing_id, "owner_id")
+def test_a_new_upload_replaces_the_version_still_waiting(
+    client: TestClient, db: psycopg.Connection, document_storage_dir: Path
+) -> None:
+    first = upload(client).json()
+    [old_key] = stored_files(document_storage_dir)
 
-    listed = client.get(f"/owner/listings/{listing_id}/documents", headers=OWNER).json()
-    listing = client.get(f"/owner/listings/{listing_id}", headers=OWNER).json()
+    response = upload(client, content=PNG, content_type="image/png", name="clearer.png")
 
-    assert [item["document_type"] for item in listed] == ["owner_id", "boat_registration"]
-    assert listing["missing_documents"] == ["captain_license", "boat_license"]
-    assert "submit" not in listing["allowed_actions"]
+    assert (response.status_code, response.json()["id"]) == (200, first["id"])
+    [(new_key, content)] = stored_files(document_storage_dir).items()
+    assert new_key != old_key and content == PNG
+    assert len(document_rows(db)) == 1
 
 
-def test_all_required_documents_allow_submitting_for_review(client: TestClient, listing_id: int) -> None:
-    for document_type in ALL_TYPES:
-        assert upload(client, listing_id, document_type).status_code == 201
+def test_renewal_never_overwrites_the_approved_version(
+    client: TestClient, db: psycopg.Connection, document_storage_dir: Path
+) -> None:
+    approved = upload(client).json()
+    review(db, "approved")
 
-    listing = client.get(f"/owner/listings/{listing_id}", headers=OWNER).json()
-    submitted = client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER)
+    renewal = upload(client, content=PNG, content_type="image/png", name="renewed.png")
 
-    assert listing["missing_documents"] == []
-    assert "submit" in listing["allowed_actions"]
-    assert submitted.json()["status"] == "pending_review"
+    assert (renewal.status_code, renewal.json()["validation_status"]) == (201, "pending_review")
+    assert renewal.json()["id"] != approved["id"]
+    assert [row[5] for row in document_rows(db)] == ["approved", "pending_review"]
+    assert len(stored_files(document_storage_dir)) == 2
+    assert client.get("/owner/summary", headers=OWNER).json()["verification_status"] == "verified"
+    listed = client.get("/owner/documents", headers=OWNER).json()
+    assert [item["validation_status"] for item in listed] == ["pending_review", "approved"]
+
+
+def test_after_a_rejection_a_corrected_version_starts_a_new_review(client: TestClient, db: psycopg.Connection) -> None:
+    upload(client)
+    review(db, "rejected", "The scan is unreadable")
+    summary = client.get("/owner/summary", headers=OWNER).json()
+    assert summary["verification_status"] == "rejected"
+    assert client.get("/owner/documents", headers=OWNER).json()[0]["review_note"] == "The scan is unreadable"
+
+    response = upload(client, content=PNG, content_type="image/png", name="clear-scan.png")
+
+    assert (response.status_code, response.json()["validation_status"]) == (201, "pending_review")
+    assert [row[5] for row in document_rows(db)] == ["rejected", "pending_review"]
+
+
+def test_owner_withdraws_only_a_waiting_version(
+    client: TestClient, db: psycopg.Connection, document_storage_dir: Path
+) -> None:
+    approved = upload(client).json()
+    review(db, "approved")
+    waiting = upload(client, content=PNG, content_type="image/png", name="new.png").json()
+
+    assert client.delete(f"/owner/documents/{approved['id']}", headers=OWNER).status_code == 404
+    assert client.delete(f"/owner/documents/{waiting['id']}", headers=OWNER).status_code == 204
+
+    assert [row[5] for row in document_rows(db)] == ["approved"]
+    assert list(stored_files(document_storage_dir).values()) == [PDF]
+
+
+# --- Boats and captains --------------------------------------------------------------------------
+
+
+def test_owner_registers_a_boat_and_its_documents_once(client: TestClient) -> None:
+    boat = register_boat(client)
+    assert (boat["registration_number"], boat["status"]) == ("JED-1234", "pending")
+    assert boat["review_status"] == "pending_review"
+    assert (boat["license_state"], boat["registration_state"]) == ("missing", "missing")
+
+    for kind in ("boat_license", "boat_registration"):
+        response = upload(client, f"/owner/boats/{boat['id']}/documents/{kind}")
+        assert (response.status_code, response.json()["boat_id"]) == (201, boat["id"])
+
+    [listed] = client.get("/owner/boats", headers=OWNER).json()
+    assert {listed["license_state"], listed["registration_state"], listed["status"]} == {"pending"}
+
+
+def test_boat_documents_and_review_make_the_boat_verified(client: TestClient, db: psycopg.Connection) -> None:
+    boat = register_boat(client)
+    for kind in ("boat_license", "boat_registration"):
+        upload(client, f"/owner/boats/{boat['id']}/documents/{kind}")
+    review(db, "approved")
+    assert client.get("/owner/boats", headers=OWNER).json()[0]["status"] == "pending"
+
+    approve_boats(db)
+
+    assert client.get("/owner/boats", headers=OWNER).json()[0]["status"] == "verified"
+
+
+def test_changing_reviewed_boat_details_starts_a_new_review_but_other_details_do_not(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    boat = register_boat(client)
+    second = register_boat(client, name="Second boat", registration_number="JED-9999")
+    approve_boats(db)
+    path = f"/owner/boats/{boat['id']}"
+
+    details = client.put(path, headers=OWNER, json=BOAT | {"details": "Now with a sun deck."}).json()
+    assert details["review_status"] == "approved"
+    capacity = client.put(path, headers=OWNER, json=BOAT | {"details": "Now with a sun deck.", "capacity": 20}).json()
+    assert capacity["review_status"] == "pending_review"
+
+    assert client.get("/owner/boats", headers=OWNER).json()[1]["id"] == second["id"]
+    assert db.execute("SELECT review_status FROM boats WHERE boat_id = %s", (second["id"],)).fetchone() == ("approved",)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [{"name": "!"}, {"registration_number": "?"}, {"capacity": 0}, {"capacity": 501}, {"owner_id": 1}],
+)
+def test_invalid_boats_are_rejected(client: TestClient, db: psycopg.Connection, overrides: dict[str, Any]) -> None:
+    assert client.post("/owner/boats", headers=OWNER, json=BOAT | overrides).status_code == 422
+    assert db.execute("SELECT count(*) FROM boats").fetchone() == (0,)
+
+
+def test_the_same_registration_number_is_registered_once(client: TestClient) -> None:
+    register_boat(client)
+
+    response = client.post("/owner/boats", headers=OWNER, json=BOAT | {"registration_number": " Jed-1234 "})
+
+    assert response.status_code == 409
+
+
+def test_owner_as_captain_and_another_captain(client: TestClient) -> None:
+    me = register_captain(client)
+    other = register_captain(client, {"full_name": "  Khalid   Al-Harbi "})
+
+    assert (me["full_name"], me["is_owner"], me["status"]) == ("Test Owner", True, "missing")
+    assert (other["full_name"], other["is_owner"]) == ("Khalid Al-Harbi", False)
+    response = upload(client, f"/owner/captains/{other['id']}/license")
+    assert (response.status_code, response.json()["captain_id"]) == (201, other["id"])
+    captains = client.get("/owner/captains", headers=OWNER).json()
+    assert [captain["status"] for captain in captains] == ["missing", "pending"]
+    assert client.post("/owner/captains", headers=OWNER, json={"is_owner": True}).status_code == 409
+
+
+@pytest.mark.parametrize("body", [{}, {"is_owner": True, "full_name": "Ali"}, {"full_name": "123"}])
+def test_captain_needs_exactly_one_valid_name(client: TestClient, body: dict[str, Any]) -> None:
+    assert client.post("/owner/captains", headers=OWNER, json=body).status_code == 422
+
+
+def test_boat_or_captain_used_by_a_published_trip_cannot_be_archived(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    boat = register_boat(client)
+    captain = register_captain(client)
+    listing = create(client, boat_id=boat["id"], captain_id=captain["id"])
+    db.execute("UPDATE trip_listings SET status = 'published' WHERE listing_id = %s", (listing["id"],))
+
+    assert client.post(f"/owner/boats/{boat['id']}/archive", headers=OWNER).status_code == 409
+    assert client.post(f"/owner/captains/{captain['id']}/archive", headers=OWNER).status_code == 409
+    db.execute("UPDATE trip_listings SET status = 'archived'")
+    assert client.post(f"/owner/boats/{boat['id']}/archive", headers=OWNER).status_code == 204
+    assert client.get("/owner/boats", headers=OWNER).json() == []
+    assert upload(client, f"/owner/boats/{boat['id']}/documents/boat_license").status_code == 404
 
 
 # --- Rejected files ------------------------------------------------------------------------------
@@ -177,35 +337,31 @@ def test_all_required_documents_allow_submitting_for_review(client: TestClient, 
 def test_invalid_files_are_rejected_and_nothing_is_kept(
     client: TestClient,
     db: psycopg.Connection,
-    listing_id: int,
     document_storage_dir: Path,
     content: bytes,
     content_type: str,
     name: str,
     status: int,
 ) -> None:
-    response = upload(client, listing_id, content=content, content_type=content_type, name=name)
+    response = upload(client, content=content, content_type=content_type, name=name)
 
     assert response.status_code == status
     assert stored_files(document_storage_dir) == {}
     assert document_rows(db) == []
 
 
-def test_oversized_upload_is_rejected_before_reading_it(
-    db: psycopg.Connection, listing_id: int, document_storage_dir: Path
-) -> None:
+def test_oversized_upload_is_rejected_before_reading_it(db: psycopg.Connection, document_storage_dir: Path) -> None:
     settings = auth_settings().model_copy(update={"max_document_bytes": 2048})
     with build_client(db, settings) as small_limit:
-        response = upload(small_limit, listing_id, content=PDF + b"%" * 4096)
+        register_owner(small_limit)
+        response = upload(small_limit, content=PDF + b"%" * 4096)
 
     assert response.status_code == 413
     assert stored_files(document_storage_dir) == {}
     assert document_rows(db) == []
 
 
-def test_streamed_upload_without_length_stops_at_the_limit(
-    db: psycopg.Connection, listing_id: int, document_storage_dir: Path
-) -> None:
+def test_streamed_upload_without_length_stops_at_the_limit(db: psycopg.Connection, document_storage_dir: Path) -> None:
     def chunks() -> Iterator[bytes]:
         yield PDF
         for _ in range(10):
@@ -213,25 +369,25 @@ def test_streamed_upload_without_length_stops_at_the_limit(
 
     settings = auth_settings().model_copy(update={"max_document_bytes": 4096})
     with build_client(db, settings) as small_limit:
-        response = upload(small_limit, listing_id, content=chunks())
+        register_owner(small_limit)
+        response = upload(small_limit, content=chunks())
 
     assert response.status_code == 413
     assert stored_files(document_storage_dir) == {}
 
 
 @pytest.mark.parametrize("expiry", ["2000-01-01", (date.today() + timedelta(days=20 * 366 + 30)).isoformat(), "soon"])
-def test_invalid_expiry_dates_are_rejected(
-    client: TestClient, listing_id: int, document_storage_dir: Path, expiry: str
-) -> None:
-    response = upload(client, listing_id, expiry_date=expiry)
+def test_invalid_expiry_dates_are_rejected(client: TestClient, document_storage_dir: Path, expiry: str) -> None:
+    response = upload(client, expiry_date=expiry)
 
     assert response.status_code == 422
     assert stored_files(document_storage_dir) == {}
 
 
-@pytest.mark.parametrize("document_type", ["passport", "OWNER_ID", "..%2F..%2Fsecret"])
-def test_unknown_document_types_are_rejected(client: TestClient, listing_id: int, document_type: str) -> None:
-    assert upload(client, listing_id, document_type).status_code in (404, 422)
+@pytest.mark.parametrize("document_type", ["owner_id", "captain_license", "passport", "..%2F..%2Fsecret"])
+def test_boats_accept_only_boat_document_types(client: TestClient, document_type: str) -> None:
+    boat = register_boat(client)
+    assert upload(client, f"/owner/boats/{boat['id']}/documents/{document_type}").status_code in (404, 422)
 
 
 # --- Path traversal ------------------------------------------------------------------------------
@@ -239,9 +395,9 @@ def test_unknown_document_types_are_rejected(client: TestClient, listing_id: int
 
 @pytest.mark.parametrize("name", ["../../../etc/passwd.pdf", "..\\..\\Windows\\win.pdf", "/abs/path/licence.pdf"])
 def test_file_names_cannot_choose_the_storage_path(
-    client: TestClient, db: psycopg.Connection, listing_id: int, document_storage_dir: Path, name: str
+    client: TestClient, db: psycopg.Connection, document_storage_dir: Path, name: str
 ) -> None:
-    response = upload(client, listing_id, name=name)
+    response = upload(client, name=name)
 
     assert response.status_code == 201
     assert "/" not in response.json()["file_name"] and "\\" not in response.json()["file_name"]
@@ -267,10 +423,10 @@ def test_content_detection_needs_both_start_and_end_markers() -> None:
 # --- Download ------------------------------------------------------------------------------------
 
 
-def test_owner_downloads_own_document_as_a_private_attachment(client: TestClient, listing_id: int) -> None:
-    upload(client, listing_id, "boat_license", content=JPEG, content_type="image/jpeg", name="رخصة.jpg")
+def test_owner_downloads_own_document_as_a_private_attachment(client: TestClient) -> None:
+    document = upload(client, content=JPEG, content_type="image/jpeg", name="هوية.jpg").json()
 
-    response = client.get(f"/owner/listings/{listing_id}/documents/boat_license/file", headers=OWNER)
+    response = client.get(f"/owner/documents/{document['id']}/file", headers=OWNER)
 
     assert response.status_code == 200
     assert response.content == JPEG
@@ -281,194 +437,101 @@ def test_owner_downloads_own_document_as_a_private_attachment(client: TestClient
     assert response.headers["content-security-policy"] == "sandbox"
 
 
-def test_download_of_a_missing_document_or_file_is_404(
-    client: TestClient, listing_id: int, document_storage_dir: Path
-) -> None:
-    assert client.get(f"/owner/listings/{listing_id}/documents/owner_id/file", headers=OWNER).status_code == 404
+def test_download_of_a_missing_document_or_file_is_404(client: TestClient, document_storage_dir: Path) -> None:
+    assert client.get("/owner/documents/999/file", headers=OWNER).status_code == 404
 
-    upload(client, listing_id)
+    document = upload(client).json()
     for path in document_storage_dir.iterdir():
         path.unlink()
 
-    response = client.get(f"/owner/listings/{listing_id}/documents/owner_id/file", headers=OWNER)
+    response = client.get(f"/owner/documents/{document['id']}/file", headers=OWNER)
     assert response.status_code == 404
     assert response.json() == {"detail": "The document file is missing; upload it again"}
 
 
 # --- Access control ------------------------------------------------------------------------------
 
-DOCUMENT_REQUESTS = [
-    ("get", "/documents"),
-    ("put", "/documents/owner_id"),
-    ("get", "/documents/owner_id/file"),
-    ("delete", "/documents/owner_id"),
+OWNER_REQUESTS = [
+    ("get", "/owner/documents"),
+    ("put", IDENTITY),
+    ("get", "/owner/documents/1/file"),
+    ("delete", "/owner/documents/1"),
+    ("get", "/owner/boats"),
+    ("post", "/owner/boats"),
+    ("put", "/owner/boats/1/documents/boat_license"),
+    ("get", "/owner/captains"),
+    ("put", "/owner/captains/1/license"),
 ]
 
 
-@pytest.mark.parametrize(("method", "suffix"), DOCUMENT_REQUESTS)
-def test_requests_without_a_token_are_rejected(client: TestClient, listing_id: int, method: str, suffix: str) -> None:
-    upload(client, listing_id)
+@pytest.mark.parametrize(("method", "path"), OWNER_REQUESTS)
+def test_requests_without_a_token_are_rejected(client: TestClient, method: str, path: str) -> None:
+    upload(client)
 
-    response = client.request(
-        method, f"/owner/listings/{listing_id}{suffix}", content=PDF, headers={"Content-Type": "application/pdf"}
-    )
+    response = client.request(method, path, content=PDF, headers={"Content-Type": "application/pdf"})
 
     assert response.status_code == 401
     assert PDF not in response.content
 
 
-@pytest.mark.parametrize(("method", "suffix"), DOCUMENT_REQUESTS)
-def test_customers_cannot_use_document_endpoints(
-    client: TestClient, listing_id: int, document_storage_dir: Path, method: str, suffix: str
+@pytest.mark.parametrize(("method", "path"), OWNER_REQUESTS)
+def test_customers_cannot_use_owner_verification_endpoints(
+    client: TestClient, document_storage_dir: Path, method: str, path: str
 ) -> None:
-    upload(client, listing_id)
+    upload(client)
     register_customer(client)
     before = stored_files(document_storage_dir)
 
-    response = client.request(
-        method, f"/owner/listings/{listing_id}{suffix}", content=PNG, headers={**CUSTOMER, "Content-Type": "image/png"}
-    )
+    response = client.request(method, path, content=PNG, headers={**CUSTOMER, "Content-Type": "image/png"})
 
     assert response.status_code == 403
     assert stored_files(document_storage_dir) == before
 
 
-@pytest.mark.parametrize(("method", "suffix"), DOCUMENT_REQUESTS)
-def test_another_owners_documents_cannot_be_read_or_changed(
-    client: TestClient, db: psycopg.Connection, listing_id: int, document_storage_dir: Path, method: str, suffix: str
+def test_another_owners_documents_boats_and_captains_are_out_of_reach(
+    client: TestClient, db: psycopg.Connection, document_storage_dir: Path
 ) -> None:
-    upload(client, listing_id)
+    document = upload(client).json()
+    boat = register_boat(client)
+    captain = register_captain(client)
     register_owner(client, OTHER_OWNER_UID, "owner.two@example.com")
     before_files = stored_files(document_storage_dir)
     before_rows = document_rows(db)
+    headers = {**OTHER_OWNER, "Content-Type": "image/png", "X-Document-Name": "x.png"}
 
-    response = client.request(
-        method,
-        f"/owner/listings/{listing_id}{suffix}",
-        content=PNG,
-        headers={**OTHER_OWNER, "Content-Type": "image/png", "X-Document-Name": "x.png"},
-    )
-
-    assert response.status_code == 404
-    assert PDF not in response.content
+    for method, path in [
+        ("get", f"/owner/documents/{document['id']}/file"),
+        ("delete", f"/owner/documents/{document['id']}"),
+        ("put", f"/owner/boats/{boat['id']}/documents/boat_license"),
+        ("put", f"/owner/boats/{boat['id']}"),
+        ("post", f"/owner/boats/{boat['id']}/archive"),
+        ("put", f"/owner/captains/{captain['id']}/license"),
+        ("post", f"/owner/captains/{captain['id']}/archive"),
+    ]:
+        if path == f"/owner/boats/{boat['id']}":
+            response = client.put(path, json=BOAT, headers=OTHER_OWNER)
+        else:
+            response = client.request(method, path, content=PNG, headers=headers)
+        assert response.status_code == 404, (method, path)
+        assert PDF not in response.content
+    assert client.get("/owner/documents", headers=OTHER_OWNER).json() == []
+    assert client.get("/owner/boats", headers=OTHER_OWNER).json() == []
     assert stored_files(document_storage_dir) == before_files
     assert document_rows(db) == before_rows
-
-
-# --- Listing status rules ------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("status", ["pending_review", "approved", "archived"])
-def test_documents_are_locked_outside_draft_and_rejected(
-    client: TestClient, db: psycopg.Connection, listing_id: int, document_storage_dir: Path, status: str
-) -> None:
-    upload(client, listing_id)
-    set_status(db, listing_id, status)
-    before_files = stored_files(document_storage_dir)
-    before_rows = document_rows(db)
-
-    replaced = upload(client, listing_id, content=PNG, content_type="image/png", name="new.png")
-    added = upload(client, listing_id, "boat_license")
-    deleted = client.delete(f"/owner/listings/{listing_id}/documents/owner_id", headers=OWNER)
-
-    expected = {"detail": "Documents can only be changed while the listing is a draft or rejected"}
-    assert [replaced.status_code, added.status_code, deleted.status_code] == [409, 409, 409]
-    assert replaced.json() == expected
-    assert stored_files(document_storage_dir) == before_files
-    assert document_rows(db) == before_rows
-    assert client.get(f"/owner/listings/{listing_id}/documents/owner_id/file", headers=OWNER).status_code == 200
-
-
-def test_showcase_listings_take_no_documents(client: TestClient, db: psycopg.Connection, document_storage_dir: Path) -> None:
-    load_seed(db, DEMO_SEED_FILE)
-    load_seed(db, SHOWCASE_SEED_FILE)
-    showcase_id = db.execute("SELECT min(listing_id) FROM trip_listings WHERE is_showcase").fetchone()[0]
-
-    response = upload(client, showcase_id, headers=SHOWCASE_OWNER)
-
-    assert response.status_code == 409
-    assert response.json() == {"detail": "Showcase listings cannot be changed"}
-    assert stored_files(document_storage_dir) == {}
-    assert upload(client, showcase_id).status_code == 404
-
-
-def test_replacement_after_a_review_decision_starts_a_new_review(
-    client: TestClient, db: psycopg.Connection, listing_id: int, document_storage_dir: Path
-) -> None:
-    upload(client, listing_id)
-    [old_key] = stored_files(document_storage_dir)
-    admin_user = db.execute(
-        "INSERT INTO users (firebase_uid, full_name, email, role) "
-        "VALUES ('adminUid1', 'Admin', 'admin@example.com', 'administrator') RETURNING user_id"
-    ).fetchone()[0]
-    admin_id = db.execute("INSERT INTO administrators (user_id) VALUES (%s) RETURNING admin_id", (admin_user,)).fetchone()[0]
-    db.execute(
-        "UPDATE documents SET validation_status = 'rejected', reviewed_by_admin_id = %s, reviewed_at = now(), "
-        "review_note = 'The scan is unreadable'",
-        (admin_id,),
-    )
-    set_status(db, listing_id, "rejected")
-    assert client.get(f"/owner/listings/{listing_id}", headers=OWNER).json()["missing_documents"][0] == "owner_id"
-
-    response = upload(client, listing_id, content=PNG, content_type="image/png", name="clear-scan.png")
-
-    assert response.status_code == 200
-    assert response.json()["validation_status"] == "pending_review"
-    assert response.json()["reviewed_at"] is None
-    [(new_key, content)] = stored_files(document_storage_dir).items()
-    assert new_key != old_key and content == PNG
-    assert db.execute("SELECT reviewed_by_admin_id, storage_key FROM documents").fetchone() == (None, new_key)
-
-
-def test_owner_deletes_a_document_and_its_file(
-    client: TestClient, db: psycopg.Connection, listing_id: int, document_storage_dir: Path
-) -> None:
-    upload(client, listing_id)
-
-    response = client.delete(f"/owner/listings/{listing_id}/documents/owner_id", headers=OWNER)
-
-    assert response.status_code == 204
-    assert stored_files(document_storage_dir) == {}
-    assert document_rows(db) == []
-    assert client.delete(f"/owner/listings/{listing_id}/documents/owner_id", headers=OWNER).status_code == 404
-
-
-def test_deleting_a_draft_listing_removes_its_files(
-    client: TestClient, db: psycopg.Connection, listing_id: int, document_storage_dir: Path
-) -> None:
-    upload(client, listing_id)
-    upload(client, listing_id, "boat_license")
-
-    assert client.delete(f"/owner/listings/{listing_id}", headers=OWNER).status_code == 204
-
-    assert stored_files(document_storage_dir) == {}
-    assert document_rows(db) == []
-
-
-def test_legacy_document_without_a_file_is_listed_but_cannot_be_downloaded(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    db.execute("INSERT INTO documents (listing_id, document_type) VALUES (%s, 'boat_license')", (listing_id,))
-
-    listed = client.get(f"/owner/listings/{listing_id}/documents", headers=OWNER).json()
-
-    assert listed[0]["has_file"] is False
-    assert client.get(f"/owner/listings/{listing_id}/documents/boat_license/file", headers=OWNER).status_code == 404
-    assert "boat_license" in client.get(f"/owner/listings/{listing_id}", headers=OWNER).json()["missing_documents"]
 
 
 # --- Failures leave no orphaned files or rows -----------------------------------------------------
 
 
 def test_storage_failure_returns_503_and_stores_nothing(
-    client: TestClient, db: psycopg.Connection, listing_id: int, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, db: psycopg.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def broken_save(self: DocumentStorage, chunks: Any, max_bytes: int) -> None:
         raise PermissionError("disk is read-only")
 
     monkeypatch.setattr(DocumentStorage, "save", broken_save)
 
-    response = upload(client, listing_id)
+    response = upload(client)
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Document storage is unavailable"}
@@ -476,57 +539,56 @@ def test_storage_failure_returns_503_and_stores_nothing(
 
 
 def test_database_failure_after_writing_removes_the_new_file(
-    client: TestClient, db: psycopg.Connection, listing_id: int, document_storage_dir: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    client: TestClient, db: psycopg.Connection, document_storage_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def broken_save(*args: Any) -> None:
         raise psycopg.OperationalError("server closed the connection")
 
     monkeypatch.setattr(documents, "save_document", broken_save)
 
-    response = upload(client, listing_id)
+    response = upload(client)
 
     assert response.status_code == 503
     assert stored_files(document_storage_dir) == {}
     assert document_rows(db) == []
 
 
-def test_listing_submitted_during_the_upload_keeps_its_documents(
-    client: TestClient, db: psycopg.Connection, listing_id: int, document_storage_dir: Path,
-    monkeypatch: pytest.MonkeyPatch,
+def test_boat_archived_during_the_upload_keeps_nothing(
+    client: TestClient, db: psycopg.Connection, document_storage_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    upload(client, listing_id)
-    before = stored_files(document_storage_dir)
+    boat = register_boat(client)
+    real_save = DocumentStorage.save
 
-    def submitted_meanwhile(*args: Any) -> None:
-        set_status(db, listing_id, "pending_review")
+    async def archived_meanwhile(self: DocumentStorage, chunks: Any, max_bytes: int) -> Any:
+        db.execute("UPDATE boats SET is_archived = true")
+        return await real_save(self, chunks, max_bytes)
 
-    monkeypatch.setattr(documents_router, "_check_changeable", submitted_meanwhile)
+    monkeypatch.setattr(DocumentStorage, "save", archived_meanwhile)
 
-    response = upload(client, listing_id, content=PNG, content_type="image/png", name="late.png")
+    response = upload(client, f"/owner/boats/{boat['id']}/documents/boat_license")
 
-    assert response.status_code == 409
-    assert stored_files(document_storage_dir) == before
-    assert document_rows(db)[0][3] == "application/pdf"
+    assert response.status_code == 404
+    assert stored_files(document_storage_dir) == {}
+    assert document_rows(db) == []
 
 
 def test_failed_file_cleanup_after_a_replacement_keeps_the_database_consistent(
-    client: TestClient, db: psycopg.Connection, listing_id: int, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, db: psycopg.Connection, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    upload(client, listing_id)
+    document = upload(client).json()
 
     def locked_delete(self: DocumentStorage, key: str) -> None:
         raise PermissionError("file in use")
 
     monkeypatch.setattr(DocumentStorage, "delete", locked_delete)
-    response = upload(client, listing_id, content=PNG, content_type="image/png", name="new.png")
+    response = upload(client, content=PNG, content_type="image/png", name="new.png")
 
     assert response.status_code == 200
     assert document_rows(db)[0][3] == "image/png"
-    assert client.get(f"/owner/listings/{listing_id}/documents/owner_id/file", headers=OWNER).content == PNG
+    assert client.get(f"/owner/documents/{document['id']}/file", headers=OWNER).content == PNG
 
 
-# --- Schema (migration 0004) ---------------------------------------------------------------------
+# --- Schema (migrations 0004 and 0010) -----------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -539,17 +601,8 @@ def test_failed_file_cleanup_after_a_replacement_keeps_the_database_consistent(
         "storage_key = NULL",
     ],
 )
-def test_database_rejects_invalid_file_metadata(
-    client: TestClient, db: psycopg.Connection, listing_id: int, assignment: str
-) -> None:
-    upload(client, listing_id)
+def test_database_rejects_invalid_file_metadata(client: TestClient, db: psycopg.Connection, assignment: str) -> None:
+    upload(client)
 
     with pytest.raises(psycopg.errors.CheckViolation):
         db.execute(f"UPDATE documents SET {assignment}")
-
-
-def test_one_document_of_each_type_per_listing(client: TestClient, db: psycopg.Connection, listing_id: int) -> None:
-    upload(client, listing_id)
-
-    with pytest.raises(psycopg.errors.UniqueViolation):
-        db.execute("INSERT INTO documents (listing_id, document_type) VALUES (%s, 'owner_id')", (listing_id,))

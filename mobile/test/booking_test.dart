@@ -120,11 +120,10 @@ void main() {
 
   group('search and filters', () {
     final catalogue = [
-      bookableTripJson(id: 1, title: 'رحلة غروب', titleEn: 'Sunset cruise', price: '150.00', capacity: 12),
+      bookableTripJson(id: 1, title: 'رحلة غروب', price: '150.00', capacity: 12),
       tripJson(
         id: 2,
         title: 'يخت خاص',
-        titleEn: 'Private yacht',
         price: '2400.00',
         capacity: 8,
         marina: 'مرسى الكورنيش',
@@ -132,22 +131,22 @@ void main() {
         isShowcase: false,
         bookingType: 'full_charter',
       ),
-      tripJson(id: 3, title: 'صيد', titleEn: 'Fishing', tripType: 'fishing', price: '300.00', capacity: 6,
+      tripJson(id: 3, title: 'صيد', tripType: 'fishing', price: '300.00', capacity: 6,
           isShowcase: false, bookingType: 'shared'),
     ];
 
     testWidgets('typing searches on the server after a short pause', (tester) async {
       final backend = await start(tester, trips: catalogue);
 
-      await tester.enterText(find.byType(TextField), 'yacht');
+      await tester.enterText(find.byType(TextField), 'يخت');
       await tester.pump(const Duration(milliseconds: 100));
       expect(backend.tripQueries.last, isEmpty, reason: 'no request for every keystroke');
       await tester.pump(searchDebounce);
       await tester.pumpAndSettle();
 
-      expect(backend.tripQueries.last, {'q': 'yacht'});
+      expect(backend.tripQueries.last, {'q': 'يخت'});
       expect(find.byType(TripCard), findsOneWidget);
-      expect(find.text(arabic.chipSearch('yacht')), findsOneWidget);
+      expect(find.text(arabic.chipSearch('يخت')), findsOneWidget);
 
       await tap(tester, find.byTooltip(arabic.removeFilter).first);
       expect(backend.tripQueries.last, isEmpty);

@@ -223,7 +223,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
                     ),
                     const SizedBox(height: AppSpacing.md - 4),
                     Text(
-                      booking.localizedTitle(locale),
+                      booking.tripTitle,
                       style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AppColors.ink),
                     ),
                     const SizedBox(height: AppSpacing.xs),

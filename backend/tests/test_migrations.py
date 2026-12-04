@@ -74,7 +74,7 @@ def test_failed_migration_rolls_back(connect: ConnectionFactory) -> None:
 
 
 def test_demo_seed_is_idempotent_and_fictional(db: psycopg.Connection) -> None:
-    tables = ["users", "trip_listings", "bookings", "passenger_info", "documents", "rating_reviews"]
+    tables = ["users", "trip_listings", "bookings", "passenger_info", "boats", "captains", "rating_reviews"]
     count_query = " UNION ALL ".join(f"SELECT count(*) FROM {table}" for table in tables)
 
     load_seed(db)
@@ -196,3 +196,92 @@ def test_marina_registry_migration_links_existing_listings(connect: ConnectionFa
         ).fetchone()
         assert unmatched == (None, "مرسى خاص", "Private Marina", "https://maps.app.goo.gl/XuKKT6KV2PGX5ux56?g_st=iw")
         assert connection.execute("SELECT * FROM bookings ORDER BY booking_id").fetchall() == bookings_before
+
+
+def test_owner_verification_migration_keeps_history_and_maps_only_certain_records(connect: ConnectionFactory) -> None:
+    migrations = discover_migrations()
+    with connect() as connection:
+        apply_migrations(connection, [migration for migration in migrations if migration.version < "0009"])
+        load_seed(connection, OLD_DEMO_SEED)
+        load_seed(connection, OLD_SHOWCASE_SEED)
+        apply_migrations(connection, [migration for migration in migrations if migration.version < "0010"])
+        admin_id = connection.execute("SELECT min(admin_id) FROM administrators").fetchone()[0]
+        sunset, fishing, diving = (
+            row[0] for row in connection.execute(
+                "SELECT listing_id FROM trip_listings WHERE NOT is_showcase ORDER BY listing_id"
+            ).fetchall()
+        )
+        # An approved listing whose owner identity was approved per listing, and a rejected one.
+        connection.execute(
+            """
+            INSERT INTO documents (listing_id, document_type, storage_key, file_name, content_type, size_bytes,
+                                   validation_status, reviewed_by_admin_id, reviewed_at)
+            VALUES (%(sunset)s, 'owner_id', %(key1)s, 'id.pdf', 'application/pdf', 10, 'approved', %(admin)s, now()),
+                   (%(sunset)s, 'boat_registration', %(key2)s, 'reg.pdf', 'application/pdf', 10, 'pending_review',
+                    NULL, NULL)
+            """,
+            {"sunset": sunset, "key1": "a" * 32, "key2": "b" * 32, "admin": admin_id},
+        )
+        connection.execute(
+            """
+            UPDATE trip_listings SET status = 'rejected', review_decision = 'rejected', review_note = 'Wrong photos',
+                reviewed_by_admin_id = %s, reviewed_at = now()
+            WHERE listing_id = %s
+            """,
+            (admin_id, diving),
+        )
+        before = {
+            table: connection.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall()
+            for table in ("bookings", "passenger_info", "payment_protections", "rating_reviews")
+        }
+
+        up_to_0010 = [migration for migration in migrations if migration.version <= "0010"]
+        assert [m.version for m in apply_migrations(connection, up_to_0010)] == ["0010"]
+
+        statuses = connection.execute(
+            "SELECT listing_id, status, published_at IS NOT NULL FROM trip_listings WHERE NOT is_showcase "
+            "ORDER BY listing_id"
+        ).fetchall()
+        assert statuses == [(sunset, "published", True), (fishing, "published", True), (diving, "draft", False)]
+        assert connection.execute(
+            "SELECT count(*) FROM trip_listings WHERE is_showcase AND status = 'published'"
+        ).fetchone() == (6,)
+        documents = connection.execute(
+            "SELECT document_type, listing_id, validation_status, reviewed_by_admin_id IS NOT NULL FROM documents "
+            "WHERE storage_key IS NOT NULL ORDER BY document_type"
+        ).fetchall()
+        # The identity document moves to the owner with its approval; the boat document stays with its listing.
+        assert documents == [
+            ("boat_registration", sunset, "pending_review", False), ("owner_id", None, "approved", True),
+        ]
+        assert connection.execute("SELECT count(*) FROM boats").fetchone() == (0,)
+        assert connection.execute("SELECT count(*) FROM captains").fetchone() == (0,)
+        assert connection.execute(
+            "SELECT listing_id, decision, note FROM review_events WHERE document_type IS NULL"
+        ).fetchall() == [(diving, "rejected", "Wrong photos")]
+        for table, rows in before.items():
+            assert connection.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall() == rows
+
+
+def test_single_text_migration_archives_english_texts_without_merging(connect: ConnectionFactory) -> None:
+    migrations = discover_migrations()
+    with connect() as connection:
+        apply_migrations(connection, [migration for migration in migrations if migration.version < "0009"])
+        load_seed(connection, OLD_DEMO_SEED)
+        load_seed(connection, OLD_SHOWCASE_SEED)
+        apply_migrations(connection, [migration for migration in migrations if migration.version < "0011"])
+        before = connection.execute(
+            "SELECT listing_id, title, description, title_en, description_en FROM trip_listings ORDER BY 1"
+        ).fetchall()
+
+        assert [m.version for m in apply_migrations(connection, migrations)] == ["0011"]
+
+        after = connection.execute("SELECT listing_id, title, description, amenities FROM trip_listings ORDER BY 1")
+        assert after.fetchall() == [(row[0], row[1], row[2], []) for row in before]
+        archived = connection.execute(
+            "SELECT listing_id, title_en, description_en FROM listing_text_archive ORDER BY 1"
+        ).fetchall()
+        assert archived == [(row[0], row[3], row[4]) for row in before if row[3] or row[4]]
+        assert len(archived) == 6
+        with pytest.raises(psycopg.errors.CheckViolation):
+            connection.execute("UPDATE trip_listings SET amenities = ARRAY['jet_ski']")

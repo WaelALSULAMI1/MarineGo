@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/formatters.dart';
 import '../models/trip.dart';
+import '../models/verification.dart';
 import '../theme/app_theme.dart';
 import 'icon_label.dart';
 import 'trip_image.dart';
@@ -54,7 +55,7 @@ class TripCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    trip.localizedTitle(locale),
+                    trip.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -109,6 +110,36 @@ class TripBadge extends StatelessWidget {
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
         ),
       ),
+    );
+  }
+}
+
+/// What the operator says is available on board, with an icon per item. A note makes clear that the list
+/// describes the trip and is not a set of extras included in, or added to, the price.
+class AmenityList extends StatelessWidget {
+  const AmenityList({super.key, required this.amenities});
+
+  final List<Amenity> amenities;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.amenitiesTitle, style: textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.sm,
+          children: [
+            for (final amenity in amenities) IconLabel(icon: amenity.icon, text: amenity.label(l10n)),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(l10n.amenitiesPriceNote, style: textTheme.bodySmall?.copyWith(color: AppColors.muted)),
+      ],
     );
   }
 }

@@ -32,7 +32,7 @@ def insert_admin(connection: psycopg.Connection) -> int:
     return scalar(connection, "INSERT INTO administrators (user_id) VALUES (%s) RETURNING admin_id", (user_id,))
 
 
-def insert_listing(connection: psycopg.Connection, capacity: int = 10, status: str = "approved") -> int:
+def insert_listing(connection: psycopg.Connection, capacity: int = 10, status: str = "published") -> int:
     owner_user_id = insert_user(connection, "boat_owner")
     owner_id = scalar(
         connection,
@@ -98,7 +98,7 @@ def test_all_erd_entities_exist(db: psycopg.Connection) -> None:
         "users", "boat_owners", "administrators", "trip_listings", "bookings", "passenger_info",
         "documents", "weather_recommendations", "payment_protections", "rating_reviews",
         "notifications", "review_events", "weather_forecasts", "weather_zones", "marinas", "listing_marinas",
-        "schema_migrations",
+        "boats", "captains", "listing_text_archive", "schema_migrations",
     }
 
 
@@ -119,13 +119,24 @@ def test_relationships_match_erd(db: psycopg.Connection) -> None:
         ("trip_listings", "boat_owners"),
         ("trip_listings", "marinas"),
         ("marinas", "weather_zones"),
+        ("trip_listings", "boats"),
+        ("listing_text_archive", "trip_listings"),
+        ("trip_listings", "captains"),
+        ("boats", "boat_owners"),
+        ("boats", "administrators"),
+        ("captains", "boat_owners"),
+        ("documents", "boat_owners"),
+        ("documents", "boats"),
+        ("documents", "captains"),
+        ("review_events", "boat_owners"),
+        ("review_events", "boats"),
+        ("review_events", "documents"),
         ("bookings", "users"),
         ("bookings", "trip_listings"),
         ("passenger_info", "bookings"),
         ("passenger_info", "users"),
         ("documents", "trip_listings"),
         ("documents", "administrators"),
-        ("trip_listings", "administrators"),
         ("review_events", "trip_listings"),
         ("review_events", "administrators"),
         ("weather_recommendations", "bookings"),
@@ -227,11 +238,11 @@ def test_full_charter_is_exclusive(db: psycopg.Connection) -> None:
         insert_booking(db, charter_listing, customer_id, seats=1)
 
 
-@pytest.mark.parametrize("status", ["draft", "pending_review", "rejected", "archived"])
-def test_only_approved_listings_accept_bookings(db: psycopg.Connection, status: str) -> None:
+@pytest.mark.parametrize("status", ["draft", "archived"])
+def test_only_published_listings_accept_bookings(db: psycopg.Connection, status: str) -> None:
     listing_id = insert_listing(db, status=status)
 
-    with pytest.raises(CheckViolation, match="not approved"):
+    with pytest.raises(CheckViolation, match="not published"):
         insert_booking(db, listing_id, insert_user(db), seats=1)
 
 
@@ -304,11 +315,14 @@ def test_rating_must_be_between_one_and_five(db: psycopg.Connection) -> None:
 
 
 def test_document_decisions_record_the_reviewer(db: psycopg.Connection) -> None:
-    listing_id = insert_listing(db)
+    owner_id = scalar(db, "SELECT owner_id FROM trip_listings WHERE listing_id = %s", (insert_listing(db),))
     document_id = scalar(
         db,
-        "INSERT INTO documents (listing_id, document_type) VALUES (%s, 'boat_license') RETURNING document_id",
-        (listing_id,),
+        """
+        INSERT INTO documents (owner_id, document_type, storage_key, file_name, content_type, size_bytes)
+        VALUES (%s, 'owner_id', %s, 'id.pdf', 'application/pdf', 10) RETURNING document_id
+        """,
+        (owner_id, uuid.uuid4().hex),
     )
 
     with pytest.raises(CheckViolation):
@@ -342,3 +356,75 @@ def test_bookings_with_history_cannot_be_deleted_via_listing(db: psycopg.Connect
 
     with pytest.raises(ForeignKeyViolation):
         db.execute("DELETE FROM trip_listings WHERE listing_id = %s", (listing_id,))
+
+
+def new_document(
+    connection: psycopg.Connection, owner_id: int, document_type: str, status: str = "pending_review", **subject: int
+) -> int:
+    reviewed = status != "pending_review"
+    return scalar(
+        connection,
+        """
+        INSERT INTO documents (owner_id, boat_id, captain_id, document_type, storage_key, file_name, content_type,
+                               size_bytes, validation_status, reviewed_by_admin_id, reviewed_at, review_note)
+        VALUES (%s, %s, %s, %s, %s, 'scan.pdf', 'application/pdf', 10, %s, %s, CASE WHEN %s THEN now() END,
+                CASE WHEN %s IN ('rejected', 'revoked') THEN 'Unreadable scan' END)
+        RETURNING document_id
+        """,
+        (
+            owner_id, subject.get("boat_id"), subject.get("captain_id"), document_type, uuid.uuid4().hex, status,
+            insert_admin(connection) if reviewed else None, reviewed, status,
+        ),
+    )
+
+
+def test_documents_belong_to_the_right_subject(db: psycopg.Connection) -> None:
+    owner_id = scalar(db, "SELECT owner_id FROM trip_listings WHERE listing_id = %s", (insert_listing(db),))
+    boat_id = scalar(
+        db,
+        "INSERT INTO boats (owner_id, name, registration_number, capacity) "
+        "VALUES (%s, 'Boat', 'B-1', 8) RETURNING boat_id",
+        (owner_id,),
+    )
+
+    for document_type, subject in (("boat_license", {}), ("captain_license", {"boat_id": boat_id}),
+                                   ("owner_id", {"boat_id": boat_id})):
+        with pytest.raises(CheckViolation):
+            new_document(db, owner_id, document_type, **subject)
+    new_document(db, owner_id, "boat_license", boat_id=boat_id)
+
+
+def test_a_boat_document_must_belong_to_the_boat_owner(db: psycopg.Connection) -> None:
+    owners = [
+        scalar(db, "SELECT owner_id FROM trip_listings WHERE listing_id = %s", (insert_listing(db),)) for _ in range(2)
+    ]
+    boat_id = scalar(
+        db,
+        "INSERT INTO boats (owner_id, name, registration_number, capacity) "
+        "VALUES (%s, 'Boat', 'B-1', 8) RETURNING boat_id",
+        (owners[0],),
+    )
+
+    with pytest.raises(ForeignKeyViolation):
+        new_document(db, owners[1], "boat_license", boat_id=boat_id)
+
+
+def test_one_waiting_and_one_approved_version_per_document(db: psycopg.Connection) -> None:
+    owner_id = scalar(db, "SELECT owner_id FROM trip_listings WHERE listing_id = %s", (insert_listing(db),))
+    new_document(db, owner_id, "owner_id", "approved")
+    new_document(db, owner_id, "owner_id")
+    new_document(db, owner_id, "owner_id", "rejected")
+
+    for status in ("approved", "pending_review"):
+        with pytest.raises(UniqueViolation):
+            new_document(db, owner_id, "owner_id", status)
+
+
+def test_suspended_listing_needs_a_reason(db: psycopg.Connection) -> None:
+    listing_id = insert_listing(db)
+
+    with pytest.raises(CheckViolation):
+        db.execute("UPDATE trip_listings SET status = 'suspended' WHERE listing_id = %s", (listing_id,))
+    db.execute(
+        "UPDATE trip_listings SET status = 'suspended', moderation_note = 'Unsafe' WHERE listing_id = %s", (listing_id,)
+    )

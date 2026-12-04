@@ -68,7 +68,8 @@ void main() {
       await switchLanguage(tester);
 
       expect(directionOf(tester, HomeScreen), TextDirection.ltr);
-      expect(find.text('Sunset Sailboat Cruise'), findsOneWidget);
+      // A trip has one title, shown as its operator wrote it in every language.
+      expect(find.text('رحلة غروب بالقارب الشراعي'), findsOneWidget);
       expect(find.text('Red Sea Marina, North Obhur, Jeddah'), findsOneWidget);
       expect(find.text('5:00 PM – 8:00 PM'), findsOneWidget);
       expect(find.text('3 hours'), findsOneWidget);
@@ -90,7 +91,9 @@ void main() {
       await switchLanguage(tester);
 
       expect(directionOf(tester, TripDetailsScreen), TextDirection.ltr);
-      expect(find.text('A relaxed evening sail along the coast.'), findsOneWidget);
+      expect(find.text('إبحار هادئ على طول الساحل.'), findsOneWidget);
+      expect(find.text(english.amenityDrinks), findsOneWidget);
+      expect(find.text(english.amenitiesPriceNote), findsOneWidget);
       expect(find.text('Horizon Sail'), findsOneWidget);
       expect(find.text('5:00 PM'), findsOneWidget);
       expect(find.text('8:00 PM'), findsOneWidget);

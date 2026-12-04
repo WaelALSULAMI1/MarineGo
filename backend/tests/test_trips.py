@@ -9,6 +9,7 @@ from app.config import Settings
 from app.database import get_connection
 from app.main import create_app
 from app.migrations import DEMO_SEED_FILE, SHOWCASE_SEED_FILE, load_seed, main
+from tests.conftest import make_bookable
 
 REGISTERED_MAPS_URLS = {
     f"https://maps.app.goo.gl/{link}"
@@ -38,9 +39,10 @@ def insert_listing(db: psycopg.Connection, status: str, start: time | None, end:
     owner_id = db.execute("SELECT min(owner_id) FROM boat_owners").fetchone()[0]
     return db.execute(
         """
-        INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_location,
-                                   status, start_time, end_time)
-        VALUES (%s, 'Owner listing', 'fishing', 100, 4, 'Test marina', %s, %s, %s)
+        INSERT INTO trip_listings (owner_id, title, description, trip_type, booking_type, price, capacity,
+                                   marina_id, status, start_time, end_time)
+        VALUES (%s, 'Owner listing', 'A complete owner listing for the test.', 'fishing', 'shared', 100, 4,
+                1, %s, %s, %s)
         RETURNING listing_id
         """,
         (owner_id, status, start, end),
@@ -59,7 +61,7 @@ def test_lists_the_six_showcase_trips(client: TestClient, showcase: psycopg.Conn
 
     assert len(trips) == 6
     assert all(trip["is_showcase"] for trip in trips)
-    assert all(trip["title"] and trip["title_en"] and trip["marina_name_en"] for trip in trips)
+    assert all(trip["title"] and trip["marina_name_en"] and "title_en" not in trip for trip in trips)
     assert {trip["trip_type"] for trip in trips} == {"leisure_cruise", "fishing", "diving"}
     assert trips[0]["price_sar"] == "150.00"
     assert "description" not in trips[0]
@@ -83,7 +85,8 @@ def test_trip_details_include_operator_and_registered_map_link(
 
     assert {trip["operator_name_en"] for trip in details} == {"Horizon Sail", "Coral Depths"}
     assert all("تجريبي" not in trip["operator_name"] for trip in details)
-    assert all(trip["description"] and trip["description_en"] for trip in details)
+    assert all(trip["description"] and "description_en" not in trip for trip in details)
+    assert all(trip["amenities"] for trip in details)
     assert {trip["marina_maps_url"] for trip in details} <= REGISTERED_MAPS_URLS
     assert all(trip["marina_id"] for trip in details)
     assert len({trip["marina_maps_url"] for trip in details}) == 6
@@ -124,13 +127,19 @@ def test_showcase_seed_does_not_change_other_listings(db: psycopg.Connection) ->
     assert [row[:8] for row in after] == [row[:8] for row in before]
 
 
-def test_only_approved_scheduled_listings_are_visible(client: TestClient, showcase: psycopg.Connection) -> None:
+def test_only_published_scheduled_eligible_listings_are_visible(
+    client: TestClient, showcase: psycopg.Connection
+) -> None:
+    unverified = insert_listing(showcase, "published", time(9), time(12))
     hidden = [
         insert_listing(showcase, "draft", time(9), time(12)),
-        insert_listing(showcase, "pending_review", time(9), time(12)),
-        insert_listing(showcase, "approved", None, None),
+        insert_listing(showcase, "archived", time(9), time(12)),
+        insert_listing(showcase, "published", None, None),
+        unverified,
     ]
-    visible = insert_listing(showcase, "approved", time(16), time(18))
+    visible = insert_listing(showcase, "published", time(16), time(18))
+    for listing_id in (*hidden[:3], visible):
+        make_bookable(showcase, listing_id)
 
     listed_ids = {trip["id"] for trip in client.get("/trips").json()}
 

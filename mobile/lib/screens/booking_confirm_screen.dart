@@ -105,7 +105,7 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          widget.trip.localizedTitle(locale),
+                          widget.trip.title,
                           style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AppColors.ink),
                         ),
                         const SizedBox(height: AppSpacing.xs),

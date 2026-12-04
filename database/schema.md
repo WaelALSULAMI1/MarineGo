@@ -1,6 +1,6 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql), the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql) and the marina registry by [migrations/0009_marina_registry.sql](migrations/0009_marina_registry.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql), the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql), the marina registry by [migrations/0009_marina_registry.sql](migrations/0009_marina_registry.sql) owner verification with direct publishing by [migrations/0010_owner_verification.sql](migrations/0010_owner_verification.sql) and the single listing text with amenities by [migrations/0011_listing_text_and_amenities.sql](migrations/0011_listing_text_and_amenities.sql).
 
 ## Listing details (migration 0002)
 
@@ -8,14 +8,14 @@ The browse and trip details screens (Issue #4) need data the ERD did not include
 
 | Column | Purpose |
 |---|---|
-| `trip_listings.title_en`, `description`, `description_en` | Trip text. `title` and `description` hold the owner's main text (Arabic for the showcase trips); the `_en` columns hold an optional English translation. |
+| `trip_listings.description` | Trip text. Until migration 0011 `title_en` and `description_en` held an optional English translation; since then a listing has one title and one description (see migration 0011 below). |
 | `trip_listings.marina_location_en`, `marina_maps_url` | English marina label and the Google Maps short link opened by the app (`maps.app.goo.gl` links only). Since migration 0009 they, like `marina_location`, are kept only for listings without a registered marina. |
 | `trip_listings.start_time`, `end_time` | Usual departure and return time, Saudi Arabia local time (UTC+03:00, no daylight saving). Both or neither must be set, and the return must be later the same day. Duration is calculated from them and never stored. |
 | `trip_listings.cover_image` | File name of the listing photo. |
 | `trip_listings.is_showcase` | Marks development showcase content. The `bookings_reject_showcase` trigger rejects any booking for these listings. |
 | `boat_owners.business_name_en` | Optional English operator name. |
 
-**Visible to customers:** a listing is returned by `GET /trips` only when its status is `approved` and it has a schedule. Drafts, listings awaiting review and rejected listings are never shown. The Issue #2 demo listings have no schedule and stay hidden; they exist only as booking fixtures.
+**Visible to customers:** since migration 0010, a listing is returned by `GET /trips` only when it is `published`, has a schedule and still meets the verification requirements (see migration 0010 below); showcase listings are shown without them. Other listings are never shown. The Issue #2 demo listings have no schedule and stay hidden; they exist only as booking fixtures.
 
 Marina links and the places they resolve to are recorded in [docs/marina-locations.md](../docs/marina-locations.md).
 
@@ -29,7 +29,7 @@ Boat owners create and manage their own listings through `/owner/listings` (see 
 | `trip_listings.boat_details` | Optional owner description of the boat and equipment (1–500 characters after trimming). |
 | `trip_listings.updated_at` | Last edit or status change; set to `created_at` for existing rows. Must not be earlier than `created_at`. |
 
-**Listing lifecycle.** The existing `status` values are reused unchanged:
+**Listing lifecycle (until migration 0010, which replaced it).** The existing `status` values are reused unchanged:
 
 ```text
 draft ──submit──▶ pending_review ──(administrator, Issue #7)──▶ approved | rejected
@@ -112,23 +112,53 @@ Owners choose a departure marina from `marinas` instead of typing one, and the m
 
 The migration links existing listings whose Google Maps link is exactly a registered marina's link, and moves the development showcase and demo seed listings (identified by their seed accounts) from marinas outside Jeddah or unnamed marinas to registered Obhur marinas. A linked listing's typed marina columns are cleared (`trip_listings_marina_source`: a listing has either `marina_id` or typed text, never both). Listings that match nothing keep their typed text and `marina_id` NULL; they display as before, get no weather assessment, and must choose a registered marina before they can be submitted again. Bookings are not changed.
 
+## Owner verification and direct publishing (migration 0010, Issue #11)
+
+Owners are verified once instead of every listing being approved: an administrator reviews the owner's identity document, each registered boat and its license and registration, and each captain's license. A verified owner then publishes listings directly.
+
+| Table / column | Purpose |
+|---|---|
+| `boat_owners.suspended_at`, `suspension_note` | Administrator suspension. Verification itself is not stored; it is the state of the owner's identity document. |
+| `boats` | The owner's boats: name, registration number (unique per owner while not archived), capacity, details, `review_status` of those details, suspension and archive. Changing the name, registration number or capacity sends the boat back to `pending_review`. |
+| `captains` | The owner's captains: full name, `is_owner` (at most one per owner) and archive. A captain is verified by their license document. |
+| `documents.owner_id`, `boat_id`, `captain_id` | Who a document belongs to: identity documents to the owner, boat documents to a boat and captain licenses to a captain (`documents_subject_valid`; composite foreign keys keep the boat or captain the owner's own). `listing_id` is set only for documents uploaded per listing before this migration. |
+| `documents.validation_status` | Adds `revoked` (approval withdrawn, a note is required) and `superseded` (replaced by a newer approved version). At most one version per document is waiting for review and one is approved (`documents_one_pending_key`, `documents_one_approved_key`); uploads add versions and never overwrite an approved one. |
+| `trip_listings.boat_id`, `captain_id` | The boat and captain of the trip; composite foreign keys keep them the listing owner's own. |
+| `trip_listings.status` | `draft`, `published`, `archived` or `suspended` (an administrator's moderation, with `moderation_note`). `published_at` records publication. |
+| `review_events` | One history for owners, boats, documents and listings: `owner_id` always, `boat_id`, `document_id` or `listing_id` as applicable; decisions `approved`, `rejected`, `revoked`, `suspended` and `restored`. |
+
+A listing can be published and booked only while its owner is verified and not suspended, its boat is approved, has an approved and unexpired license and registration and is not suspended or archived, its capacity fits the boat, its captain's license is approved and unexpired, a registered marina is chosen and its description, booking type and schedule are set. The rule is SQL in `backend/app/eligibility.py`, shared by publishing, public search, availability and booking; it is not stored, so it cannot disagree with the documents.
+
+**Existing data.** Approved listings became `published`; listings waiting for review or rejected became `draft`, so nothing is published without its owner. Their earlier decisions were kept in `review_events` (a missing history row is added from the listing) before the listing review columns were dropped; `submitted_at` is kept as history. Each owner's latest identity document with a file became their account document with its review state, because it shows the same person whichever listing it was uploaded for. Boat and captain documents stay with their listing, because nothing recorded says which boat or captain they describe; no boats or captains are created and nothing is marked verified without an approved document. Existing listings therefore stay hidden from customers until their owners register a verified boat and captain and publish them again. Bookings, passengers and payments are not changed.
+
+## Single listing text and amenities (migration 0011, Issue #11)
+
+Owners write each listing text once, in Arabic, English or both, and customers see it as written in either app language.
+
+| Table / column | Purpose |
+|---|---|
+| `listing_text_archive` | The English titles and descriptions entered before this migration, one row per listing that had any, kept as written (`listing_text_archive_not_empty`). They are history only: no query reads them and they are never merged into the main text. Deleting a listing deletes its row. |
+| `trip_listings.amenities` | What the operator says is available on board: a list of `meals`, `drinks`, `snacks`, `fishing_equipment`, `snorkeling_equipment`, `shaded_seating`, `toilet` and `audio_system` (`trip_listings_amenities_valid`), empty by default. It describes the trip and never changes the price. |
+
+**Existing data.** The migration copies every non-empty `title_en` or `description_en` into `listing_text_archive` before dropping the two columns; `title` and `description` are unchanged. Existing listings start with no amenities. Bookings are not changed.
+
 ## Accounts and roles (Issue #5)
 
 No migration was needed. Each Firebase account maps to one `users` row through the unique `firebase_uid`; the email comes from the verified Firebase token. `users.role` decides access. A boat owner also has a `boat_owners` row (business name), and an administrator an `administrators` row; the composite foreign keys keep these consistent with `users.role`. No passwords are stored.
 
-A boat owner counts as a *verified operator* once an administrator has approved at least one of their listings (`trip_listings.status = 'approved'`), following the CPIT498 document review workflow. The administrator role is only granted with `python -m app.grant_admin` (see [backend/README.md](../backend/README.md#authentication-and-roles)).
+A boat owner counts as a *verified operator* while an administrator-approved identity document of theirs is valid (migration 0010); approved listings no longer decide it. The administrator role is only granted with `python -m app.grant_admin` (see [backend/README.md](../backend/README.md#authentication-and-roles)).
 
 ## Entities and relationships
 
 | ERD entity | Table | Relationships |
 |---|---|---|
 | USER | `users` | Parent of every role table and of bookings, passenger submissions, reviews and notifications |
-| BOAT_OWNER | `boat_owners` | One per `users` row with role `boat_owner`; owns many `trip_listings` |
-| ADMINISTRATOR | `administrators` | One per `users` row with role `administrator`; reviews many `documents` and `trip_listings`, recorded in `review_events` |
-| TRIP_LISTING | `trip_listings` | Belongs to one boat owner; has many `documents` and `bookings` |
+| BOAT_OWNER | `boat_owners` | One per `users` row with role `boat_owner`; owns many `trip_listings`, `boats`, `captains` and `documents` |
+| ADMINISTRATOR | `administrators` | One per `users` row with role `administrator`; reviews `documents` and `boats` and moderates `trip_listings`, recorded in `review_events` |
+| TRIP_LISTING | `trip_listings` | Belongs to one boat owner; uses one of the owner's `boats` and `captains`; has many `bookings` |
 | BOOKING | `bookings` | Made by one user for one listing; has passengers, weather checks, one mock payment and reviews |
 | PASSENGER_INFO | `passenger_info` | Belongs to one booking; records which user submitted it |
-| DOCUMENT | `documents` | Belongs to one listing; optionally reviewed by one administrator |
+| DOCUMENT | `documents` | Belongs to one owner, and to one of their boats or captains when it is a boat or captain document (before migration 0010: to one listing); optionally reviewed by one administrator |
 | WEATHER_RECOMMENDATION | `weather_recommendations` | Belongs to one booking |
 | PAYMENT_PROTECTION | `payment_protections` | At most one per booking |
 | RATING_REVIEW | `rating_reviews` | Written by one user about one booking; one review per user per booking |
@@ -155,7 +185,7 @@ All primary keys are `bigint` identity columns. Every foreign key column is inde
 |---|---|
 | Seats on a departure never exceed listing capacity | `bookings_enforce_capacity` trigger |
 | A full charter is exclusive for its departure, in both directions | `bookings_enforce_capacity` trigger |
-| New bookings only for `approved` listings | `bookings_enforce_capacity` trigger (on insert) |
+| New bookings only for `published` listings (verification requirements are checked by the booking API in the same transaction) | `bookings_enforce_capacity` trigger (on insert) |
 | Concurrent bookings cannot oversell | The trigger locks the listing row (`FOR NO KEY UPDATE`), so bookings for the same listing are checked one at a time; covered by a two-session test |
 | Re-activating a cancelled booking re-checks capacity | Trigger also runs on status, seat, departure, type and listing updates |
 | A new booking uses the listing's booking type (when the listing has one) | `bookings_enforce_capacity` trigger (on insert, migration 0006) |

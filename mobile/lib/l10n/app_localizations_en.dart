@@ -346,23 +346,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get operatorVerified =>
-      'Verified operator: an administrator has approved at least one of your listings.';
+      'Verified owner: MarineGo checked your national ID.';
 
   @override
   String get operatorNotVerified =>
-      'Not verified yet: your trips appear to customers only after an administrator approves their documents.';
-
-  @override
-  String get listingsApproved => 'Approved';
-
-  @override
-  String get listingsPendingReview => 'Pending review';
+      'Not verified yet: open My Verification and upload your national ID before publishing trips.';
 
   @override
   String get listingsDraft => 'Drafts';
-
-  @override
-  String get listingsRejected => 'Rejected';
 
   @override
   String get listingsArchived => 'Archived';
@@ -384,12 +375,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAdministrators => 'Administrators';
-
-  @override
-  String get adminListingsPending => 'Listings awaiting review';
-
-  @override
-  String get adminDocumentsPending => 'Documents awaiting review';
 
   @override
   String get customerAreaHint => 'Your trips are listed under My bookings.';
@@ -513,32 +498,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusDraft => 'Draft';
 
   @override
-  String get statusPendingReview => 'Pending review';
-
-  @override
-  String get statusApproved => 'Approved';
-
-  @override
-  String get statusRejected => 'Rejected';
-
-  @override
   String get statusArchived => 'Archived';
 
   @override
   String get statusDraftHint =>
-      'Only you can see this draft. Submit it for review when it is ready.';
+      'Only you can see this draft. Publish it when it is ready.';
 
   @override
-  String get statusPendingReviewHint =>
-      'A MarineGo administrator will review this listing. Customers cannot see it yet. Withdraw it if you need to make changes.';
+  String get statusPublished => 'Published';
 
   @override
-  String get statusApprovedHint =>
-      'Approved by a MarineGo administrator and visible to customers. Approved listings cannot be edited; archive it to remove it from the app.';
+  String get statusSuspended => 'Suspended';
 
   @override
-  String get statusRejectedHint =>
-      'An administrator did not approve this listing. Update it, then submit it again.';
+  String get statusPublishedHint => 'Customers can see and book this trip.';
+
+  @override
+  String get statusSuspendedHint =>
+      'MarineGo suspended this trip. Customers cannot see or book it; existing bookings are kept.';
+
+  @override
+  String get listingsPublished => 'Published';
+
+  @override
+  String get listingsSuspended => 'Suspended';
 
   @override
   String get statusArchivedHint =>
@@ -549,7 +532,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get listingIncompleteNotice =>
-      'This listing is missing details customers need. Edit it before submitting it for review.';
+      'Before publishing, complete the details and choose a verified boat and captain. Your account must be verified too.';
+
+  @override
+  String get listingHiddenNotice =>
+      'Customers cannot see or book this trip until your account, boat and captain are verified again. Existing bookings are kept.';
 
   @override
   String get showcaseReadOnly =>
@@ -559,9 +546,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String lastUpdated(String date) {
     return 'Last updated $date';
   }
-
-  @override
-  String get englishVersion => 'English version';
 
   @override
   String get boatDetailsTitle => 'About the boat';
@@ -620,9 +604,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listingTitleLabel => 'Trip title';
 
   @override
-  String get titleEnLabel => 'English title (optional)';
-
-  @override
   String get tripTypeLabel => 'Trip type';
 
   @override
@@ -631,9 +612,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get descriptionHelper =>
       'What customers will do and what is included.';
-
-  @override
-  String get descriptionEnLabel => 'English description (optional)';
 
   @override
   String get bookingTypeLabel => 'How the trip is sold';
@@ -706,10 +684,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionEdit => 'Edit';
 
   @override
-  String get actionSubmit => 'Submit for review';
+  String get actionPublish => 'Publish';
 
   @override
-  String get actionWithdraw => 'Withdraw from review';
+  String get actionUnpublish => 'Unpublish';
 
   @override
   String get actionArchive => 'Archive';
@@ -724,11 +702,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancel => 'Cancel';
 
   @override
-  String get confirmSubmitTitle => 'Submit for review?';
+  String get confirmPublishTitle => 'Publish this trip?';
 
   @override
-  String get confirmSubmitBody =>
-      'A MarineGo administrator will review the listing. You cannot edit it during the review unless you withdraw it.';
+  String get confirmPublishBody =>
+      'Customers can see and book it right away. It stays bookable while your account, boat and captain remain verified.';
 
   @override
   String get confirmArchiveTitle => 'Archive this listing?';
@@ -745,10 +723,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The draft will be deleted permanently. This cannot be undone.';
 
   @override
-  String get listingSubmitted => 'Listing submitted for review.';
+  String get listingPublished => 'Trip published.';
 
   @override
-  String get listingWithdrawn => 'Listing moved back to drafts.';
+  String get listingUnpublished => 'Trip moved back to drafts.';
 
   @override
   String get listingArchived => 'Listing archived.';
@@ -814,28 +792,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get listSeparator => ', ';
-
-  @override
-  String get documentsTitle => 'Documents';
-
-  @override
-  String get documentsReviewNote =>
-      'MarineGo administrators review these documents manually. This is not an official government verification.';
-
-  @override
-  String documentsFormatsHint(int maxMb) {
-    return 'PDF, JPEG or PNG files up to $maxMb MB. All four documents are needed before submitting for review.';
-  }
-
-  @override
-  String get documentsLockedNotice =>
-      'Documents can only be changed while the listing is a draft or rejected. Withdraw it from review, or restore it as a draft, to change them.';
-
-  @override
-  String get documentsLoadFailed => 'Could not load the documents.';
-
-  @override
   String get documentOwnerId => 'Owner ID (national ID or Iqama)';
 
   @override
@@ -863,34 +819,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get documentNotUploaded => 'Not uploaded';
 
   @override
-  String get documentUpload => 'Upload';
-
-  @override
-  String get documentReplace => 'Replace';
-
-  @override
   String get documentView => 'View';
 
   @override
   String get documentDownload => 'Download';
-
-  @override
-  String get documentDelete => 'Delete';
-
-  @override
-  String get documentExpiryLabel => 'Expiry date on the document (optional)';
-
-  @override
-  String get documentChooseExpiry => 'Choose date';
-
-  @override
-  String get documentReplaceNote =>
-      'The new file replaces the current one and will be reviewed again.';
-
-  @override
-  String documentExpires(String date) {
-    return 'Expires $date';
-  }
 
   @override
   String documentUploadedOn(String date) {
@@ -898,30 +830,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get documentUploaded => 'Document uploaded.';
-
-  @override
-  String get documentReplaced =>
-      'Document replaced. It will be reviewed again.';
-
-  @override
-  String get documentDeleted => 'Document deleted.';
-
-  @override
   String get documentSaved => 'Document saved.';
-
-  @override
-  String get confirmDocumentDeleteTitle => 'Delete this document?';
-
-  @override
-  String confirmDocumentDeleteBody(String type) {
-    return 'The uploaded file for \"$type\" will be deleted permanently.';
-  }
-
-  @override
-  String missingDocumentsNotice(String documents) {
-    return 'Upload these documents before submitting for review: $documents.';
-  }
 
   @override
   String get documentErrorEmpty => 'The file is empty.';
@@ -966,12 +875,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get rejectionReasonTitle => 'Reason given by the administrator';
-
-  @override
-  String previousReviewFeedback(String date) {
-    return 'Feedback from the review on $date';
-  }
+  String get moderationNoteTitle => 'Suspended by MarineGo';
 
   @override
   String get adminOnlyTitle => 'This page is for administrators';
@@ -1018,47 +922,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pendingLoadFailed => 'Could not load the waiting requests.';
 
   @override
-  String get chartTitle => 'Listings by status';
-
-  @override
-  String get chartHint =>
-      'Select a status to filter the review queue. Select it again to show all.';
-
-  @override
-  String get chartTotal => 'Total listings';
-
-  @override
-  String get chartEmpty => 'No listings have been submitted yet.';
-
-  @override
-  String chartPercent(int value) {
-    return '$value%';
-  }
-
-  @override
-  String get chartShowAll => 'Show all';
-
-  @override
-  String chartSemantics(int pending, int approved, int rejected, int total) {
-    return 'Listings by status: $pending awaiting review, $approved published, $rejected rejected, out of $total.';
-  }
-
-  @override
-  String get metricOwnersHint => 'Registered boat owner accounts';
-
-  @override
-  String get metricCustomersHint => 'Registered customer accounts';
-
-  @override
-  String get filtersTitle => 'Filter requests';
-
-  @override
-  String get overviewTitle => 'Overview';
-
-  @override
-  String get overviewHint => 'Select a number to filter the queue.';
-
-  @override
   String get summaryLoadFailed => 'Could not load the overview.';
 
   @override
@@ -1067,58 +930,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminCountPending => 'Requests awaiting review';
-
-  @override
-  String get adminCountApproved => 'Published listings';
-
-  @override
-  String get adminCountRejected => 'Rejected listings';
-
-  @override
-  String get adminCountDocuments => 'Documents awaiting a decision';
-
-  @override
-  String get metricDocumentsHint =>
-      'Uploaded by owners and not yet approved or rejected';
-
-  @override
-  String get metricApprovedHint => 'Approved and visible to customers';
-
-  @override
-  String get metricRejectedHint => 'Returned to owners for changes';
-
-  @override
-  String get reviewQueueTitle => 'Review queue';
-
-  @override
-  String queueResultCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count requests',
-      one: '1 request',
-      zero: 'No requests',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get filterListingStatus => 'Request status';
-
-  @override
-  String get filterDocuments => 'Documents';
-
-  @override
-  String get filterAwaitingReview => 'Awaiting a decision';
-
-  @override
-  String get filterRejectedDocuments => 'Rejected';
-
-  @override
-  String get filterIncomplete => 'Missing';
-
-  @override
-  String get filterAllApproved => 'All approved';
 
   @override
   String get loadingQueue => 'Loading requests…';
@@ -1134,46 +945,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queueEmptyHint => 'Try another status or show all requests.';
 
   @override
-  String get queueAllCaughtUp => 'You\'re all caught up';
-
-  @override
-  String get queueAllCaughtUpHint =>
-      'New requests appear here as soon as owners submit them.';
-
-  @override
-  String get reviewRequest => 'Review request';
-
-  @override
-  String get viewRequest => 'View details';
-
-  @override
-  String queueDocsApproved(int approved, int total) {
-    return 'Documents approved: $approved of $total';
-  }
-
-  @override
-  String queueDocsPending(int count) {
-    return '$count awaiting';
-  }
-
-  @override
-  String queueDocsRejected(int count) {
-    return '$count rejected';
-  }
-
-  @override
-  String queueDocsMissing(int count) {
-    return '$count missing';
-  }
-
-  @override
   String submittedOn(String date) {
     return 'Submitted $date';
-  }
-
-  @override
-  String reviewedOn(String date) {
-    return 'Reviewed $date';
   }
 
   @override
@@ -1183,9 +956,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reviewLoadFailed => 'Could not load this request';
 
   @override
-  String get operatorTitle => 'Operator';
-
-  @override
   String get ownerNameLabel => 'Owner';
 
   @override
@@ -1193,13 +963,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripDetailsTitle => 'Trip details';
-
-  @override
-  String get requiredDocumentsTitle => 'Required documents';
-
-  @override
-  String get requiredDocumentsHint =>
-      'Open each document and check it, then approve it or reject it with a reason.';
 
   @override
   String get adminDocPending => 'Awaiting review';
@@ -1284,9 +1047,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get optionalNoteLabel => 'Note for the owner (optional)';
-
-  @override
   String rejectDocumentTitle(String document) {
     return 'Reject $document';
   }
@@ -1310,73 +1070,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Document rejected. The owner will see your note.';
 
   @override
-  String get decisionTitle => 'Final decision';
-
-  @override
-  String get decisionReady =>
-      'All documents are approved. You can approve and publish this listing.';
-
-  @override
-  String get decisionBlockedTitle => 'Before you can approve';
-
-  @override
-  String get approveListing => 'Approve and publish';
-
-  @override
-  String get rejectListing => 'Reject request';
-
-  @override
-  String get confirmApproveListingTitle => 'Approve and publish this listing?';
-
-  @override
-  String get confirmApproveListingBody =>
-      'Customers will see it in the app. All required documents are administratively approved.';
-
-  @override
-  String get rejectListingTitle => 'Reject this request';
-
-  @override
-  String get rejectionReasonLabel => 'Reason shown to the owner';
-
-  @override
-  String get listingApprovedMessage =>
-      'Request approved. The trip is now published.';
-
-  @override
-  String get listingRejectedMessage =>
-      'Request rejected. The owner can update it and submit it again.';
-
-  @override
-  String get blockerNotPending =>
-      'Only requests waiting for review can be decided.';
-
-  @override
-  String get blockerDocumentsMissing =>
-      'Some required documents have not been uploaded.';
-
-  @override
-  String get blockerDocumentsNotApproved => 'Approve every document first.';
-
-  @override
-  String get blockerDocumentsFailedChecks =>
-      'Some documents failed the file or date checks.';
-
-  @override
-  String get lastReviewTitle => 'Latest decision';
-
-  @override
   String get historyTitle => 'Review history';
 
   @override
   String get historyEmpty => 'No decisions have been made yet.';
-
-  @override
-  String get historyWholeListing => 'Whole listing';
-
-  @override
-  String historyUpload(String document, String date) {
-    return '$document (upload of $date)';
-  }
 
   @override
   String get decisionApproved => 'Approved';
@@ -1904,4 +1601,605 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get detailsIncomplete => 'Details incomplete';
+
+  @override
+  String get actionRevoke => 'Revoke';
+
+  @override
+  String get actionSuspend => 'Suspend';
+
+  @override
+  String get addBoat => 'Add boat';
+
+  @override
+  String get addCaptain => 'Add captain';
+
+  @override
+  String get adminSectionOverview => 'Overview';
+
+  @override
+  String get adminSectionRequests => 'Verification requests';
+
+  @override
+  String get adminSectionOwners => 'Boat owners';
+
+  @override
+  String get adminSectionBoats => 'Registered boats';
+
+  @override
+  String get adminSectionTrips => 'Trips management';
+
+  @override
+  String get alreadySuspended =>
+      'It is already suspended with another reason. Restore it first.';
+
+  @override
+  String get amenitiesHelper =>
+      'Choose what is available on board. Customers see this list; it does not change the price.';
+
+  @override
+  String get amenitiesPriceNote =>
+      'Available on board as described by the operator. Not a list of extras included in the price.';
+
+  @override
+  String get amenitiesTitle => 'On board';
+
+  @override
+  String get amenityMeals => 'Meals';
+
+  @override
+  String get amenityDrinks => 'Drinks';
+
+  @override
+  String get amenitySnacks => 'Snacks';
+
+  @override
+  String get amenityFishingEquipment => 'Fishing equipment';
+
+  @override
+  String get amenitySnorkelingEquipment => 'Snorkeling equipment';
+
+  @override
+  String get amenityShadedSeating => 'Shaded seating';
+
+  @override
+  String get amenityToilet => 'Toilet';
+
+  @override
+  String get amenityAudioSystem => 'Audio system';
+
+  @override
+  String get anotherCaptain => 'Another captain';
+
+  @override
+  String get archiveFleetBody =>
+      'It is hidden from your lists and cannot be chosen for new trips. Its documents and history are kept.';
+
+  @override
+  String get archivedMessage => 'Archived.';
+
+  @override
+  String get blockerOwnerNotVerified => 'Your identity is not verified yet.';
+
+  @override
+  String get blockerOwnerSuspended => 'Your account is suspended by MarineGo.';
+
+  @override
+  String get blockerBoatMissing => 'Choose a boat for this trip.';
+
+  @override
+  String get blockerBoatNotVerified => 'The chosen boat is not verified yet.';
+
+  @override
+  String get blockerCapacityExceedsBoat =>
+      'The trip capacity is higher than the boat\'s capacity.';
+
+  @override
+  String get blockerCaptainMissing => 'Choose a captain for this trip.';
+
+  @override
+  String get blockerCaptainNotVerified =>
+      'The chosen captain\'s license is not verified yet.';
+
+  @override
+  String get blockerMarinaMissing => 'Choose a marina.';
+
+  @override
+  String get blockerDetailsIncomplete => 'Some trip details are missing.';
+
+  @override
+  String get blockersTitle => 'Before this trip can be published';
+
+  @override
+  String get boatAddedMessage =>
+      'Boat added. Upload its license and registration.';
+
+  @override
+  String get boatApprovedMessage => 'Boat details approved.';
+
+  @override
+  String get boatRejectedMessage => 'Boat details rejected.';
+
+  @override
+  String get boatSavedMessage => 'Boat saved.';
+
+  @override
+  String get boatDetailsWaiting =>
+      'The boat\'s name, registration number or capacity waits for your decision.';
+
+  @override
+  String get boatDetailsWaitingOwner =>
+      'The boat\'s details are waiting for MarineGo review.';
+
+  @override
+  String get boatEditReviewHint =>
+      'Changing the name, registration number or capacity sends the boat back to review.';
+
+  @override
+  String get boatLabel => 'Boat';
+
+  @override
+  String get boatNameLabel => 'Boat name';
+
+  @override
+  String get boatsEmpty => 'No registered boats';
+
+  @override
+  String get boatsTitle => 'Boats';
+
+  @override
+  String get captainAddedMessage =>
+      'Captain added. Upload the captain\'s license.';
+
+  @override
+  String get captainLabel => 'Captain';
+
+  @override
+  String get captainLicenseHint =>
+      'A trip can be published once the captain\'s license is verified.';
+
+  @override
+  String get captainsTitle => 'Captains';
+
+  @override
+  String get chooseDate => 'Choose date';
+
+  @override
+  String get clearDate => 'Clear date';
+
+  @override
+  String get confirmBoatApproveTitle => 'Approve boat details?';
+
+  @override
+  String get confirmRestoreBody =>
+      'It will be active again. Trips become visible only when all their requirements are met.';
+
+  @override
+  String get decisionRevoked => 'Revoked';
+
+  @override
+  String get decisionSuspended => 'Suspended';
+
+  @override
+  String get decisionRestored => 'Restored';
+
+  @override
+  String get documentRenewal => 'Renewal';
+
+  @override
+  String get documentRevokedMessage => 'Approval revoked.';
+
+  @override
+  String get documentSentForReview => 'Uploaded. MarineGo will review it.';
+
+  @override
+  String get documentStatusRevoked => 'Approval revoked';
+
+  @override
+  String get documentStatusSuperseded => 'Replaced by a newer version';
+
+  @override
+  String get documentUpload => 'Upload';
+
+  @override
+  String get documentWithdrawnMessage => 'Upload withdrawn.';
+
+  @override
+  String get editBoat => 'Edit boat';
+
+  @override
+  String get errorRegistrationInvalid =>
+      'Use 3 to 50 letters, digits, spaces, \'-\' or \'/\'.';
+
+  @override
+  String get expiryDateOptional => 'Expiry date on the document (optional)';
+
+  @override
+  String get fleetDuplicate => 'You already registered this.';
+
+  @override
+  String get fleetInUse =>
+      'A published trip uses it. Unpublish or archive that trip first.';
+
+  @override
+  String get fleetLoadFailed => 'Your boats and captains could not be loaded.';
+
+  @override
+  String get fleetNotFound =>
+      'This boat or captain no longer exists. Reload the page.';
+
+  @override
+  String get historyOwner => 'Owner account';
+
+  @override
+  String get iAmTheCaptain => 'I am the captain';
+
+  @override
+  String get identityTitle => 'National ID';
+
+  @override
+  String get legacyDocumentsTitle => 'Earlier documents';
+
+  @override
+  String get legacyDocumentsHint =>
+      'Uploaded for this trip before owner verification existed. Kept for history only.';
+
+  @override
+  String get listingSuspendedMessage =>
+      'Trip suspended. Customers can no longer see or book it.';
+
+  @override
+  String get listingRestoredMessage => 'Trip restored and published again.';
+
+  @override
+  String get loadingVerification => 'Loading your verification…';
+
+  @override
+  String get metricVerifiedOwners => 'Verified owners';
+
+  @override
+  String get metricSuspendedOwners => 'Suspended owners';
+
+  @override
+  String get metricRegisteredBoats => 'Registered boats';
+
+  @override
+  String get metricBoatsAwaiting => 'Boats awaiting approval';
+
+  @override
+  String get metricPublishedTrips => 'Published trips';
+
+  @override
+  String get metricSuspendedTrips => 'Suspended trips';
+
+  @override
+  String get moderationNotPublished => 'Only published trips can be suspended.';
+
+  @override
+  String get moderationPanelTitle => 'Moderation';
+
+  @override
+  String get moderationTitle => 'Trip moderation';
+
+  @override
+  String get noAmenities => 'None selected';
+
+  @override
+  String get noBoatsYet => 'No boats yet.';
+
+  @override
+  String get noCaptainsYet => 'No captains yet.';
+
+  @override
+  String get noDocumentYet => 'No document uploaded yet.';
+
+  @override
+  String get notChosen => 'Not chosen';
+
+  @override
+  String get openOwner => 'Open owner';
+
+  @override
+  String get openVerification => 'My Verification';
+
+  @override
+  String get ownerReviewTitle => 'Boat owner';
+
+  @override
+  String get ownerStatusUnverifiedHint =>
+      'Upload your national ID to start. MarineGo checks it by hand.';
+
+  @override
+  String get ownerStatusPendingHint =>
+      'Your national ID is waiting for MarineGo review.';
+
+  @override
+  String get ownerStatusVerifiedHint =>
+      'Your identity is verified by MarineGo. This is MarineGo\'s own check, not a government certification.';
+
+  @override
+  String get ownerStatusExpiredHint =>
+      'Your national ID has expired. Upload a renewed one.';
+
+  @override
+  String get ownerStatusRejectedHint =>
+      'Your national ID was not accepted. See the reason below and upload a new one.';
+
+  @override
+  String get ownerStatusSuspendedHint =>
+      'MarineGo suspended your account. Your trips cannot be booked.';
+
+  @override
+  String get ownersEmpty => 'No boat owners';
+
+  @override
+  String get publishBlockedNotice =>
+      'The trip was saved as a draft but cannot be published yet. See what is missing below.';
+
+  @override
+  String get publishHint =>
+      'Publishing makes the trip visible and bookable right away. MarineGo may suspend trips that break the rules.';
+
+  @override
+  String get publishListing => 'Publish';
+
+  @override
+  String get registerFleetAction => 'Register boats and captains';
+
+  @override
+  String get registrationNumberLabel => 'Registration number';
+
+  @override
+  String get renewDocument => 'Upload a renewed version';
+
+  @override
+  String get renewalWaitingHint =>
+      'A renewal is waiting for review. The approved version stays valid meanwhile.';
+
+  @override
+  String get replaceWaitingDocument => 'Replace the waiting file';
+
+  @override
+  String get requestOwnerIdentity => 'National ID';
+
+  @override
+  String get requestCaptainLicense => 'Captain license';
+
+  @override
+  String get requestBoat => 'Boat details';
+
+  @override
+  String get requestBoatDocument => 'Boat document';
+
+  @override
+  String get requestsEmpty => 'No verification requests';
+
+  @override
+  String get requestsEmptyHint =>
+      'New uploads and boat registrations will appear here.';
+
+  @override
+  String get restoreBlocked =>
+      'The trip cannot be restored until its owner, boat and captain are verified again.';
+
+  @override
+  String get restoreBoat => 'Restore boat';
+
+  @override
+  String get restoreListing => 'Restore trip';
+
+  @override
+  String get restoreListingTitle => 'Restore this trip?';
+
+  @override
+  String get restoreListingBody =>
+      'It will be published again and customers can book it.';
+
+  @override
+  String get restoreOwner => 'Restore owner';
+
+  @override
+  String get restoredMessage => 'Restored.';
+
+  @override
+  String get reviewChecksFailed =>
+      'The file does not pass the file and date checks, so it cannot be approved.';
+
+  @override
+  String get revokeDialogHint =>
+      'The owner sees this reason. Trips that depend on this document stop being bookable.';
+
+  @override
+  String get saveAction => 'Save';
+
+  @override
+  String get scheduleLabel => 'Schedule';
+
+  @override
+  String get singleLanguageHelper =>
+      'Write in Arabic, English or both; customers see it as written.';
+
+  @override
+  String get suspendBoat => 'Suspend boat';
+
+  @override
+  String get suspendDialogHint =>
+      'The owner sees this reason. Nothing is deleted; you can restore later.';
+
+  @override
+  String get suspendListing => 'Suspend trip';
+
+  @override
+  String get suspendListingTitle => 'Suspend this trip?';
+
+  @override
+  String get suspendListingHint =>
+      'Customers can no longer see or book it. Existing bookings are kept. The owner sees this reason.';
+
+  @override
+  String get suspendOwner => 'Suspend owner';
+
+  @override
+  String get suspendedMessage => 'Suspended.';
+
+  @override
+  String get suspensionReasonLabel => 'Reason for suspension';
+
+  @override
+  String get tabTripDetails => 'Trip details';
+
+  @override
+  String get tabAmenities => 'Amenities';
+
+  @override
+  String get tabReviewPublish => 'Review and publish';
+
+  @override
+  String get tripsEmpty => 'No trips';
+
+  @override
+  String get uploadReviewHint =>
+      'MarineGo reviews every upload by hand. An approved version stays valid until the new one is approved.';
+
+  @override
+  String get verificationCardHint =>
+      'Verify your identity, boats and captains to publish trips.';
+
+  @override
+  String get verificationLoadFailed => 'Your verification could not be loaded.';
+
+  @override
+  String get verificationRequirements =>
+      'To publish a trip you need a verified national ID, a verified boat (license and registration) and a captain with a verified license.';
+
+  @override
+  String get verificationTitle => 'My Verification';
+
+  @override
+  String get verificationUnverified => 'Not verified';
+
+  @override
+  String get verificationPending => 'Pending review';
+
+  @override
+  String get verificationVerified => 'Verified';
+
+  @override
+  String get verificationExpired => 'Expired';
+
+  @override
+  String get verificationRejected => 'Rejected';
+
+  @override
+  String get verificationSuspended => 'Suspended';
+
+  @override
+  String get verificationIncomplete => 'Incomplete';
+
+  @override
+  String get withdrawDocument => 'Withdraw';
+
+  @override
+  String get withdrawDocumentTitle => 'Withdraw this upload?';
+
+  @override
+  String get withdrawDocumentBody =>
+      'The file waiting for review is removed. An approved version stays valid.';
+
+  @override
+  String amenitiesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected',
+      one: '1 selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveBoatTitle(String name) {
+    return 'Archive $name?';
+  }
+
+  @override
+  String archiveCaptainTitle(String name) {
+    return 'Archive $name?';
+  }
+
+  @override
+  String captainIsOwner(String name) {
+    return '$name (you)';
+  }
+
+  @override
+  String confirmBoatApproveBody(String name) {
+    return 'Approve the name, registration number and capacity of $name? The boat is verified once its license and registration are approved too.';
+  }
+
+  @override
+  String confirmRestoreTitle(String name) {
+    return 'Restore $name?';
+  }
+
+  @override
+  String documentExpiresOn(String date) {
+    return 'Expires $date';
+  }
+
+  @override
+  String historyBoat(String name) {
+    return 'Boat $name';
+  }
+
+  @override
+  String historyListing(int id) {
+    return 'Trip #$id';
+  }
+
+  @override
+  String ownerCounts(int boats, int captains, int trips) {
+    return 'Boats: $boats · Captains: $captains · Published trips: $trips';
+  }
+
+  @override
+  String publishedOn(String date) {
+    return 'Published $date';
+  }
+
+  @override
+  String rejectBoatTitle(String name) {
+    return 'Reject the details of $name?';
+  }
+
+  @override
+  String revokeDocumentTitle(String document) {
+    return 'Revoke approval of $document?';
+  }
+
+  @override
+  String suspendTitle(String name) {
+    return 'Suspend $name?';
+  }
+
+  @override
+  String suspensionNote(String note) {
+    return 'Suspended: $note';
+  }
+
+  @override
+  String verificationStatusLine(String status) {
+    return 'Verification: $status';
+  }
+
+  @override
+  String waitingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count waiting',
+      one: '1 waiting',
+    );
+    return '$_temp0';
+  }
 }

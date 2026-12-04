@@ -350,24 +350,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get ownerAreaTitle => 'منطقة مالك القارب';
 
   @override
-  String get operatorVerified =>
-      'مشغّل موثّق: اعتمد المشرف رحلة واحدة على الأقل من رحلاتك.';
+  String get operatorVerified => 'مالك موثّق: تحققت MarineGo من هويتك الوطنية.';
 
   @override
   String get operatorNotVerified =>
-      'غير موثّق بعد: تظهر رحلاتك للعملاء فقط بعد اعتماد المشرف لوثائقها.';
-
-  @override
-  String get listingsApproved => 'معتمدة';
-
-  @override
-  String get listingsPendingReview => 'قيد المراجعة';
+      'غير موثّق بعد: افتح «توثيقي» وارفع هويتك الوطنية قبل نشر الرحلات.';
 
   @override
   String get listingsDraft => 'مسودات';
-
-  @override
-  String get listingsRejected => 'مرفوضة';
 
   @override
   String get listingsArchived => 'مؤرشفة';
@@ -389,12 +379,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adminAdministrators => 'المشرفون';
-
-  @override
-  String get adminListingsPending => 'رحلات بانتظار المراجعة';
-
-  @override
-  String get adminDocumentsPending => 'وثائق بانتظار المراجعة';
 
   @override
   String get customerAreaHint => 'تجد رحلاتك في صفحة حجوزاتي.';
@@ -520,32 +504,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get statusDraft => 'مسودة';
 
   @override
-  String get statusPendingReview => 'قيد المراجعة';
-
-  @override
-  String get statusApproved => 'معتمد';
-
-  @override
-  String get statusRejected => 'مرفوض';
-
-  @override
   String get statusArchived => 'مؤرشف';
 
   @override
   String get statusDraftHint =>
-      'هذه المسودة مرئية لك فقط. أرسلها للمراجعة عندما تكون جاهزة.';
+      'هذه المسودة مرئية لك فقط. انشرها عندما تكون جاهزة.';
 
   @override
-  String get statusPendingReviewHint =>
-      'سيراجع أحد مشرفي MarineGo هذا الإعلان، ولا يراه العملاء بعد. اسحبه من المراجعة إذا احتجت إلى تعديله.';
+  String get statusPublished => 'منشورة';
 
   @override
-  String get statusApprovedHint =>
-      'اعتمده أحد مشرفي MarineGo وهو ظاهر للعملاء. لا يمكن تعديل الإعلانات المعتمدة؛ أرشفه لإزالته من التطبيق.';
+  String get statusSuspended => 'موقوفة';
 
   @override
-  String get statusRejectedHint =>
-      'لم يعتمد المشرف هذا الإعلان. عدّله ثم أرسله للمراجعة مرة أخرى.';
+  String get statusPublishedHint => 'يستطيع العملاء رؤية هذه الرحلة وحجزها.';
+
+  @override
+  String get statusSuspendedHint =>
+      'أوقفت MarineGo هذه الرحلة. لا يمكن للعملاء رؤيتها أو حجزها، وتبقى الحجوزات الحالية.';
+
+  @override
+  String get listingsPublished => 'منشورة';
+
+  @override
+  String get listingsSuspended => 'موقوفة';
 
   @override
   String get statusArchivedHint =>
@@ -556,7 +538,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get listingIncompleteNotice =>
-      'تنقص هذا الإعلان تفاصيل يحتاجها العملاء. عدّله قبل إرساله للمراجعة.';
+      'قبل النشر، أكمل التفاصيل واختر قاربًا وقبطانًا موثّقين. ويجب أن يكون حسابك موثّقًا أيضًا.';
+
+  @override
+  String get listingHiddenNotice =>
+      'لا يستطيع العملاء رؤية هذه الرحلة أو حجزها حتى يُوثَّق حسابك وقاربك وقبطانك من جديد. تبقى الحجوزات الحالية.';
 
   @override
   String get showcaseReadOnly =>
@@ -566,9 +552,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String lastUpdated(String date) {
     return 'آخر تحديث $date';
   }
-
-  @override
-  String get englishVersion => 'النسخة الإنجليزية';
 
   @override
   String get boatDetailsTitle => 'عن القارب';
@@ -627,9 +610,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get listingTitleLabel => 'عنوان الرحلة';
 
   @override
-  String get titleEnLabel => 'العنوان بالإنجليزية (اختياري)';
-
-  @override
   String get tripTypeLabel => 'نوع الرحلة';
 
   @override
@@ -637,9 +617,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get descriptionHelper => 'ماذا سيفعل العملاء وما الذي تشمله الرحلة.';
-
-  @override
-  String get descriptionEnLabel => 'الوصف بالإنجليزية (اختياري)';
 
   @override
   String get bookingTypeLabel => 'طريقة البيع';
@@ -712,10 +689,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get actionEdit => 'تعديل';
 
   @override
-  String get actionSubmit => 'إرسال للمراجعة';
+  String get actionPublish => 'نشر';
 
   @override
-  String get actionWithdraw => 'سحب من المراجعة';
+  String get actionUnpublish => 'إلغاء النشر';
 
   @override
   String get actionArchive => 'أرشفة';
@@ -730,11 +707,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cancel => 'إلغاء';
 
   @override
-  String get confirmSubmitTitle => 'إرسال الإعلان للمراجعة؟';
+  String get confirmPublishTitle => 'نشر هذه الرحلة؟';
 
   @override
-  String get confirmSubmitBody =>
-      'سيراجع أحد مشرفي MarineGo الإعلان. لا يمكنك تعديله أثناء المراجعة إلا إذا سحبته.';
+  String get confirmPublishBody =>
+      'يمكن للعملاء رؤيتها وحجزها فورًا. تبقى متاحة للحجز ما دام حسابك وقاربك وقبطانك موثّقين.';
 
   @override
   String get confirmArchiveTitle => 'أرشفة هذا الإعلان؟';
@@ -751,10 +728,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'ستُحذف المسودة نهائيًا ولا يمكن التراجع عن ذلك.';
 
   @override
-  String get listingSubmitted => 'أُرسل الإعلان للمراجعة.';
+  String get listingPublished => 'نُشرت الرحلة.';
 
   @override
-  String get listingWithdrawn => 'أُعيد الإعلان إلى المسودات.';
+  String get listingUnpublished => 'أُعيدت الرحلة إلى المسودات.';
 
   @override
   String get listingArchived => 'أُرشف الإعلان.';
@@ -819,28 +796,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get listSeparator => '، ';
-
-  @override
-  String get documentsTitle => 'المستندات';
-
-  @override
-  String get documentsReviewNote =>
-      'يراجع مشرفو MarineGo هذه المستندات يدويًا، وهذه ليست مراجعة حكومية رسمية.';
-
-  @override
-  String documentsFormatsHint(int maxMb) {
-    return 'ملفات PDF أو JPEG أو PNG بحجم $maxMb م.ب كحد أقصى. يجب رفع المستندات الأربعة قبل إرسال الإعلان للمراجعة.';
-  }
-
-  @override
-  String get documentsLockedNotice =>
-      'لا يمكن تغيير المستندات إلا عندما يكون الإعلان مسودة أو مرفوضًا. اسحبه من المراجعة، أو استعده كمسودة، لتغييرها.';
-
-  @override
-  String get documentsLoadFailed => 'تعذّر تحميل المستندات.';
-
-  @override
   String get documentOwnerId => 'هوية المالك (الهوية الوطنية أو الإقامة)';
 
   @override
@@ -868,35 +823,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get documentNotUploaded => 'لم يُرفع';
 
   @override
-  String get documentUpload => 'رفع';
-
-  @override
-  String get documentReplace => 'استبدال';
-
-  @override
   String get documentView => 'عرض';
 
   @override
   String get documentDownload => 'تنزيل';
-
-  @override
-  String get documentDelete => 'حذف';
-
-  @override
-  String get documentExpiryLabel =>
-      'تاريخ الانتهاء المكتوب على المستند (اختياري)';
-
-  @override
-  String get documentChooseExpiry => 'اختر التاريخ';
-
-  @override
-  String get documentReplaceNote =>
-      'سيحل الملف الجديد محل الملف الحالي وستتم مراجعته من جديد.';
-
-  @override
-  String documentExpires(String date) {
-    return 'ينتهي في $date';
-  }
 
   @override
   String documentUploadedOn(String date) {
@@ -904,29 +834,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get documentUploaded => 'رُفع المستند.';
-
-  @override
-  String get documentReplaced => 'استُبدل المستند، وستتم مراجعته من جديد.';
-
-  @override
-  String get documentDeleted => 'حُذف المستند.';
-
-  @override
   String get documentSaved => 'حُفظ المستند.';
-
-  @override
-  String get confirmDocumentDeleteTitle => 'حذف هذا المستند؟';
-
-  @override
-  String confirmDocumentDeleteBody(String type) {
-    return 'سيُحذف الملف المرفوع لـ «$type» نهائيًا.';
-  }
-
-  @override
-  String missingDocumentsNotice(String documents) {
-    return 'ارفع هذه المستندات قبل إرسال الإعلان للمراجعة: $documents.';
-  }
 
   @override
   String get documentErrorEmpty => 'الملف فارغ.';
@@ -970,12 +878,7 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get rejectionReasonTitle => 'السبب الذي ذكره المشرف';
-
-  @override
-  String previousReviewFeedback(String date) {
-    return 'ملاحظات المراجعة بتاريخ $date';
-  }
+  String get moderationNoteTitle => 'أوقفتها إدارة MarineGo';
 
   @override
   String get adminOnlyTitle => 'هذه الصفحة للمشرفين';
@@ -1021,47 +924,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get pendingLoadFailed => 'تعذّر تحميل الطلبات المنتظرة.';
 
   @override
-  String get chartTitle => 'الإعلانات حسب الحالة';
-
-  @override
-  String get chartHint =>
-      'اختر حالة لتصفية قائمة الطلبات، واخترها مرة أخرى لعرض الكل.';
-
-  @override
-  String get chartTotal => 'إجمالي الإعلانات';
-
-  @override
-  String get chartEmpty => 'لم تُرسل أي إعلانات بعد.';
-
-  @override
-  String chartPercent(int value) {
-    return '$value٪';
-  }
-
-  @override
-  String get chartShowAll => 'عرض الكل';
-
-  @override
-  String chartSemantics(int pending, int approved, int rejected, int total) {
-    return 'الإعلانات حسب الحالة: $pending بانتظار المراجعة، و$approved منشورة، و$rejected مرفوضة، من أصل $total.';
-  }
-
-  @override
-  String get metricOwnersHint => 'حسابات ملاك القوارب المسجّلة';
-
-  @override
-  String get metricCustomersHint => 'حسابات العملاء المسجّلة';
-
-  @override
-  String get filtersTitle => 'تصفية الطلبات';
-
-  @override
-  String get overviewTitle => 'نظرة عامة';
-
-  @override
-  String get overviewHint => 'اختر أي رقم لتصفية قائمة الطلبات.';
-
-  @override
   String get summaryLoadFailed => 'تعذّر تحميل النظرة العامة.';
 
   @override
@@ -1070,60 +932,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adminCountPending => 'طلبات بانتظار المراجعة';
-
-  @override
-  String get adminCountApproved => 'إعلانات منشورة';
-
-  @override
-  String get adminCountRejected => 'إعلانات مرفوضة';
-
-  @override
-  String get adminCountDocuments => 'مستندات بانتظار القرار';
-
-  @override
-  String get metricDocumentsHint => 'رفعها الملاك ولم تُعتمد أو تُرفض بعد';
-
-  @override
-  String get metricApprovedHint => 'معتمدة ويراها العملاء';
-
-  @override
-  String get metricRejectedHint => 'أُعيدت إلى الملاك للتعديل';
-
-  @override
-  String get reviewQueueTitle => 'قائمة الطلبات';
-
-  @override
-  String queueResultCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count طلب',
-      many: '$count طلبًا',
-      few: '$count طلبات',
-      two: 'طلبان',
-      one: 'طلب واحد',
-      zero: 'لا توجد طلبات',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get filterListingStatus => 'حالة الطلب';
-
-  @override
-  String get filterDocuments => 'المستندات';
-
-  @override
-  String get filterAwaitingReview => 'بانتظار القرار';
-
-  @override
-  String get filterRejectedDocuments => 'مرفوضة';
-
-  @override
-  String get filterIncomplete => 'ناقصة';
-
-  @override
-  String get filterAllApproved => 'مكتملة الاعتماد';
 
   @override
   String get loadingQueue => 'جارٍ تحميل الطلبات…';
@@ -1138,46 +946,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get queueEmptyHint => 'جرّب حالة أخرى أو اعرض جميع الطلبات.';
 
   @override
-  String get queueAllCaughtUp => 'لا توجد طلبات معلّقة';
-
-  @override
-  String get queueAllCaughtUpHint =>
-      'ستظهر هنا الطلبات الجديدة فور إرسالها من الملاك.';
-
-  @override
-  String get reviewRequest => 'مراجعة الطلب';
-
-  @override
-  String get viewRequest => 'عرض التفاصيل';
-
-  @override
-  String queueDocsApproved(int approved, int total) {
-    return 'المستندات المعتمدة: $approved من $total';
-  }
-
-  @override
-  String queueDocsPending(int count) {
-    return '$count بانتظار القرار';
-  }
-
-  @override
-  String queueDocsRejected(int count) {
-    return '$count مرفوضة';
-  }
-
-  @override
-  String queueDocsMissing(int count) {
-    return '$count ناقصة';
-  }
-
-  @override
   String submittedOn(String date) {
     return 'أُرسل في $date';
-  }
-
-  @override
-  String reviewedOn(String date) {
-    return 'رُوجع في $date';
   }
 
   @override
@@ -1187,9 +957,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reviewLoadFailed => 'تعذّر تحميل هذا الطلب';
 
   @override
-  String get operatorTitle => 'المشغّل';
-
-  @override
   String get ownerNameLabel => 'المالك';
 
   @override
@@ -1197,13 +964,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get tripDetailsTitle => 'تفاصيل الرحلة';
-
-  @override
-  String get requiredDocumentsTitle => 'المستندات المطلوبة';
-
-  @override
-  String get requiredDocumentsHint =>
-      'افتح كل مستند وتحقّق منه، ثم اعتمده أو ارفضه مع توضيح السبب.';
 
   @override
   String get adminDocPending => 'بانتظار المراجعة';
@@ -1287,9 +1047,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get optionalNoteLabel => 'ملاحظة للمالك (اختيارية)';
-
-  @override
   String rejectDocumentTitle(String document) {
     return 'رفض «$document»';
   }
@@ -1313,71 +1070,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تم رفض المستند، وستظهر ملاحظتك للمالك.';
 
   @override
-  String get decisionTitle => 'القرار النهائي';
-
-  @override
-  String get decisionReady =>
-      'جميع المستندات معتمدة. يمكنك اعتماد الطلب ونشر الرحلة.';
-
-  @override
-  String get decisionBlockedTitle => 'قبل الاعتماد';
-
-  @override
-  String get approveListing => 'اعتماد ونشر';
-
-  @override
-  String get rejectListing => 'رفض الطلب';
-
-  @override
-  String get confirmApproveListingTitle => 'اعتماد الطلب ونشر الرحلة؟';
-
-  @override
-  String get confirmApproveListingBody =>
-      'ستظهر الرحلة للعملاء في التطبيق. جميع المستندات المطلوبة معتمدة إداريًا.';
-
-  @override
-  String get rejectListingTitle => 'رفض هذا الطلب';
-
-  @override
-  String get rejectionReasonLabel => 'سبب الرفض الذي سيظهر للمالك';
-
-  @override
-  String get listingApprovedMessage => 'تم اعتماد الطلب ونشر الرحلة.';
-
-  @override
-  String get listingRejectedMessage =>
-      'تم رفض الطلب، ويمكن للمالك تعديله وإرساله مرة أخرى.';
-
-  @override
-  String get blockerNotPending =>
-      'لا يمكن البتّ إلا في الطلبات التي تنتظر المراجعة.';
-
-  @override
-  String get blockerDocumentsMissing => 'لم تُرفع بعض المستندات المطلوبة.';
-
-  @override
-  String get blockerDocumentsNotApproved => 'اعتمد جميع المستندات أولًا.';
-
-  @override
-  String get blockerDocumentsFailedChecks =>
-      'بعض المستندات لم تجتز فحص الملف أو التاريخ.';
-
-  @override
-  String get lastReviewTitle => 'آخر قرار';
-
-  @override
   String get historyTitle => 'سجل المراجعة';
 
   @override
   String get historyEmpty => 'لم تُتخذ أي قرارات بعد.';
-
-  @override
-  String get historyWholeListing => 'الطلب كاملًا';
-
-  @override
-  String historyUpload(String document, String date) {
-    return '$document (المرفوعة في $date)';
-  }
 
   @override
   String get decisionApproved => 'معتمد';
@@ -1907,4 +1603,603 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get detailsIncomplete => 'البيانات غير مكتملة';
+
+  @override
+  String get actionRevoke => 'إلغاء الاعتماد';
+
+  @override
+  String get actionSuspend => 'إيقاف';
+
+  @override
+  String get addBoat => 'إضافة قارب';
+
+  @override
+  String get addCaptain => 'إضافة قبطان';
+
+  @override
+  String get adminSectionOverview => 'نظرة عامة';
+
+  @override
+  String get adminSectionRequests => 'طلبات التوثيق';
+
+  @override
+  String get adminSectionOwners => 'ملاك القوارب';
+
+  @override
+  String get adminSectionBoats => 'القوارب المسجلة';
+
+  @override
+  String get adminSectionTrips => 'إدارة الرحلات';
+
+  @override
+  String get alreadySuspended => 'موقوف مسبقًا بسبب آخر. أعد تفعيله أولًا.';
+
+  @override
+  String get amenitiesHelper =>
+      'اختر ما يتوفر على متن القارب. يرى العملاء هذه القائمة ولا تغيّر السعر.';
+
+  @override
+  String get amenitiesPriceNote =>
+      'متوفر على متن القارب حسب وصف المشغّل، وليست قائمة بإضافات مشمولة في السعر.';
+
+  @override
+  String get amenitiesTitle => 'على متن القارب';
+
+  @override
+  String get amenityMeals => 'وجبات';
+
+  @override
+  String get amenityDrinks => 'مشروبات';
+
+  @override
+  String get amenitySnacks => 'وجبات خفيفة';
+
+  @override
+  String get amenityFishingEquipment => 'معدات صيد';
+
+  @override
+  String get amenitySnorkelingEquipment => 'معدات غطس سطحي';
+
+  @override
+  String get amenityShadedSeating => 'جلسات مظللة';
+
+  @override
+  String get amenityToilet => 'دورة مياه';
+
+  @override
+  String get amenityAudioSystem => 'نظام صوتي';
+
+  @override
+  String get anotherCaptain => 'قبطان آخر';
+
+  @override
+  String get archiveFleetBody =>
+      'سيُخفى من قوائمك ولن يمكن اختياره لرحلات جديدة. تبقى وثائقه وسجلّه محفوظة.';
+
+  @override
+  String get archivedMessage => 'تمت الأرشفة.';
+
+  @override
+  String get blockerOwnerNotVerified => 'لم يتم توثيق هويتك بعد.';
+
+  @override
+  String get blockerOwnerSuspended => 'حسابك موقوف من MarineGo.';
+
+  @override
+  String get blockerBoatMissing => 'اختر قاربًا لهذه الرحلة.';
+
+  @override
+  String get blockerBoatNotVerified => 'القارب المختار غير موثّق بعد.';
+
+  @override
+  String get blockerCapacityExceedsBoat => 'سعة الرحلة أكبر من سعة القارب.';
+
+  @override
+  String get blockerCaptainMissing => 'اختر قبطانًا لهذه الرحلة.';
+
+  @override
+  String get blockerCaptainNotVerified =>
+      'رخصة القبطان المختار غير موثّقة بعد.';
+
+  @override
+  String get blockerMarinaMissing => 'اختر المرسى.';
+
+  @override
+  String get blockerDetailsIncomplete => 'بعض تفاصيل الرحلة ناقصة.';
+
+  @override
+  String get blockersTitle => 'قبل أن يمكن نشر هذه الرحلة';
+
+  @override
+  String get boatAddedMessage =>
+      'تمت إضافة القارب. ارفع رخصته واستمارة تسجيله.';
+
+  @override
+  String get boatApprovedMessage => 'تم اعتماد بيانات القارب.';
+
+  @override
+  String get boatRejectedMessage => 'تم رفض بيانات القارب.';
+
+  @override
+  String get boatSavedMessage => 'تم حفظ القارب.';
+
+  @override
+  String get boatDetailsWaiting =>
+      'اسم القارب أو رقم تسجيله أو سعته بانتظار قرارك.';
+
+  @override
+  String get boatDetailsWaitingOwner =>
+      'بيانات القارب بانتظار مراجعة MarineGo.';
+
+  @override
+  String get boatEditReviewHint =>
+      'تغيير الاسم أو رقم التسجيل أو السعة يعيد القارب إلى المراجعة.';
+
+  @override
+  String get boatLabel => 'القارب';
+
+  @override
+  String get boatNameLabel => 'اسم القارب';
+
+  @override
+  String get boatsEmpty => 'لا توجد قوارب مسجلة';
+
+  @override
+  String get boatsTitle => 'القوارب';
+
+  @override
+  String get captainAddedMessage => 'تمت إضافة القبطان. ارفع رخصة القبطان.';
+
+  @override
+  String get captainLabel => 'القبطان';
+
+  @override
+  String get captainLicenseHint => 'يمكن نشر الرحلة بعد توثيق رخصة القبطان.';
+
+  @override
+  String get captainsTitle => 'القباطنة';
+
+  @override
+  String get chooseDate => 'اختر التاريخ';
+
+  @override
+  String get clearDate => 'مسح التاريخ';
+
+  @override
+  String get confirmBoatApproveTitle => 'اعتماد بيانات القارب؟';
+
+  @override
+  String get confirmRestoreBody =>
+      'سيعود نشطًا. تظهر الرحلات فقط عند استيفاء جميع متطلباتها.';
+
+  @override
+  String get decisionRevoked => 'أُلغي الاعتماد';
+
+  @override
+  String get decisionSuspended => 'موقوف';
+
+  @override
+  String get decisionRestored => 'أُعيد التفعيل';
+
+  @override
+  String get documentRenewal => 'تجديد';
+
+  @override
+  String get documentRevokedMessage => 'تم إلغاء الاعتماد.';
+
+  @override
+  String get documentSentForReview => 'تم الرفع. ستراجعه MarineGo.';
+
+  @override
+  String get documentStatusRevoked => 'أُلغي الاعتماد';
+
+  @override
+  String get documentStatusSuperseded => 'استُبدل بنسخة أحدث';
+
+  @override
+  String get documentUpload => 'رفع';
+
+  @override
+  String get documentWithdrawnMessage => 'تم سحب الملف المرفوع.';
+
+  @override
+  String get editBoat => 'تعديل القارب';
+
+  @override
+  String get errorRegistrationInvalid =>
+      'استخدم من 3 إلى 50 حرفًا أو رقمًا أو مسافة أو \'-\' أو \'/\'.';
+
+  @override
+  String get expiryDateOptional =>
+      'تاريخ الانتهاء المدوّن في الوثيقة (اختياري)';
+
+  @override
+  String get fleetDuplicate => 'سبق أن سجّلت هذا.';
+
+  @override
+  String get fleetInUse =>
+      'تستخدمه رحلة منشورة. ألغِ نشر تلك الرحلة أو أرشفها أولًا.';
+
+  @override
+  String get fleetLoadFailed => 'تعذّر تحميل قواربك وقباطنتك.';
+
+  @override
+  String get fleetNotFound =>
+      'لم يعد هذا القارب أو القبطان موجودًا. أعد تحميل الصفحة.';
+
+  @override
+  String get historyOwner => 'حساب المالك';
+
+  @override
+  String get iAmTheCaptain => 'أنا القبطان';
+
+  @override
+  String get identityTitle => 'الهوية الوطنية';
+
+  @override
+  String get legacyDocumentsTitle => 'وثائق سابقة';
+
+  @override
+  String get legacyDocumentsHint =>
+      'رُفعت لهذه الرحلة قبل نظام توثيق الملاك، وتُحفظ للسجل فقط.';
+
+  @override
+  String get listingSuspendedMessage =>
+      'تم إيقاف الرحلة. لم يعد بإمكان العملاء رؤيتها أو حجزها.';
+
+  @override
+  String get listingRestoredMessage => 'أُعيد تفعيل الرحلة ونشرها.';
+
+  @override
+  String get loadingVerification => 'جارٍ تحميل التوثيق…';
+
+  @override
+  String get metricVerifiedOwners => 'ملاك موثّقون';
+
+  @override
+  String get metricSuspendedOwners => 'ملاك موقوفون';
+
+  @override
+  String get metricRegisteredBoats => 'قوارب مسجلة';
+
+  @override
+  String get metricBoatsAwaiting => 'قوارب بانتظار الاعتماد';
+
+  @override
+  String get metricPublishedTrips => 'رحلات منشورة';
+
+  @override
+  String get metricSuspendedTrips => 'رحلات موقوفة';
+
+  @override
+  String get moderationNotPublished => 'يمكن إيقاف الرحلات المنشورة فقط.';
+
+  @override
+  String get moderationPanelTitle => 'الإشراف';
+
+  @override
+  String get moderationTitle => 'الإشراف على الرحلة';
+
+  @override
+  String get noAmenities => 'لم يُختر شيء';
+
+  @override
+  String get noBoatsYet => 'لا توجد قوارب بعد.';
+
+  @override
+  String get noCaptainsYet => 'لا يوجد قباطنة بعد.';
+
+  @override
+  String get noDocumentYet => 'لم تُرفع أي وثيقة بعد.';
+
+  @override
+  String get notChosen => 'لم يُختر';
+
+  @override
+  String get openOwner => 'فتح المالك';
+
+  @override
+  String get openVerification => 'توثيقي';
+
+  @override
+  String get ownerReviewTitle => 'مالك القارب';
+
+  @override
+  String get ownerStatusUnverifiedHint =>
+      'ارفع هويتك الوطنية للبدء، وستراجعها MarineGo يدويًا.';
+
+  @override
+  String get ownerStatusPendingHint => 'هويتك الوطنية بانتظار مراجعة MarineGo.';
+
+  @override
+  String get ownerStatusVerifiedHint =>
+      'هويتك موثّقة لدى MarineGo. هذا تحقق خاص بـ MarineGo وليس شهادة حكومية.';
+
+  @override
+  String get ownerStatusExpiredHint =>
+      'انتهت صلاحية هويتك الوطنية. ارفع نسخة مجددة.';
+
+  @override
+  String get ownerStatusRejectedHint =>
+      'لم تُقبل هويتك الوطنية. اطّلع على السبب أدناه وارفع نسخة جديدة.';
+
+  @override
+  String get ownerStatusSuspendedHint =>
+      'أوقفت MarineGo حسابك، ولا يمكن حجز رحلاتك.';
+
+  @override
+  String get ownersEmpty => 'لا يوجد ملاك قوارب';
+
+  @override
+  String get publishBlockedNotice =>
+      'حُفظت الرحلة كمسودة ولكن لا يمكن نشرها بعد. اطّلع على ما ينقص أدناه.';
+
+  @override
+  String get publishHint =>
+      'النشر يجعل الرحلة ظاهرة وقابلة للحجز فورًا، ويمكن لـ MarineGo إيقاف الرحلات المخالفة.';
+
+  @override
+  String get publishListing => 'نشر';
+
+  @override
+  String get registerFleetAction => 'تسجيل القوارب والقباطنة';
+
+  @override
+  String get registrationNumberLabel => 'رقم التسجيل';
+
+  @override
+  String get renewDocument => 'رفع نسخة مجددة';
+
+  @override
+  String get renewalWaitingHint =>
+      'يوجد تجديد بانتظار المراجعة، وتبقى النسخة المعتمدة سارية خلال ذلك.';
+
+  @override
+  String get replaceWaitingDocument => 'استبدال الملف المنتظر';
+
+  @override
+  String get requestOwnerIdentity => 'الهوية الوطنية';
+
+  @override
+  String get requestCaptainLicense => 'رخصة قبطان';
+
+  @override
+  String get requestBoat => 'بيانات القارب';
+
+  @override
+  String get requestBoatDocument => 'وثيقة القارب';
+
+  @override
+  String get requestsEmpty => 'لا توجد طلبات توثيق';
+
+  @override
+  String get requestsEmptyHint => 'ستظهر هنا الملفات الجديدة وتسجيلات القوارب.';
+
+  @override
+  String get restoreBlocked =>
+      'لا يمكن إعادة تفعيل الرحلة حتى يُعاد توثيق مالكها وقاربها وقبطانها.';
+
+  @override
+  String get restoreBoat => 'إعادة تفعيل القارب';
+
+  @override
+  String get restoreListing => 'إعادة تفعيل الرحلة';
+
+  @override
+  String get restoreListingTitle => 'إعادة تفعيل هذه الرحلة؟';
+
+  @override
+  String get restoreListingBody => 'ستُنشر مجددًا ويمكن للعملاء حجزها.';
+
+  @override
+  String get restoreOwner => 'إعادة تفعيل المالك';
+
+  @override
+  String get restoredMessage => 'تمت إعادة التفعيل.';
+
+  @override
+  String get reviewChecksFailed =>
+      'الملف لا يجتاز فحوص الملف والتاريخ، لذا لا يمكن اعتماده.';
+
+  @override
+  String get revokeDialogHint =>
+      'يرى المالك هذا السبب، وتتوقف إمكانية حجز الرحلات المعتمدة على هذه الوثيقة.';
+
+  @override
+  String get saveAction => 'حفظ';
+
+  @override
+  String get scheduleLabel => 'المواعيد';
+
+  @override
+  String get singleLanguageHelper =>
+      'اكتب بالعربية أو الإنجليزية أو كليهما، وسيراه العملاء كما كتبته.';
+
+  @override
+  String get suspendBoat => 'إيقاف القارب';
+
+  @override
+  String get suspendDialogHint =>
+      'يرى المالك هذا السبب. لا يُحذف شيء ويمكنك إعادة التفعيل لاحقًا.';
+
+  @override
+  String get suspendListing => 'إيقاف الرحلة';
+
+  @override
+  String get suspendListingTitle => 'إيقاف هذه الرحلة؟';
+
+  @override
+  String get suspendListingHint =>
+      'لن يتمكن العملاء من رؤيتها أو حجزها، وتبقى الحجوزات الحالية. يرى المالك هذا السبب.';
+
+  @override
+  String get suspendOwner => 'إيقاف المالك';
+
+  @override
+  String get suspendedMessage => 'تم الإيقاف.';
+
+  @override
+  String get suspensionReasonLabel => 'سبب الإيقاف';
+
+  @override
+  String get tabTripDetails => 'تفاصيل الرحلة';
+
+  @override
+  String get tabAmenities => 'المرافق';
+
+  @override
+  String get tabReviewPublish => 'المراجعة والنشر';
+
+  @override
+  String get tripsEmpty => 'لا توجد رحلات';
+
+  @override
+  String get uploadReviewHint =>
+      'تراجع MarineGo كل ملف يدويًا، وتبقى النسخة المعتمدة سارية حتى اعتماد الجديدة.';
+
+  @override
+  String get verificationCardHint =>
+      'وثّق هويتك وقواربك وقباطنتك لنشر الرحلات.';
+
+  @override
+  String get verificationLoadFailed => 'تعذّر تحميل التوثيق.';
+
+  @override
+  String get verificationRequirements =>
+      'لنشر رحلة تحتاج هوية وطنية موثّقة وقاربًا موثّقًا (الرخصة والاستمارة) وقبطانًا برخصة موثّقة.';
+
+  @override
+  String get verificationTitle => 'توثيقي';
+
+  @override
+  String get verificationUnverified => 'غير موثّق';
+
+  @override
+  String get verificationPending => 'بانتظار المراجعة';
+
+  @override
+  String get verificationVerified => 'موثّق';
+
+  @override
+  String get verificationExpired => 'منتهي';
+
+  @override
+  String get verificationRejected => 'مرفوض';
+
+  @override
+  String get verificationSuspended => 'موقوف';
+
+  @override
+  String get verificationIncomplete => 'غير مكتمل';
+
+  @override
+  String get withdrawDocument => 'سحب';
+
+  @override
+  String get withdrawDocumentTitle => 'سحب هذا الملف؟';
+
+  @override
+  String get withdrawDocumentBody =>
+      'سيُحذف الملف المنتظر للمراجعة، وتبقى النسخة المعتمدة سارية.';
+
+  @override
+  String amenitiesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عنصرًا',
+      few: '$count عناصر',
+      two: 'عنصران',
+      one: 'عنصر واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveBoatTitle(String name) {
+    return 'أرشفة $name؟';
+  }
+
+  @override
+  String archiveCaptainTitle(String name) {
+    return 'أرشفة $name؟';
+  }
+
+  @override
+  String captainIsOwner(String name) {
+    return '$name (أنت)';
+  }
+
+  @override
+  String confirmBoatApproveBody(String name) {
+    return 'اعتماد اسم $name ورقم تسجيله وسعته؟ يصبح القارب موثّقًا بعد اعتماد رخصته واستمارته أيضًا.';
+  }
+
+  @override
+  String confirmRestoreTitle(String name) {
+    return 'إعادة تفعيل $name؟';
+  }
+
+  @override
+  String documentExpiresOn(String date) {
+    return 'ينتهي $date';
+  }
+
+  @override
+  String historyBoat(String name) {
+    return 'القارب $name';
+  }
+
+  @override
+  String historyListing(int id) {
+    return 'الرحلة رقم $id';
+  }
+
+  @override
+  String ownerCounts(int boats, int captains, int trips) {
+    return 'القوارب: $boats · القباطنة: $captains · الرحلات المنشورة: $trips';
+  }
+
+  @override
+  String publishedOn(String date) {
+    return 'نُشرت $date';
+  }
+
+  @override
+  String rejectBoatTitle(String name) {
+    return 'رفض بيانات $name؟';
+  }
+
+  @override
+  String revokeDocumentTitle(String document) {
+    return 'إلغاء اعتماد $document؟';
+  }
+
+  @override
+  String suspendTitle(String name) {
+    return 'إيقاف $name؟';
+  }
+
+  @override
+  String suspensionNote(String note) {
+    return 'موقوف: $note';
+  }
+
+  @override
+  String verificationStatusLine(String status) {
+    return 'التوثيق: $status';
+  }
+
+  @override
+  String waitingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count طلبًا بالانتظار',
+      few: '$count طلبات بالانتظار',
+      two: 'طلبان بالانتظار',
+      one: 'طلب واحد بالانتظار',
+    );
+    return '$_temp0';
+  }
 }

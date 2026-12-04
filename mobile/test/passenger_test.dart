@@ -67,7 +67,6 @@ Future<void> savePassengers(WidgetTester tester) => tap(tester, find.text(arabic
 Map<String, dynamic> manifestJson({List<Map<String, dynamic>>? departures}) => {
       'listing_id': 1,
       'title': 'رحلة معتمدة',
-      'title_en': 'Approved trip',
       'departures': departures ??
           [
             {
@@ -105,7 +104,7 @@ Map<String, dynamic> manifestJson({List<Map<String, dynamic>>? departures}) => {
 /// A boat owner on the details of their approved listing.
 Future<FakeBackend> openOwnerListing(WidgetTester tester, {Size size = const Size(800, 4000), bool showcase = false}) async {
   final backend = FakeBackend(profile: profileJson(role: 'boat_owner'))
-    ..ownerListings.add(ownerListingJson(id: 1, title: 'رحلة معتمدة', status: 'approved', isShowcase: showcase));
+    ..ownerListings.add(ownerListingJson(id: 1, title: 'رحلة معتمدة', status: 'published', isShowcase: showcase));
   await pumpApp(tester, size: size, apiClient: backend.client, authService: FakeAuthService(signedIn: true));
   await tap(tester, find.byTooltip(arabic.ownerDashboardTitle));
   await tap(tester, find.text('رحلة معتمدة'));
@@ -118,7 +117,6 @@ void main() {
       final data = BookingPassengers.fromJson({
         'booking_id': 7,
         'trip_title': 'رحلة',
-        'trip_title_en': 'Trip',
         'booking_type': 'full_charter',
         'status': 'pending',
         'departure_at': '2035-12-05T17:00:00+03:00',
@@ -133,7 +131,7 @@ void main() {
         ],
       });
       expect((data.seatCount, data.remaining, data.version, data.passengers.single.id), (4, 3, 2, 3));
-      expect(data.localizedTitle('en'), 'Trip');
+      expect(data.tripTitle, 'رحلة');
       expect(const PassengerDraft(fullName: 'A B', idNumber: 'DEMO1').toJson(), {'full_name': 'A B', 'id_number': 'DEMO1'});
       expect(const PassengerDraft(id: 3, fullName: 'A B', idNumber: 'DEMO1').toJson()['id'], 3);
     });
@@ -546,7 +544,7 @@ void main() {
           }
 
           final owner = FakeBackend(profile: profileJson(role: 'boat_owner'))
-            ..ownerListings.add(ownerListingJson(id: 1, title: 'رحلة معتمدة', status: 'approved'))
+            ..ownerListings.add(ownerListingJson(id: 1, title: 'رحلة معتمدة', status: 'published'))
             ..manifests[1] = manifestJson();
           final auth = AuthController(authService: FakeAuthService(signedIn: true), apiClient: owner.client);
           await tester.pumpWidget(localizedTestApp(

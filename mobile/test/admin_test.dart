@@ -1,36 +1,55 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:marinego/models/admin_review.dart';
 import 'package:marinego/screens/account_screen.dart';
 import 'package:marinego/screens/admin_dashboard_screen.dart';
 import 'package:marinego/screens/admin_listing_screen.dart';
+import 'package:marinego/screens/admin_owner_screen.dart';
 import 'package:marinego/screens/home_screen.dart';
 import 'package:marinego/services/auth_controller.dart';
 import 'package:marinego/services/document_files.dart';
 import 'package:marinego/widgets/admin_ui.dart';
 import 'package:marinego/widgets/language_button.dart';
 import 'package:marinego/widgets/listing_status_badge.dart';
-import 'package:marinego/widgets/status_donut.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'test_helpers.dart';
 
 const png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
+/// An owner with a national ID waiting for review, a renewed captain license waiting beside the approved one,
+/// and a boat whose details wait for a decision.
+Map<String, dynamic> ownerFixture() => ownerDetailJson(
+      boats: [
+        boatJson(status: 'pending', reviewStatus: 'pending_review', licenseState: 'pending', registrationState: 'verified'),
+      ],
+      captains: [captainJson(id: 4, fullName: 'Khalid Captain', isOwner: false)],
+      documents: [
+        adminDocumentJson(id: 11),
+        adminDocumentJson(id: 13, type: 'captain_license', captainId: 4, captainName: 'Khalid Captain', isRenewal: true),
+        adminDocumentJson(
+          id: 12,
+          type: 'captain_license',
+          status: 'approved',
+          captainId: 4,
+          captainName: 'Khalid Captain',
+          fileName: 'license-2025.pdf',
+        ),
+        adminDocumentJson(id: 14, type: 'boat_license', boatId: 3, boatName: 'Blue Pearl'),
+        adminDocumentJson(id: 9, type: 'owner_id', status: 'superseded', fileName: 'old-id.pdf'),
+      ],
+    );
+
 Future<FakeBackend> start(
   WidgetTester tester, {
   String role = 'administrator',
-  List<Map<String, dynamic>> queue = const [],
-  Map<int, Map<String, dynamic>> listings = const {},
-  Size size = const Size(800, 5000),
+  void Function(FakeBackend backend)? setUp,
+  Size size = const Size(800, 6000),
 }) async {
-  final backend = FakeBackend(profile: profileJson(role: role))
-    ..reviewQueue.addAll(queue)
-    ..reviewListings.addAll(listings);
+  final backend = FakeBackend(profile: profileJson(role: role));
+  setUp?.call(backend);
   await pumpApp(tester, size: size, apiClient: backend.client, authService: FakeAuthService(signedIn: true));
   return backend;
 }
@@ -49,35 +68,51 @@ ButtonStyleButton button(WidgetTester tester, String label) => tester.widget<But
 
 Future<void> openDashboard(WidgetTester tester) => tap(tester, find.byTooltip(arabic.adminDashboardTitle));
 
-/// Opens the review dashboard and the only listing in the queue.
-Future<FakeBackend> openReview(
-  WidgetTester tester, {
-  Map<String, dynamic>? listing,
-  Size size = const Size(800, 5000),
-}) async {
-  final details = listing ?? adminListingJson();
+/// The document card with this title.
+Finder card(String title) => find.ancestor(of: find.text(title), matching: find.byType(DecoratedBox)).first;
+
+Finder inCard(String title, String text) => find.descendant(of: card(title), matching: find.text(text));
+
+/// Opens the dashboard, then the owner from the only verification request.
+Future<FakeBackend> openOwner(WidgetTester tester, {Map<String, dynamic>? owner, Size size = const Size(800, 6000)}) async {
   final backend = await start(
     tester,
-    queue: [queueItemJson(id: details['id'] as int)],
-    listings: {details['id'] as int: details},
     size: size,
+    setUp: (backend) => backend
+      ..verificationRequests.add(verificationRequestJson())
+      ..adminOwners[7] = owner ?? ownerFixture(),
   );
   await openDashboard(tester);
-  await tap(tester, find.byType(QueueCard));
+  await tap(tester, find.text(arabic.adminSectionRequests));
+  await tap(tester, find.text(arabic.requestOwnerIdentity).last);
+  expect(find.byType(AdminOwnerScreen), findsOneWidget);
   return backend;
 }
 
-List<Map<String, dynamic>> documentsWith(Map<String, Map<String, dynamic>> changes) => [
-      for (final type in allDocumentTypes) changes[type] ?? adminDocumentJson(type: type),
-    ];
+Future<FakeBackend> openListing(WidgetTester tester, {Map<String, dynamic>? listing, Size size = const Size(800, 6000)}) async {
+  final details = listing ?? adminListingJson();
+  final backend = await start(
+    tester,
+    size: size,
+    setUp: (backend) => backend
+      ..moderationListings[details['id'] as int] = details
+      ..adminOwners[7] = ownerFixture(),
+  );
+  await openDashboard(tester);
+  await tap(tester, find.text(arabic.adminSectionTrips));
+  await tap(tester, find.text(details['title'] as String));
+  expect(find.byType(AdminListingScreen), findsOneWidget);
+  return backend;
+}
 
-List<Map<String, dynamic>> allApproved() => [
-      for (final type in allDocumentTypes) adminDocumentJson(type: type, status: 'approved'),
-    ];
+Future<void> giveReason(WidgetTester tester, String confirm, String reason) async {
+  await tester.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextFormField)), reason);
+  await tap(tester, inDialog(confirm));
+}
 
 void main() {
   group('navigation', () {
-    testWidgets('only administrators get the review dashboard button', (tester) async {
+    testWidgets('only administrators get the dashboard button', (tester) async {
       for (final role in ['customer', 'boat_owner']) {
         await start(tester, role: role);
         expect(find.byTooltip(arabic.adminDashboardTitle), findsNothing, reason: role);
@@ -87,7 +122,7 @@ void main() {
       expect(find.byTooltip(arabic.ownerDashboardTitle), findsNothing);
     });
 
-    testWidgets('an administrator who signs in is taken to the review dashboard', (tester) async {
+    testWidgets('an administrator who signs in is taken to the dashboard', (tester) async {
       final backend = FakeBackend(profile: profileJson(role: 'administrator'));
       await pumpApp(
         tester,
@@ -109,7 +144,6 @@ void main() {
 
       await tap(tester, find.byTooltip(arabic.account));
       expect(find.byType(AccountScreen), findsOneWidget);
-      // The account page is where the administrator's email is shown.
       expect(find.text('sara@example.com'), findsOneWidget);
 
       Navigator.of(tester.element(find.byType(AccountScreen))).pop();
@@ -119,10 +153,12 @@ void main() {
       expect(find.byType(HomeScreen), findsOneWidget);
     });
 
-    testWidgets('the account screen opens the review dashboard', (tester) async {
+    testWidgets('the account screen shows the verification counts and opens the dashboard', (tester) async {
       await start(tester);
       await tap(tester, find.byTooltip(arabic.account));
 
+      expect(find.text(arabic.adminCountPending), findsOneWidget);
+      expect(find.text(arabic.metricBoatsAwaiting), findsOneWidget);
       await tap(tester, find.text(arabic.openReviewDashboard));
 
       expect(find.byType(AdminDashboardScreen), findsOneWidget);
@@ -135,520 +171,254 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(arabic.adminOnlyTitle), findsOneWidget);
-      expect(backend.reviewRequests, isEmpty);
+      expect(backend.adminRequests, isEmpty);
     });
   });
 
   group('dashboard', () {
-    testWidgets('shows the administrator, the chart, the counts and the pending queue', (tester) async {
-      final semantics = tester.ensureSemantics();
-      final backend = await start(tester, queue: [
-        queueItemJson(id: 1, title: 'رحلة بانتظار المراجعة'),
-        queueItemJson(id: 2, title: 'رحلة معتمدة', status: 'approved'),
-      ]);
-
+    testWidgets('the overview shows the counts from the server; each opens its section', (tester) async {
+      final backend = await start(tester, setUp: (backend) => backend.adminOwners[7] = ownerFixture());
       await openDashboard(tester);
 
-      expect(find.text(arabic.adminWelcome('Sara')), findsOneWidget);
-      expect(find.text(arabic.adminSubtitleDefault), findsOneWidget);
-      // The email stays on the account page; the technical note stays on the review page.
-      expect(find.textContaining('sara@example.com'), findsNothing);
-      expect(find.text(arabic.reviewDisclaimer), findsNothing);
-      // The pending count is shown once in the welcome panel, with the request "Start review" opens.
-      expect(find.bySemanticsLabel(RegExp(RegExp.escape('${arabic.adminCountPending}: 4'))), findsOneWidget);
-      expect(find.text(arabic.nextRequest('رحلة بانتظار المراجعة')), findsOneWidget);
-      expect(find.text(arabic.startReviewing), findsOneWidget);
-      // The chart uses the summary counts, which exclude showcase trips.
-      expect(find.bySemanticsLabel(arabic.chartSemantics(4, 6, 2, 12)), findsOneWidget);
-      for (final (label, value, percent) in [
-        (arabic.statusPendingReview, 4, 33),
-        (arabic.statusApproved, 6, 50),
-        (arabic.statusRejected, 2, 17),
-      ]) {
-        expect(find.bySemanticsLabel('$label: $value, ${arabic.chartPercent(percent)}'), findsOneWidget);
-      }
       for (final (label, count) in [
-        (arabic.adminCountDocuments, 5),
-        (arabic.adminBoatOwners, 3),
+        (arabic.adminCountPending, 4),
+        (arabic.metricVerifiedOwners, 2),
+        (arabic.metricSuspendedOwners, 1),
+        (arabic.metricRegisteredBoats, 5),
+        (arabic.metricBoatsAwaiting, 1),
+        (arabic.metricPublishedTrips, 6),
+        (arabic.metricSuspendedTrips, 2),
         (arabic.adminCustomers, 7),
       ]) {
-        expect(tester.widget<MetricCard>(find.widgetWithText(MetricCard, label)).count, count, reason: label);
+        expect(find.widgetWithText(MetricCard, label), findsOneWidget, reason: label);
+        expect(find.descendant(of: find.widgetWithText(MetricCard, label), matching: find.text('$count')), findsOneWidget);
       }
-      expect(backend.reviewRequests, ['GET /admin/listings?status=pending_review']);
-      expect(find.byType(QueueCard), findsOneWidget);
-      expect(find.text(arabic.queueResultCount(1)), findsOneWidget);
-      expect(find.text('رحلة بانتظار المراجعة'), findsOneWidget);
-      expect(find.text('قوارب البحر الأحمر'), findsOneWidget);
-      expect(find.text('Omar Owner'), findsOneWidget);
-      expect(find.text('مرسى البحر الأحمر، أبحر الشمالية، جدة'), findsOneWidget);
-      expect(find.text(arabic.queueDocsApproved(1, 4)), findsOneWidget);
-      expect(find.text(arabic.queueDocsPending(3)), findsOneWidget);
-      expect(find.text(arabic.reviewRequest), findsOneWidget);
-      semantics.dispose();
+      // No trace of the old trip-approval queue.
+      expect(find.text(arabic.statusDraft), findsNothing);
+      expect(backend.adminRequests, ['GET /admin/verification-requests']);
+
+      await tap(tester, find.widgetWithText(MetricCard, arabic.metricRegisteredBoats));
+      expect(find.text('Blue Pearl'), findsOneWidget);
+      expect(backend.adminRequests.last, 'GET /admin/boats');
     });
 
-    testWidgets('each queue card has a visible action that opens the review', (tester) async {
-      await start(tester, queue: [queueItemJson()], listings: {1: adminListingJson()});
-      await openDashboard(tester);
-
-      await tap(tester, find.widgetWithText(FilledButton, arabic.reviewRequest));
-
-      expect(find.byType(AdminListingScreen), findsOneWidget);
-    });
-
-    testWidgets('decided requests offer to view the details instead', (tester) async {
-      await start(tester, queue: [queueItemJson(status: 'approved', approved: 4, pending: 0)]);
-      await openDashboard(tester);
-      await tap(tester, find.widgetWithText(ChoiceChip, arabic.categoryAll).first);
-
-      expect(find.text(arabic.reviewRequest), findsNothing);
-      expect(find.text(arabic.viewRequest), findsOneWidget);
-      expect(find.text(arabic.queueDocsApproved(4, 4)), findsOneWidget);
-    });
-  });
-
-  group('start review', () {
-    final mixedQueue = [
-      queueItemJson(id: 1, title: 'رحلة حديثة', submittedAt: '2026-11-25T08:00:00Z'),
-      queueItemJson(id: 2, title: 'رحلة معتمدة', status: 'approved'),
-      queueItemJson(id: 3, title: 'أقدم رحلة', submittedAt: '2026-11-20T08:00:00Z'),
-      queueItemJson(id: 4, title: 'رحلة متوسطة', submittedAt: '2026-11-22T08:00:00Z'),
-    ];
-
-    test('picks the request waiting longest', () {
-      final items = [for (final json in mixedQueue) QueueItem.fromJson(json)];
-      expect(oldestPending(items)!.id, 3);
-      expect(oldestPending([items[1]]), isNull);
-    });
-
-    testWidgets('opens the oldest waiting request, then refreshes the dashboard', (tester) async {
+    testWidgets('the hero opens the request waiting longest, then refreshes', (tester) async {
       final backend = await start(
         tester,
-        queue: mixedQueue,
-        listings: {for (final id in [1, 3, 4]) id: adminListingJson(id: id)},
+        setUp: (backend) => backend
+          ..verificationRequests.addAll([
+            verificationRequestJson(),
+            verificationRequestJson(kind: 'boat', documentId: null, documentType: null, boatId: 3, boatName: 'Blue Pearl'),
+          ])
+          ..adminOwners[7] = ownerFixture(),
       );
       await openDashboard(tester);
-      expect(find.text(arabic.nextRequest('أقدم رحلة')), findsOneWidget);
 
+      expect(find.text(arabic.nextRequest('${arabic.requestOwnerIdentity} · قوارب البحر الأحمر')), findsOneWidget);
       await tap(tester, find.text(arabic.startReviewing));
+      expect(find.byType(AdminOwnerScreen), findsOneWidget);
 
-      expect(find.byType(AdminListingScreen), findsOneWidget);
-      expect(tester.widget<AdminListingScreen>(find.byType(AdminListingScreen)).listingId, 3);
-      expect(backend.reviewRequests.last, 'GET /admin/listings/3');
-
-      final before = backend.reviewRequests.length;
-      Navigator.of(tester.element(find.byType(AdminListingScreen))).pop();
+      Navigator.of(tester.element(find.byType(AdminOwnerScreen))).pop();
       await tester.pumpAndSettle();
-      expect(backend.reviewRequests.skip(before), contains('GET /admin/listings?status=pending_review'));
+      expect(backend.adminRequests.where((request) => request == 'GET /admin/verification-requests'), hasLength(2));
     });
 
-    testWidgets('ignores the queue filters and still opens the oldest waiting request', (tester) async {
-      await start(tester, queue: mixedQueue, listings: {3: adminListingJson(id: 3)});
-      await openDashboard(tester);
-      await tap(tester, find.widgetWithText(ChoiceChip, arabic.statusApproved));
-      expect(find.byType(QueueCard), findsOneWidget);
-
-      await tap(tester, find.text(arabic.startReviewing));
-
-      expect(tester.widget<AdminListingScreen>(find.byType(AdminListingScreen)).listingId, 3);
-    });
-
-    testWidgets('is replaced by a clear message when nothing is waiting', (tester) async {
-      await start(tester, queue: [queueItemJson(id: 2, status: 'approved')]);
-      await openDashboard(tester);
-
-      expect(find.text(arabic.startReviewing), findsNothing);
-      expect(find.text(arabic.heroAllClear), findsOneWidget);
-    });
-
-    testWidgets('shows loading, then a retry when the waiting requests cannot be loaded', (tester) async {
-      final backend = await start(tester, queue: mixedQueue);
-      backend.queueStatus = 503;
-      backend.responseGate = Completer<void>();
-      await tester.tap(find.byTooltip(arabic.adminDashboardTitle));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      final loadingButton = find.ancestor(
-        of: find.text(arabic.loadingQueue),
-        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
-      );
-      expect(loadingButton, findsOneWidget);
-      expect(tester.widget<FilledButton>(loadingButton).onPressed, isNull);
-
-      backend.responseGate!.complete();
-      await tester.pumpAndSettle();
-      expect(find.text(arabic.pendingLoadFailed), findsOneWidget);
-
-      backend.queueStatus = null;
-      await tap(tester, find.widgetWithText(OutlinedButton, arabic.retry).first);
-      expect(find.text(arabic.startReviewing), findsOneWidget);
-    });
-
-    testWidgets('a request that was withdrawn meanwhile shows why it cannot be opened', (tester) async {
-      // Listed as waiting, but gone by the time it is opened.
-      final backend = await start(tester, queue: [queueItemJson(id: 9)]);
-      await openDashboard(tester);
-
-      await tap(tester, find.text(arabic.startReviewing));
-
-      expect(find.byType(AdminListingScreen), findsOneWidget);
-      expect(find.text(arabic.reviewLoadFailed), findsOneWidget);
-      expect(tester.takeException(), isNull);
-
-      // Retry loads it again, for example after a temporary failure.
-      backend.reviewListings[9] = adminListingJson(id: 9);
-      await tap(tester, find.text(arabic.retry));
-      expect(find.text(arabic.reviewLoadFailed), findsNothing);
-      expect(find.text(arabic.decisionTitle), findsOneWidget);
-    });
-  });
-
-  group('status chart', () {
-    // Legend entries are buttons labelled "status: count, share".
-    Finder legend(String label) => find.bySemanticsLabel(RegExp('^${RegExp.escape(label)}: '));
-
-    testWidgets('selecting a status filters the queue; selecting it again shows every status', (tester) async {
-      final semantics = tester.ensureSemantics();
-      final backend = await start(tester, queue: [queueItemJson()]);
-      await openDashboard(tester);
-
-      await tap(tester, legend(arabic.statusRejected));
-      expect(backend.reviewRequests.last, 'GET /admin/listings?status=rejected');
-      // The status filter below shows the same selection.
-      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, arabic.statusRejected)).selected, isTrue);
-
-      await tap(tester, legend(arabic.statusRejected));
-      expect(backend.reviewRequests.last, 'GET /admin/listings');
-      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, arabic.categoryAll).first).selected, isTrue);
-      semantics.dispose();
-    });
-
-    testWidgets('the show-all control clears the status selection', (tester) async {
-      final backend = await start(tester, queue: [queueItemJson()]);
-      await openDashboard(tester);
-
-      // Waiting requests are shown at first, so the chart offers to show all.
-      await tap(tester, find.text(arabic.chartShowAll));
-
-      expect(backend.reviewRequests.last, 'GET /admin/listings');
-      expect(find.text(arabic.chartShowAll), findsNothing);
-    });
-
-    testWidgets('tapping a slice of the donut filters by that status', (tester) async {
-      final backend = await start(tester, queue: [queueItemJson()]);
-      await openDashboard(tester);
-      final donut = find.byWidgetPredicate((widget) => widget is StatusDonut);
-      final rect = tester.getRect(donut);
-      // 4 waiting, 6 approved, 2 rejected: the approved slice covers 120°–300° clockwise from 12 o'clock.
-      final radius = (rect.width - rect.width * 0.13) / 2;
-      final angle = 210 * math.pi / 180;
-      await tester.tapAt(rect.center + Offset(math.sin(angle), -math.cos(angle)) * radius);
-      await tester.pumpAndSettle();
-
-      expect(backend.reviewRequests.last, 'GET /admin/listings?status=approved');
-
-      // The hole in the middle is not a slice.
-      await tester.tapAt(rect.center);
-      await tester.pumpAndSettle();
-      expect(backend.reviewRequests.last, 'GET /admin/listings?status=approved');
-    });
-
-    testWidgets('handles a platform with no submitted listings yet', (tester) async {
-      final backend = FakeBackend(profile: profileJson(role: 'administrator'))
-        ..adminSummary = {
-          'users_by_role': {'customer': 0, 'boat_owner': 0, 'administrator': 1},
-          'listings_pending_review': 0,
-          'listings_approved': 0,
-          'listings_rejected': 0,
-          'documents_pending_review': 0,
-        };
-      await pumpApp(tester, size: const Size(390, 5000), apiClient: backend.client,
-          authService: FakeAuthService(signedIn: true));
-      await openDashboard(tester);
-
-      expect(tester.takeException(), isNull);
-      expect(find.text(arabic.chartEmpty), findsOneWidget);
-      expect(find.text(arabic.chartPercent(0)), findsNWidgets(3));
-      expect(find.text(arabic.heroAllClear), findsOneWidget);
-    });
-
-    testWidgets('shows a retry when the overview cannot be loaded', (tester) async {
-      final backend = await start(tester, queue: [queueItemJson()]);
-      backend.summaryStatus = 503;
-      await openDashboard(tester);
-
-      expect(find.text(arabic.summaryLoadFailed), findsOneWidget);
-      expect(find.byType(QueueCard), findsOneWidget);
-      backend.summaryStatus = null;
-      await tap(tester, find.widgetWithText(TextButton, arabic.retry));
-
-      expect(find.text(arabic.summaryLoadFailed), findsNothing);
-      expect(find.text(arabic.chartTitle), findsOneWidget);
-    });
-  });
-
-  group('filters', () {
-    final queue = [
-      queueItemJson(id: 1, title: 'انتظار مكتمل الرفع'),
-      queueItemJson(id: 2, title: 'انتظار مع رفض', approved: 2, pending: 1, rejected: 1),
-      queueItemJson(id: 3, title: 'انتظار ناقص', approved: 1, pending: 2, missing: 1),
-      queueItemJson(id: 4, title: 'معتمد', status: 'approved', approved: 4, pending: 0),
-      queueItemJson(id: 5, title: 'مرفوض', status: 'rejected', approved: 3, pending: 0, rejected: 1),
-    ];
-
-    Future<void> chip(WidgetTester tester, String label, {int index = 0}) =>
-        tap(tester, find.widgetWithText(ChoiceChip, label).at(index));
-
-    List<String> shownTitles(WidgetTester tester) => [
-          for (final card in tester.widgetList<QueueCard>(find.byType(QueueCard))) card.item.title,
-        ];
-
-    testWidgets('status and document filters combine and update the queue immediately', (tester) async {
-      final backend = await start(tester, queue: queue);
-      await openDashboard(tester);
-      expect(shownTitles(tester), ['انتظار مكتمل الرفع', 'انتظار مع رفض', 'انتظار ناقص']);
-
-      await chip(tester, arabic.filterIncomplete);
-      expect(backend.reviewRequests.last, 'GET /admin/listings?status=pending_review&documents=incomplete');
-      expect(shownTitles(tester), ['انتظار ناقص']);
-
-      await chip(tester, arabic.categoryAll);
-      await chip(tester, arabic.filterRejectedDocuments);
-      expect(backend.reviewRequests.last, 'GET /admin/listings?documents=rejected');
-      expect(shownTitles(tester), unorderedEquals(['انتظار مع رفض', 'مرفوض']));
-
-      await chip(tester, arabic.statusRejected);
-      expect(shownTitles(tester), ['مرفوض']);
-
-      await chip(tester, arabic.filterAllApproved);
-      await chip(tester, arabic.statusApproved);
-      expect(shownTitles(tester), ['معتمد']);
-    });
-
-    testWidgets('the clear button resets both groups and only shows while filtering', (tester) async {
-      final backend = await start(tester, queue: queue);
-      await openDashboard(tester);
-      await chip(tester, arabic.filterIncomplete);
-
-      await tap(tester, find.widgetWithText(TextButton, arabic.clearFilters));
-
-      expect(backend.reviewRequests.last, 'GET /admin/listings');
-      expect(find.byType(QueueCard), findsNWidgets(5));
-      expect(find.widgetWithText(TextButton, arabic.clearFilters), findsNothing);
-    });
-
-    testWidgets('the documents count selects and clears its filter', (tester) async {
-      final backend = await start(tester, queue: queue);
-      await openDashboard(tester);
-      final card = find.widgetWithText(MetricCard, arabic.adminCountDocuments);
-
-      await tap(tester, card);
-      expect(backend.reviewRequests.last, 'GET /admin/listings?status=pending_review&documents=awaiting_review');
-      expect(tester.widget<MetricCard>(card).selected, isTrue);
-
-      await tap(tester, card);
-      expect(backend.reviewRequests.last, 'GET /admin/listings?status=pending_review');
-      expect(tester.widget<MetricCard>(card).selected, isFalse);
-      // Account counts are information only, not buttons.
-      expect(tester.widget<MetricCard>(find.widgetWithText(MetricCard, arabic.adminCustomers)).onTap, isNull);
-    });
-
-    testWidgets('an empty pending queue says everything is reviewed', (tester) async {
+    testWidgets('nothing waiting is said clearly in the hero and the requests section', (tester) async {
       await start(tester);
       await openDashboard(tester);
 
-      expect(find.text(arabic.queueAllCaughtUp), findsOneWidget);
-      expect(find.text(arabic.queueAllCaughtUpHint), findsOneWidget);
+      expect(find.text(arabic.heroAllClear), findsOneWidget);
+      await tap(tester, find.text(arabic.adminSectionRequests));
+      expect(find.text(arabic.requestsEmpty), findsOneWidget);
     });
 
-    testWidgets('an empty filtered queue offers to clear the filters', (tester) async {
-      final backend = await start(tester);
+    testWidgets('owners, boats and trips can be filtered by status', (tester) async {
+      await start(
+        tester,
+        setUp: (backend) => backend
+          ..adminOwners[7] = ownerFixture()
+          ..adminOwners[8] = {...ownerDetailJson(id: 8, status: 'suspended', boats: []), 'business_name': 'مرسى الصيادين'}
+          ..moderationListings[1] = adminListingJson()
+          ..moderationListings[2] = adminListingJson(id: 2, title: 'رحلة موقوفة', status: 'suspended'),
+      );
       await openDashboard(tester);
-      await chip(tester, arabic.filterRejectedDocuments);
 
+      await tap(tester, find.text(arabic.adminSectionOwners));
+      expect(find.text('مرسى الصيادين'), findsOneWidget);
+      await tap(tester, find.widgetWithText(FilterPill, arabic.verificationPending));
+      expect(find.text('مرسى الصيادين'), findsNothing);
+      expect(find.text('قوارب البحر الأحمر'), findsOneWidget);
+      await tap(tester, find.widgetWithText(FilterPill, arabic.verificationExpired));
       expect(find.text(arabic.queueEmpty), findsOneWidget);
-      await tap(tester, find.widgetWithText(OutlinedButton, arabic.clearFilters));
 
-      expect(backend.reviewRequests.last, 'GET /admin/listings');
+      await tap(tester, find.text(arabic.adminSectionTrips));
+      expect(find.text('رحلة موقوفة'), findsOneWidget);
+      await tap(tester, find.widgetWithText(FilterPill, arabic.statusPublished));
+      expect(find.text('رحلة موقوفة'), findsNothing);
+      expect(find.byType(ListingStatusBadge), findsOneWidget);
     });
 
-    testWidgets('shows a loading state, then an error with retry', (tester) async {
-      final backend = await start(tester, queue: [queueItemJson()]);
-      backend.queueStatus = 503;
-      backend.responseGate = Completer<void>();
-      await tester.tap(find.byTooltip(arabic.adminDashboardTitle));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.text(arabic.loadingQueue), findsWidgets);
-      backend.responseGate!.complete();
-      await tester.pumpAndSettle();
-      expect(find.text(arabic.queueLoadFailed), findsOneWidget);
-
-      backend.queueStatus = null;
-      await tap(tester, find.text(arabic.retry).last);
-      expect(find.byType(QueueCard), findsOneWidget);
-    });
-    testWidgets('an expired session signs the administrator out with a notice', (tester) async {
-      final backend = await start(tester);
-      backend.queueStatus = 401;
-
+    testWidgets('a list that cannot be loaded offers a retry', (tester) async {
+      final backend = await start(tester, setUp: (backend) => backend.adminListStatus = 503);
       await openDashboard(tester);
+      await tap(tester, find.text(arabic.adminSectionOwners));
 
-      expect(find.text(arabic.sessionExpiredNotice), findsOneWidget);
-      expect(find.byType(QueueCard), findsNothing);
+      expect(find.text(arabic.queueLoadFailed), findsOneWidget);
+      backend.adminListStatus = null;
+      backend.adminOwners[7] = ownerFixture();
+      await tap(tester, find.text(arabic.retry).last);
+      expect(find.text('قوارب البحر الأحمر'), findsOneWidget);
     });
   });
 
-  group('listing review', () {
-    testWidgets('shows the trip, operator, documents and their checks', (tester) async {
-      await openReview(tester);
+  group('owner review', () {
+    testWidgets('shows identity, boats, captains and the documents worth deciding', (tester) async {
+      await openOwner(tester);
 
-      expect(find.byType(AdminListingScreen), findsOneWidget);
-      expect(find.text(arabic.operatorTitle), findsOneWidget);
       expect(find.text('Omar Owner'), findsOneWidget);
       expect(find.text('+966500000000'), findsOneWidget);
-      expect(find.text(arabic.passengers(10)), findsOneWidget);
-      expect(find.text(arabic.boatDetailsTitle), findsOneWidget);
-      for (final label in [
-        arabic.documentOwnerId,
-        arabic.documentCaptainLicense,
-        arabic.documentBoatLicense,
-        arabic.documentBoatRegistration,
-      ]) {
-        expect(find.text(label), findsOneWidget);
-      }
-      expect(find.text(arabic.adminDocPending), findsNWidgets(4));
-      expect(find.text(arabic.formatChecksPassed), findsNWidgets(4));
-      expect(find.text(arabic.checkTypeMatches), findsNWidgets(4));
-      expect(find.text(arabic.blockerDocumentsNotApproved), findsOneWidget);
-      expect(button(tester, arabic.approveListing).onPressed, isNull);
-      expect(button(tester, arabic.rejectListing).onPressed, isNotNull);
+      expect(find.text(arabic.waitingCount(4)), findsOneWidget, reason: 'three documents and the boat details');
+      expect(find.text(arabic.boatDetailsWaiting), findsOneWidget);
+      expect(find.text('old-id.pdf'), findsNothing, reason: 'superseded versions are history');
+      expect(find.text('license-2025.pdf'), findsOneWidget);
+      expect(find.text(arabic.documentRenewal), findsOneWidget);
+      expect(find.text(arabic.actionRevoke), findsOneWidget, reason: 'only the approved version can be revoked');
       expect(find.text(arabic.historyEmpty), findsOneWidget);
       // Wording never claims an official verification.
-      expect(find.textContaining('حكومي'), findsOneWidget);
       expect(find.text(arabic.reviewDisclaimer), findsOneWidget);
     });
 
     testWidgets('approving a document is confirmed and sends the version on screen', (tester) async {
-      final backend = await openReview(tester);
+      final backend = await openOwner(tester);
 
-      await tap(tester, find.text(arabic.actionApprove).first);
+      await tap(tester, inCard(arabic.documentOwnerId, arabic.actionApprove));
       expect(find.text(arabic.confirmDocumentApproveTitle), findsOneWidget);
       await tap(tester, inDialog(arabic.actionApprove));
 
-      expect(backend.reviewBodies.single, {'decision': 'approved', 'note': null, 'expected_version': 1});
-      expect(backend.reviewRequests, contains('POST /admin/listings/1/documents/owner_id/review'));
+      expect(backend.adminBodies.single, {'decision': 'approved', 'note': null, 'expected_version': 1});
+      expect(backend.adminRequests, contains('POST /admin/documents/11/review'));
       expect(find.text(arabic.documentApprovedMessage), findsOneWidget);
-      expect(find.text(arabic.adminDocApproved), findsOneWidget);
+      expect(find.text(arabic.adminDocApproved), findsWidgets);
+      expect(find.text(arabic.documentOwnerId), findsWidgets, reason: 'named in the history');
     });
 
     testWidgets('cancelling a confirmation sends nothing', (tester) async {
-      final backend = await openReview(tester);
+      final backend = await openOwner(tester);
 
-      await tap(tester, find.text(arabic.actionApprove).first);
+      await tap(tester, inCard(arabic.documentOwnerId, arabic.actionApprove));
       await tap(tester, inDialog(arabic.cancel));
 
-      expect(backend.reviewBodies, isEmpty);
+      expect(backend.adminBodies, isEmpty);
     });
 
-    testWidgets('rejecting a document requires a note, which is then shown', (tester) async {
-      final backend = await openReview(tester);
+    testWidgets('rejecting a document requires a reason, which is then shown', (tester) async {
+      final backend = await openOwner(tester);
 
-      await tap(tester, find.text(arabic.actionReject).first);
+      await tap(tester, inCard(arabic.documentOwnerId, arabic.actionReject));
       await tap(tester, inDialog(arabic.actionReject));
       expect(find.text(arabic.rejectionNoteRequired), findsOneWidget);
-      await tester.enterText(find.byType(TextFormField), '12345');
-      await tap(tester, inDialog(arabic.actionReject));
+      await giveReason(tester, arabic.actionReject, '12345');
       expect(find.text(arabic.rejectionNoteRequired), findsOneWidget);
-      expect(backend.reviewBodies, isEmpty);
+      expect(backend.adminBodies, isEmpty);
 
-      await tester.enterText(find.byType(TextFormField), '  الصورة غير واضحة  ');
-      await tap(tester, inDialog(arabic.actionReject));
+      await giveReason(tester, arabic.actionReject, '  الصورة غير واضحة  ');
 
-      expect(backend.reviewBodies.single, {'decision': 'rejected', 'note': 'الصورة غير واضحة', 'expected_version': 1});
+      expect(backend.adminBodies.single, {'decision': 'rejected', 'note': 'الصورة غير واضحة', 'expected_version': 1});
       expect(find.text(arabic.adminDocRejected), findsOneWidget);
       expect(find.text(arabic.documentReviewNote('الصورة غير واضحة')), findsOneWidget);
     });
 
-    testWidgets('the listing can be approved once every document is approved', (tester) async {
-      final backend = await openReview(tester, listing: adminListingJson(documents: allApproved()));
+    testWidgets('approving a renewal supersedes the version in force', (tester) async {
+      final backend = await openOwner(tester);
 
-      expect(button(tester, arabic.approveListing).onPressed, isNotNull);
-      await tap(tester, find.text(arabic.approveListing));
-      await tap(tester, inDialog(arabic.approveListing));
-
-      expect(backend.reviewBodies.single, {'expected_version': 3});
-      expect(backend.reviewRequests, contains('POST /admin/listings/1/approve'));
-      expect(find.text(arabic.listingApprovedMessage), findsOneWidget);
-      expect(find.descendant(of: find.byType(ListingStatusBadge), matching: find.text(arabic.statusApproved)),
-          findsOneWidget);
-      expect(find.text(arabic.reviewNotAvailable), findsOneWidget);
-      expect(find.text(arabic.approveListing), findsNothing);
-    });
-
-    testWidgets('rejecting the listing requires a reason, shown as the latest decision', (tester) async {
-      final backend = await openReview(tester);
-
-      await tap(tester, find.text(arabic.rejectListing));
-      await tap(tester, inDialog(arabic.actionReject));
-      expect(find.text(arabic.rejectionNoteRequired), findsOneWidget);
-      await tester.enterText(find.byType(TextFormField), 'السعر غير واقعي لهذه الرحلة');
-      await tap(tester, inDialog(arabic.actionReject));
-
-      expect(backend.reviewBodies.single, {'reason': 'السعر غير واقعي لهذه الرحلة', 'expected_version': 3});
-      expect(find.text(arabic.listingRejectedMessage), findsOneWidget);
-      expect(find.text(arabic.lastReviewTitle), findsOneWidget);
-      expect(find.text('السعر غير واقعي لهذه الرحلة'), findsOneWidget);
-    });
-
-    testWidgets('a decision refused because the item changed reloads it and explains why', (tester) async {
-      final backend = await openReview(tester);
-      backend.decisionStatus = 409;
-      backend.decisionDetail = 'The document changed since you opened it; reload it and review it again';
-      final loadsBefore = backend.reviewRequests.where((request) => request == 'GET /admin/listings/1').length;
-
-      await tap(tester, find.text(arabic.actionApprove).first);
+      final renewal = '${arabic.documentCaptainLicense} · Khalid Captain';
+      await tap(tester, find.descendant(of: card(renewal), matching: find.text(arabic.actionApprove)).first);
       await tap(tester, inDialog(arabic.actionApprove));
 
-      expect(find.text(arabic.reviewChanged), findsOneWidget);
-      expect(backend.reviewRequests.where((request) => request == 'GET /admin/listings/1').length, loadsBefore + 1);
+      final documents = (backend.adminOwners[7]!['documents'] as List).cast<Map<String, dynamic>>();
+      expect(documents.firstWhere((doc) => doc['id'] == 12)['validation_status'], 'superseded');
+      expect(find.text('license-2025.pdf'), findsNothing);
     });
 
-    testWidgets('expired and missing documents are flagged and cannot be approved', (tester) async {
-      await openReview(
+    testWidgets('an approved document can be revoked with a reason', (tester) async {
+      final backend = await openOwner(tester);
+
+      await tap(tester, find.text(arabic.actionRevoke));
+      expect(find.text(arabic.revokeDialogHint), findsOneWidget);
+      await giveReason(tester, arabic.actionRevoke, 'الرخصة موقوفة من الجهة المصدرة');
+
+      expect(backend.adminBodies.single,
+          {'decision': 'revoked', 'note': 'الرخصة موقوفة من الجهة المصدرة', 'expected_version': 1});
+      expect(backend.adminRequests, contains('POST /admin/documents/12/review'));
+      expect(find.text(arabic.documentRevokedMessage), findsOneWidget);
+      // The renewal waiting for review is now the only version shown; the revocation is in the history.
+      expect(find.text('license-2025.pdf'), findsNothing);
+      expect(find.textContaining(arabic.decisionRevoked), findsOneWidget);
+    });
+
+    testWidgets('expired documents and failed checks are flagged and cannot be approved', (tester) async {
+      await openOwner(
         tester,
-        listing: adminListingJson(
-          documents: documentsWith({
-            'captain_license': adminDocumentJson(
-              type: 'captain_license',
-              expiryState: 'expired',
-              expiryDate: '2026-01-31',
-              formatChecks: 'failed',
-            ),
-            'boat_license': adminDocumentJson(type: 'boat_license', status: null),
-            'boat_registration': adminDocumentJson(
-              type: 'boat_registration',
-              expiryState: 'not_provided',
-              expiryDate: null,
-              formatChecks: 'warning',
-            ),
-          }),
-        ),
+        owner: ownerDetailJson(documents: [
+          adminDocumentJson(expiryState: 'expired', expiryDate: '2026-01-31', formatChecks: 'failed'),
+        ]),
       );
 
       final expired = DateFormat.yMMMd('ar').format(DateTime(2026, 1, 31));
       expect(find.text(arabic.expiryExpired(expired)), findsOneWidget);
-      expect(find.text(arabic.formatChecksFailed), findsNWidgets(2));
-      expect(find.text(arabic.checkFileMissing), findsOneWidget);
-      expect(find.text(arabic.documentNotUploaded), findsOneWidget);
-      expect(find.text(arabic.expiryNotProvided), findsOneWidget);
-      expect(find.text(arabic.formatChecksWarning), findsOneWidget);
-      // Approve is offered only for the two documents that pass the checks.
-      expect(find.text(arabic.actionApprove), findsNWidgets(2));
-      expect(find.text(arabic.blockerDocumentsMissing), findsOneWidget);
-      expect(find.text(arabic.blockerDocumentsFailedChecks), findsOneWidget);
+      expect(find.text(arabic.formatChecksFailed), findsOneWidget);
+      expect(find.text(arabic.actionApprove), findsNothing);
+      expect(find.text(arabic.actionReject), findsOneWidget);
+    });
+
+    testWidgets('boat details are approved or rejected with the version on screen', (tester) async {
+      final backend = await openOwner(tester);
+
+      final boat = find.ancestor(of: find.text(arabic.boatDetailsWaiting), matching: find.byType(Column)).at(1);
+      await tap(tester, find.descendant(of: boat, matching: find.text(arabic.actionReject)).first);
+      expect(find.text(arabic.rejectBoatTitle('Blue Pearl')), findsOneWidget);
+      await giveReason(tester, arabic.actionReject, 'رقم التسجيل غير مطابق للاستمارة');
+
+      expect(backend.adminBodies.single,
+          {'decision': 'rejected', 'note': 'رقم التسجيل غير مطابق للاستمارة', 'expected_version': 1});
+      expect(backend.adminRequests, contains('POST /admin/boats/3/review'));
+      expect(find.text(arabic.boatRejectedMessage), findsOneWidget);
+      expect(find.text(arabic.boatDetailsWaiting), findsNothing);
+      expect(find.text(arabic.historyBoat('Blue Pearl')), findsOneWidget);
+    });
+
+    testWidgets('owners and boats are suspended with a reason and restored', (tester) async {
+      final backend = await openOwner(tester);
+
+      await tap(tester, find.text(arabic.suspendOwner));
+      expect(find.text(arabic.suspendDialogHint), findsOneWidget);
+      await giveReason(tester, arabic.actionSuspend, 'شكاوى متكررة من العملاء');
+      expect(backend.adminBodies.last, {'reason': 'شكاوى متكررة من العملاء'});
+      expect(find.text(arabic.suspensionNote('شكاوى متكررة من العملاء')), findsOneWidget);
+      expect(find.text(arabic.verificationSuspended), findsWidgets);
+
+      await tap(tester, find.text(arabic.restoreOwner));
+      await tap(tester, inDialog(arabic.actionRestore));
+      expect(backend.adminRequests, contains('POST /admin/owners/7/restore'));
+      expect(find.text(arabic.restoreOwner), findsNothing);
+
+      await tap(tester, find.text(arabic.suspendBoat));
+      await giveReason(tester, arabic.actionSuspend, 'القارب تحت الصيانة');
+      expect(backend.adminRequests, contains('POST /admin/boats/3/suspend'));
+      expect(find.text(arabic.restoreBoat), findsOneWidget);
+    });
+
+    testWidgets('a decision refused because the item changed reloads it and explains why', (tester) async {
+      final backend = await openOwner(tester);
+      backend.decisionStatus = 409;
+      backend.decisionDetail = 'It changed since you opened it; reload it and review it again';
+      final loadsBefore = backend.adminRequests.where((request) => request == 'GET /admin/owners/7').length;
+
+      await tap(tester, inCard(arabic.documentOwnerId, arabic.actionApprove));
+      await tap(tester, inDialog(arabic.actionApprove));
+
+      expect(find.text(arabic.reviewChanged), findsOneWidget);
+      expect(backend.adminRequests.where((request) => request == 'GET /admin/owners/7'), hasLength(loadsBefore + 1));
     });
 
     testWidgets('image documents can be previewed and every document downloaded', (tester) async {
@@ -659,84 +429,99 @@ void main() {
         return true;
       };
       addTearDown(() => DocumentFiles.save = originalSave);
-      final backend = await openReview(
+      final backend = await openOwner(
         tester,
-        listing: adminListingJson(
-          documents: documentsWith({
-            'owner_id': adminDocumentJson(contentType: 'image/png', fileName: 'id.png'),
-          }),
-        ),
+        owner: ownerDetailJson(documents: [
+          adminDocumentJson(contentType: 'image/png', fileName: 'id.png'),
+          adminDocumentJson(id: 14, type: 'boat_license', boatId: 3, boatName: 'Blue Pearl'),
+        ]),
       );
-      backend.reviewFiles['1/owner_id'] = Uint8List.fromList(png);
-      backend.reviewFiles['1/captain_license'] = Uint8List.fromList('%PDF-1.7 %%EOF'.codeUnits);
+      backend.adminFiles[11] = Uint8List.fromList(png);
+      backend.adminFiles[14] = Uint8List.fromList('%PDF-1.7 %%EOF'.codeUnits);
 
-      expect(find.text(arabic.documentView), findsOneWidget);
       await tap(tester, find.text(arabic.documentView));
       expect(find.byType(Image), findsOneWidget);
       await tap(tester, find.text(MaterialLocalizations.of(tester.element(find.byType(Dialog))).closeButtonLabel));
       await tap(tester, find.text(arabic.documentDownload).at(1));
 
-      expect(backend.reviewRequests, contains('GET /admin/listings/1/documents/owner_id/file'));
+      expect(backend.adminRequests, containsAll(['GET /admin/documents/11/file', 'GET /admin/documents/14/file']));
       expect(saved, ['scan.pdf application/pdf']);
       expect(find.text(arabic.documentSaved), findsOneWidget);
     });
 
     testWidgets('a decision cannot be sent twice while it is running', (tester) async {
-      final backend = await openReview(tester, listing: adminListingJson(documents: allApproved()));
+      final backend = await openOwner(tester);
       backend.responseGate = Completer<void>();
 
-      await tap(tester, find.text(arabic.approveListing));
-      await tester.tap(inDialog(arabic.approveListing));
+      await tap(tester, inCard(arabic.documentOwnerId, arabic.actionApprove));
+      await tester.tap(inDialog(arabic.actionApprove));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expect(button(tester, arabic.approveListing).onPressed, isNull);
-      expect(button(tester, arabic.rejectListing).onPressed, isNull);
-      await tester.tap(find.text(arabic.approveListing), warnIfMissed: false);
+      expect(button(tester, arabic.suspendOwner).onPressed, isNull);
+      await tester.tap(inCard(arabic.documentOwnerId, arabic.actionApprove), warnIfMissed: false);
       backend.responseGate!.complete();
       await tester.pumpAndSettle();
-      expect(backend.reviewBodies, hasLength(1));
+      expect(backend.adminBodies, hasLength(1));
+    });
+  });
+
+  group('trip moderation', () {
+    testWidgets('shows the trip, amenities and whether its owner, boat and captain are verified', (tester) async {
+      await openListing(tester);
+
+      expect(find.text(arabic.moderationPanelTitle), findsOneWidget);
+      expect(find.text(arabic.amenityDrinks), findsOneWidget);
+      expect(find.text(arabic.passengers(10)), findsOneWidget);
+      expect(find.text(arabic.verificationVerified), findsNWidgets(3));
+      expect(find.text(arabic.suspendListing), findsOneWidget);
+      // There is no approval: owners publish directly.
+      expect(find.text(arabic.actionApprove), findsNothing);
     });
 
-    testWidgets('works at 320 px wide in Arabic and English', (tester) async {
-      await openReview(tester, size: const Size(320, 9000));
-      expect(tester.takeException(), isNull);
+    testWidgets('suspending requires a reason; restoring publishes the trip again', (tester) async {
+      final backend = await openListing(tester);
 
-      await tap(tester, find.byType(LanguageButton));
+      await tap(tester, find.text(arabic.suspendListing));
+      await tap(tester, inDialog(arabic.actionSuspend));
+      expect(find.text(arabic.rejectionNoteRequired), findsOneWidget);
+      await giveReason(tester, arabic.actionSuspend, 'وصف مضلل للرحلة');
 
-      expect(tester.takeException(), isNull);
-      expect(find.text(english.adminDocPending), findsNWidgets(4));
-      expect(find.text(english.approveListing), findsOneWidget);
-      expect(Directionality.of(tester.element(find.byType(AdminListingScreen))), TextDirection.ltr);
+      expect(backend.adminBodies.single, {'reason': 'وصف مضلل للرحلة'});
+      expect(find.text(arabic.listingSuspendedMessage), findsOneWidget);
+      expect(find.text(arabic.suspensionNote('وصف مضلل للرحلة')), findsOneWidget);
+      expect(find.descendant(of: find.byType(ListingStatusBadge), matching: find.text(arabic.statusSuspended)),
+          findsOneWidget);
+
+      await tap(tester, find.text(arabic.restoreListing));
+      await tap(tester, inDialog(arabic.actionRestore));
+      expect(backend.adminRequests.last, 'POST /admin/listings/1/restore');
+      expect(find.text(arabic.suspendListing), findsOneWidget);
+      expect(find.textContaining(arabic.decisionRestored), findsOneWidget);
     });
 
-    testWidgets('the dashboard works at 320 px wide', (tester) async {
-      await start(tester, queue: [queueItemJson()], size: const Size(320, 4000));
-      await openDashboard(tester);
+    testWidgets('a suspended trip whose requirements lapsed cannot be restored, and says why', (tester) async {
+      await openListing(
+        tester,
+        listing: adminListingJson(status: 'suspended', blockers: ['captain_not_verified'], moderationNote: 'شكوى'),
+      );
 
-      expect(tester.takeException(), isNull);
-      expect(find.byType(QueueCard), findsOneWidget);
-      expect(Directionality.of(tester.element(find.byType(QueueCard))), TextDirection.rtl);
+      expect(find.text(arabic.blockerCaptainNotVerified), findsOneWidget);
+      expect(button(tester, arabic.restoreListing).onPressed, isNull);
+    });
+
+    testWidgets('opens the owner behind the trip', (tester) async {
+      await openListing(tester);
+
+      await tap(tester, find.text(arabic.openOwner));
+
+      expect(find.byType(AdminOwnerScreen), findsOneWidget);
     });
   });
 
   group('responsive layout', () {
     const widths = [320.0, 360.0, 390.0, 430.0, 768.0, 1024.0, 1440.0];
-
-    testWidgets('a single request uses the full width on desktop instead of half of it', (tester) async {
-      await start(tester, queue: [queueItemJson()], size: const Size(1440, 3000));
-      await openDashboard(tester);
-
-      final card = tester.getRect(find.byType(QueueCard));
-      final filters = tester.getRect(find.ancestor(of: find.text(arabic.filtersTitle), matching: find.byType(AdminSurface)));
-      expect(card.width, moreOrLessEquals(filters.width, epsilon: 1));
-      expect(tester.widget<QueueCard>(find.byType(QueueCard)).horizontal, isTrue);
-      // The chart sits beside the counts.
-      final chart = tester.getRect(find.byWidgetPredicate((widget) => widget is StatusDonut));
-      final documents = tester.getRect(find.widgetWithText(MetricCard, arabic.adminCountDocuments));
-      expect(documents.top, lessThan(chart.bottom));
-    });
 
     testWidgets('the sidebar opens the account and the trips; the current page is not a button', (tester) async {
       await start(tester, size: const Size(1440, 3000));
@@ -756,115 +541,61 @@ void main() {
     });
 
     for (final width in widths) {
-      testWidgets('dashboard at $width px in Arabic and English', (tester) async {
-        await start(
-          tester,
-          queue: [queueItemJson(id: 1), queueItemJson(id: 2, title: 'رحلة صيد', missing: 1, pending: 2)],
-          size: Size(width, 6000),
-        );
-        await openDashboard(tester);
+      testWidgets('dashboard and owner review at $width px in Arabic and English', (tester) async {
+        await openOwner(tester, size: Size(width, 9000));
+        expect(tester.takeException(), isNull);
+        Navigator.of(tester.element(find.byType(AdminOwnerScreen))).pop();
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
         // The side navigation replaces the app bar actions from 1024 px.
         expect(find.text(arabic.adminConsoleLabel), width >= 1024 ? findsOneWidget : findsNothing);
         expect(find.byTooltip(arabic.navBrowseTrips), width >= 1024 ? findsNothing : findsOneWidget);
-
-        // Content is centred, never pushed to one side, and cards use the width they are given.
-        final card = tester.getRect(find.byType(QueueCard).first);
-        final page = tester.getRect(find.byType(ListView).first);
-        expect((card.center.dx - page.center.dx).abs(), lessThan(page.width / 2), reason: 'card inside the page');
-        expect(card.width, greaterThan(page.width * (width >= 1024 ? 0.35 : 0.8)));
-        final cards = find.byType(QueueCard);
-        final sameRow = tester.getTopLeft(cards.at(0)).dy == tester.getTopLeft(cards.at(1)).dy;
-        // At 1024 px the side navigation leaves too little room, so two per row starts on larger screens.
-        expect(sameRow, width >= 1440, reason: 'two cards per row only on wide screens');
-
-        await tap(tester, find.byType(LanguageButton));
-        expect(tester.takeException(), isNull);
-        expect(find.text(english.adminWelcome('Sara')), findsOneWidget);
-        expect(Directionality.of(tester.element(find.byType(QueueCard).first)), TextDirection.ltr);
-      });
-
-      testWidgets('review at $width px in Arabic and English', (tester) async {
-        await openReview(tester, size: Size(width, 9000));
-        expect(tester.takeException(), isNull);
-
-        final documents = tester.getRect(find.text(arabic.requiredDocumentsTitle));
-        final decision = tester.getRect(find.text(arabic.decisionTitle));
-        if (width >= 1024) {
-          // Documents and the decision panel sit side by side; in Arabic the documents are on the right.
-          expect(decision.top, lessThan(documents.bottom + 200));
-          expect(documents.left, greaterThan(decision.left));
-        } else {
-          expect(decision.top, greaterThan(documents.bottom));
+        for (final section in [arabic.adminSectionOverview, arabic.adminSectionBoats, arabic.adminSectionTrips]) {
+          await tap(tester, find.text(section));
+          expect(tester.takeException(), isNull, reason: section);
         }
 
         await tap(tester, find.byType(LanguageButton));
         expect(tester.takeException(), isNull);
-        expect(find.text(english.reviewRequest), findsWidgets);
+        expect(find.text(english.adminWelcome('Sara')), findsOneWidget);
+        await tap(tester, find.text(english.adminSectionRequests));
+        await tap(tester, find.text(english.requestOwnerIdentity).last);
+        expect(tester.takeException(), isNull);
+        expect(Directionality.of(tester.element(find.byType(AdminOwnerScreen))), TextDirection.ltr);
+      });
+
+      testWidgets('trip moderation at $width px in Arabic and English', (tester) async {
+        await openListing(tester, size: Size(width, 9000));
+        expect(tester.takeException(), isNull);
+
+        final facts = tester.getRect(find.text(arabic.tripDetailsTitle));
+        final panel = tester.getRect(find.text(arabic.moderationPanelTitle));
+        if (width >= 1024) {
+          // The trip details and the moderation panel sit side by side; in Arabic the details are on the right.
+          expect(facts.left, greaterThan(panel.left));
+        } else {
+          expect(facts.top, greaterThan(panel.bottom));
+        }
+
+        await tap(tester, find.byType(LanguageButton));
+        expect(tester.takeException(), isNull);
+        expect(find.text(english.moderationTitle), findsOneWidget);
       });
     }
 
-    testWidgets('the rejection dialog fits a 320 px screen', (tester) async {
-      await openReview(tester, size: const Size(320, 9000));
-      await tap(tester, find.text(arabic.rejectListing));
+    testWidgets('the reason dialog fits a 320 px screen', (tester) async {
+      await openOwner(tester, size: const Size(320, 9000));
+      await tap(tester, inCard(arabic.documentOwnerId, arabic.actionReject));
       // A small phone screen with the dialog open.
       tester.view.physicalSize = const Size(320, 640);
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      await tester.enterText(find.byType(TextFormField), 'قارب غير مطابق');
+      await tester.enterText(find.byType(TextFormField), 'الصورة غير واضحة');
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text(arabic.rejectionDialogHint), findsOneWidget);
-    });
-  });
-
-  group('owner feedback', () {
-    Future<FakeBackend> openOwnerListing(WidgetTester tester, Map<String, dynamic> listing) async {
-      final backend = FakeBackend(profile: profileJson(role: 'boat_owner'))..ownerListings.add(listing);
-      backend.listingDocuments[1] = {
-        'boat_license': {
-          ...documentJson(type: 'boat_license', status: 'rejected'),
-          'review_note': 'صورة الرخصة غير واضحة',
-        },
-      };
-      await pumpApp(tester, size: const Size(800, 4000), apiClient: backend.client,
-          authService: FakeAuthService(signedIn: true));
-      await tap(tester, find.byTooltip(arabic.ownerDashboardTitle));
-      await tap(tester, find.text(listing['title'] as String));
-      return backend;
-    }
-
-    Map<String, dynamic> reviewed(String status) => {
-          ...ownerListingJson(status: status, missingDocuments: ['boat_license']),
-          'review_decision': 'rejected',
-          'review_note': 'يرجى رفع رخصة قارب واضحة',
-          'reviewed_at': '2026-11-24T10:00:00Z',
-        };
-
-    testWidgets('a rejected listing shows the reason and the document note', (tester) async {
-      await openOwnerListing(tester, reviewed('rejected'));
-
-      expect(find.text(arabic.rejectionReasonTitle), findsOneWidget);
-      expect(find.text('يرجى رفع رخصة قارب واضحة'), findsOneWidget);
-      expect(find.text(arabic.documentReviewNote('صورة الرخصة غير واضحة')), findsOneWidget);
-      expect(find.text(arabic.actionEdit), findsOneWidget);
-    });
-
-    testWidgets('after editing, the reason is shown as earlier feedback; once resubmitted it is hidden',
-        (tester) async {
-      await openOwnerListing(tester, reviewed('draft'));
-      final date = DateFormat.yMMMd('ar').format(DateTime.parse('2026-11-24T10:00:00Z').toLocal());
-      expect(find.text(arabic.previousReviewFeedback(date)), findsOneWidget);
-      expect(find.text('يرجى رفع رخصة قارب واضحة'), findsOneWidget);
-    });
-
-    testWidgets('a listing waiting for a new review does not show the old reason', (tester) async {
-      await openOwnerListing(tester, reviewed('pending_review'));
-
-      expect(find.text(arabic.rejectionReasonTitle), findsNothing);
-      expect(find.text('يرجى رفع رخصة قارب واضحة'), findsNothing);
     });
   });
 }

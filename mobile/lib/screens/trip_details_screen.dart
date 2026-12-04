@@ -49,7 +49,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.trip.localizedTitle(l10n.localeName), overflow: TextOverflow.ellipsis),
+        title: Text(widget.trip.title, overflow: TextOverflow.ellipsis),
         actions: [LanguageButton(onPressed: widget.onToggleLanguage)],
       ),
       body: SingleChildScrollView(
@@ -99,7 +99,7 @@ class _TripDetailsContent extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final locale = l10n.localeName;
     final textTheme = Theme.of(context).textTheme;
-    final description = trip.localizedDescription(locale);
+    final description = trip.description;
 
     final image = ClipRRect(
       borderRadius: BorderRadius.circular(16),
@@ -117,16 +117,28 @@ class _TripDetailsContent extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          trip.localizedTitle(locale),
+          trip.title,
           style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: AppSpacing.xs),
         IconLabel(icon: Icons.place_outlined, text: trip.localizedMarina(locale)),
       ],
     );
-    final about = description == null
+    final about = description == null && trip.amenities.isEmpty
         ? null
-        : _SectionCard(title: l10n.aboutTrip, child: Text(description));
+        : _SectionCard(
+            title: l10n.aboutTrip,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (description != null) Text(description),
+                if (trip.amenities.isNotEmpty) ...[
+                  if (description != null) const SizedBox(height: AppSpacing.md),
+                  AmenityList(amenities: trip.amenities),
+                ],
+              ],
+            ),
+          );
     final boat = trip.boatDetails == null
         ? null
         : _SectionCard(title: l10n.boatDetailsTitle, child: Text(trip.boatDetails!));

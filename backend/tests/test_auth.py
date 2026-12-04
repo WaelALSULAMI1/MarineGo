@@ -28,6 +28,7 @@ from app.database import get_connection
 from app.grant_admin import GrantAdminError, grant_admin
 from app.main import create_app
 from app.migrations import DEMO_SEED_FILE, SHOWCASE_SEED_FILE, load_seed
+from tests.conftest import approved_document
 
 PROJECT_ID = "marinego-test"
 KEY_ID = "test-key-1"
@@ -252,22 +253,39 @@ def test_every_route_outside_public_browsing_requires_a_token(client: TestClient
         "/owner/marinas",
         "/owner/listings",
         "/owner/listings/{listing_id}",
-        "/owner/listings/{listing_id}/submit",
-        "/owner/listings/{listing_id}/withdraw",
+        "/owner/listings/{listing_id}/publish",
+        "/owner/listings/{listing_id}/unpublish",
         "/owner/listings/{listing_id}/archive",
         "/owner/listings/{listing_id}/restore",
-        "/owner/listings/{listing_id}/documents",
-        "/owner/listings/{listing_id}/documents/{document_type}",
-        "/owner/listings/{listing_id}/documents/{document_type}/file",
         "/owner/listings/{listing_id}/manifest",
+        "/owner/boats",
+        "/owner/boats/{boat_id}",
+        "/owner/boats/{boat_id}/archive",
+        "/owner/boats/{boat_id}/documents/{document_type}",
+        "/owner/captains",
+        "/owner/captains/{captain_id}/archive",
+        "/owner/captains/{captain_id}/license",
+        "/owner/documents",
+        "/owner/documents/owner_id",
+        "/owner/documents/{document_id}",
+        "/owner/documents/{document_id}/file",
         "/admin/summary",
+        "/admin/verification-requests",
+        "/admin/documents/{document_id}",
+        "/admin/documents/{document_id}/file",
+        "/admin/documents/{document_id}/review",
+        "/admin/owners",
+        "/admin/owners/{owner_id}",
+        "/admin/owners/{owner_id}/suspend",
+        "/admin/owners/{owner_id}/restore",
+        "/admin/boats",
+        "/admin/boats/{boat_id}/review",
+        "/admin/boats/{boat_id}/suspend",
+        "/admin/boats/{boat_id}/restore",
         "/admin/listings",
         "/admin/listings/{listing_id}",
-        "/admin/listings/{listing_id}/approve",
-        "/admin/listings/{listing_id}/reject",
-        "/admin/listings/{listing_id}/documents/{document_type}",
-        "/admin/listings/{listing_id}/documents/{document_type}/file",
-        "/admin/listings/{listing_id}/documents/{document_type}/review",
+        "/admin/listings/{listing_id}/suspend",
+        "/admin/listings/{listing_id}/restore",
         "/bookings",
         "/bookings/{booking_id}",
         "/bookings/{booking_id}/cancel",
@@ -334,7 +352,7 @@ def test_boat_owner_registration_creates_unverified_operator(client: TestClient,
     assert owners == [("Test Boats",)]
 
 
-def test_showcase_operator_keeps_its_listings_and_is_verified(client: TestClient, db: psycopg.Connection) -> None:
+def test_published_listings_alone_do_not_verify_an_owner(client: TestClient, db: psycopg.Connection) -> None:
     load_seed(db, DEMO_SEED_FILE)
     load_seed(db, SHOWCASE_SEED_FILE)
     token = make_token("showcase-owner-001", "showcase.owner.one@example.com")
@@ -343,8 +361,20 @@ def test_showcase_operator_keeps_its_listings_and_is_verified(client: TestClient
     summary = client.get("/owner/summary", headers=bearer(token)).json()
 
     assert profile["role"] == "boat_owner"
-    assert profile["verified_operator"] is True
-    assert summary["listing_counts"]["approved"] == 4
+    assert profile["verified_operator"] is False
+    assert (summary["verification_status"], summary["listing_counts"]["published"]) == ("unverified", 4)
+
+
+def test_an_approved_identity_document_verifies_the_owner(client: TestClient, db: psycopg.Connection) -> None:
+    register_owner(client)
+    owner_id = db.execute("SELECT owner_id FROM boat_owners").fetchone()[0]
+    headers = bearer(make_token(OWNER_UID, "owner.test@example.com"))
+    approved_document(db, owner_id, "owner_id")
+
+    assert client.get("/me", headers=headers).json()["verified_operator"] is True
+    assert client.get("/owner/summary", headers=headers).json()["verification_status"] == "verified"
+    db.execute("UPDATE documents SET expiry_date = current_date - 1")
+    assert client.get("/owner/summary", headers=headers).json()["verification_status"] == "expired"
 
 
 @pytest.mark.parametrize(
@@ -498,7 +528,7 @@ def test_boat_owner_sees_only_own_listing_counts(client: TestClient, db: psycopg
         """
         INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_location, status)
         VALUES (%s, 'Draft trip', 'fishing', 100, 4, 'Test marina', 'draft'),
-               (%s, 'Waiting trip', 'diving', 200, 6, 'Test marina', 'pending_review')
+               (%s, 'Published trip', 'diving', 200, 6, 'Test marina', 'published')
         """,
         (owner_id, owner_id),
     )
@@ -509,7 +539,8 @@ def test_boat_owner_sees_only_own_listing_counts(client: TestClient, db: psycopg
     assert summary == {
         "business_name": "Test Boats",
         "verified_operator": False,
-        "listing_counts": {"draft": 1, "pending_review": 1, "approved": 0, "rejected": 0, "archived": 0},
+        "verification_status": "unverified",
+        "listing_counts": {"draft": 1, "published": 1, "archived": 0, "suspended": 0},
     }
     assert client.get("/admin/summary", headers=headers).status_code == 403
 
@@ -525,8 +556,15 @@ def test_granted_administrator_can_use_admin_endpoint_only(client: TestClient, d
     summary = client.get("/admin/summary", headers=headers)
     assert summary.status_code == 200
     assert summary.json()["users_by_role"] == {"customer": 3, "boat_owner": 2, "administrator": 2}
-    assert summary.json()["listings_pending_review"] == 1
-    assert summary.json()["documents_pending_review"] == 1
+    assert {key: value for key, value in summary.json().items() if key != "users_by_role"} == {
+        "verification_requests": 1,
+        "verified_owners": 0,
+        "suspended_owners": 0,
+        "registered_boats": 1,
+        "boats_awaiting_approval": 1,
+        "published_listings": 2,
+        "suspended_listings": 0,
+    }
     assert client.get("/me", headers=headers).json()["role"] == "administrator"
     assert client.get("/owner/summary", headers=headers).status_code == 403
 

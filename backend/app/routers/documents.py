@@ -1,8 +1,9 @@
-"""Boat owners' listing documents: upload, list, download and delete.
+"""Boat owners' verification documents: upload, list, download and withdraw.
 
-Uploads are sent as the raw request body (no multipart form), so the file can be streamed to disk with a
-size limit and no extra dependency. Every route checks the token, the boat owner role and that the listing
-belongs to the signed-in owner.
+Identity documents belong to the owner account, licenses and registrations to a registered boat, and captain
+licenses to a captain. Each upload is a new version waiting for an administrator; an approved version stays in
+force until a newer one is approved. Uploads are sent as the raw request body (no multipart form), so the file
+can be streamed to disk with a size limit and no extra dependency.
 """
 
 import os
@@ -12,35 +13,31 @@ from typing import Annotated, Any
 from urllib.parse import unquote
 
 import psycopg
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
-from app import documents, listings
+from app import documents, fleet
 from app.auth import ROLE_ERROR_RESPONSES, Connection
 from app.config import Settings, get_settings
-from app.document_storage import EXTENSIONS, DocumentContentType, DocumentTooLarge
-from app.documents import DocumentType, NewFile, OwnerDocument
+from app.document_storage import EXTENSIONS, DocumentContentType, DocumentStorage, DocumentTooLarge
+from app.documents import BoatDocumentType, DocumentType, NewFile, OwnerDocument, Subject
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
-from app.routers.owner import (
-    NOT_FOUND,
-    SHOWCASE_READ_ONLY,
-    BoatOwner,
-    ListingId,
-    Storage,
-    owner_id_of,
-    remove_file_quietly,
-)
+from app.routers.owner import BoatId, BoatOwner, CaptainId, Storage, owner_id_of, remove_file_quietly
+from app.routers.trips import BIGINT_MAX
 
 router = APIRouter(
-    prefix="/owner/listings",
+    prefix="/owner",
     tags=["boat owner documents"],
     responses={**ROLE_ERROR_RESPONSES, **VALIDATION_ERROR_RESPONSES},
 )
 
+DocumentId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
+
 DOCUMENT_NOT_FOUND = "Document not found"
+BOAT_NOT_FOUND = "Boat not found"
+CAPTAIN_NOT_FOUND = "Captain not found"
 FILE_MISSING = "The document file is missing; upload it again"
-DOCUMENTS_LOCKED = "Documents can only be changed while the listing is a draft or rejected"
 UNSUPPORTED_TYPE = "Only PDF, JPEG and PNG files are accepted"
 EXTENSION_MISMATCH = "The file name extension does not match the file type"
 INVALID_NAME = "The file name contains characters that are not allowed"
@@ -66,12 +63,8 @@ def _error(code: int, description: str) -> dict[int | str, dict[str, Any]]:
     return {code: {"model": ErrorResponse, "description": description}}
 
 
-CHANGE_RESPONSES = {
-    **_error(status.HTTP_404_NOT_FOUND, "Listing or document not found"),
-    **_error(status.HTTP_409_CONFLICT, "Documents cannot be changed in the listing's current status"),
-}
 UPLOAD_RESPONSES = {
-    **CHANGE_RESPONSES,
+    **_error(status.HTTP_404_NOT_FOUND, "Boat or captain not found"),
     **_error(status.HTTP_413_CONTENT_TOO_LARGE, TOO_LARGE),
     **_error(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, UNSUPPORTED_TYPE),
     **_error(status.HTTP_503_SERVICE_UNAVAILABLE, STORAGE_UNAVAILABLE),
@@ -111,75 +104,34 @@ def _check_expiry(expiry_date: date | None) -> None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, INVALID_EXPIRY)
 
 
-def _require_changeable(listing: tuple[str, bool] | None) -> None:
-    """Documents may change only while the owner can edit the listing, so a listing under review or
-    already approved never changes without a new administrator review."""
-    if listing is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND)
-    listing_status, is_showcase = listing
-    if is_showcase:
-        raise HTTPException(status.HTTP_409_CONFLICT, SHOWCASE_READ_ONLY)
-    if listing_status not in listings.EDITABLE:
-        raise HTTPException(status.HTTP_409_CONFLICT, DOCUMENTS_LOCKED)
-
-
-def _check_changeable(connection: psycopg.Connection, owner_id: int, listing_id: int) -> None:
-    with connection.transaction():
-        _require_changeable(documents.lock_listing(connection, owner_id, listing_id))
-
-
 def _save(
-    connection: psycopg.Connection,
-    owner_id: int,
-    listing_id: int,
-    document_type: DocumentType,
-    new_file: NewFile,
-    expiry_date: date | None,
-) -> tuple[OwnerDocument, bool, str | None]:
+    connection: psycopg.Connection, subject: Subject, new_file: NewFile, expiry_date: date | None
+) -> tuple[OwnerDocument, str | None]:
     with connection.transaction():
-        # Checked again under a row lock: the listing may have been submitted while the file was uploading.
-        _require_changeable(documents.lock_listing(connection, owner_id, listing_id))
-        return documents.save_document(connection, listing_id, document_type, new_file, expiry_date)
+        # Checked again inside the transaction: the boat or captain may have been archived during the upload.
+        fleet.ensure_usable(connection, subject.owner_id, subject.boat_id, subject.captain_id)
+        return documents.save_document(connection, subject, new_file, expiry_date)
 
 
-@router.get("/{listing_id}/documents", responses=_error(status.HTTP_404_NOT_FOUND, NOT_FOUND))
-def list_listing_documents(listing_id: ListingId, owner: BoatOwner, connection: Connection) -> list[OwnerDocument]:
-    if listings.get_listing(connection, owner_id_of(owner), listing_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND)
-    return documents.list_documents(connection, listing_id)
-
-
-@router.put("/{listing_id}/documents/{document_type}", responses=UPLOAD_RESPONSES)
-async def upload_document(
-    listing_id: ListingId,
-    document_type: DocumentType,
+async def _upload(
+    subject: Subject,
     request: Request,
     response: Response,
-    owner: BoatOwner,
-    connection: Connection,
-    storage: Storage,
-    settings: Annotated[Settings, Depends(get_settings)],
-    content_type: Annotated[str, Header(description="application/pdf, image/jpeg or image/png")],
-    x_document_name: Annotated[
-        str | None, Header(description="Original file name, percent-encoded UTF-8. Display only.")
-    ] = None,
-    expiry_date: Annotated[date | None, Query(description="Optional expiry date printed on the document")] = None,
+    connection: psycopg.Connection,
+    storage: DocumentStorage,
+    settings: Settings,
+    content_type: str,
+    file_name_header: str | None,
+    expiry_date: date | None,
 ) -> OwnerDocument:
-    """Uploads the document of this type for the listing, replacing the current one if there is one.
-
-    The request body is the file itself. A replacement starts a new administrator review.
-    Returns 201 for a new document and 200 for a replacement. An empty, corrupt or mismatched file,
-    an invalid name or expiry date returns 422 with a `detail` message.
-    """
-    owner_id = owner_id_of(owner)
     declared = _declared_type(content_type)
-    file_name = _display_name(x_document_name, document_type, declared)
+    file_name = _display_name(file_name_header, subject.document_type, declared)
     _check_expiry(expiry_date)
     max_bytes = settings.max_document_bytes
     length = request.headers.get("content-length", "")
     if length.isdigit() and int(length) > max_bytes:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, TOO_LARGE)
-    await run_in_threadpool(_check_changeable, connection, owner_id, listing_id)
+    await run_in_threadpool(fleet.ensure_usable, connection, subject.owner_id, subject.boat_id, subject.captain_id)
 
     try:
         stored = await storage.save(request.stream(), max_bytes)
@@ -193,29 +145,88 @@ async def upload_document(
 
     new_file = NewFile(stored.key, file_name, declared, stored.size)
     try:
-        document, replaced, old_key = await run_in_threadpool(
-            _save, connection, owner_id, listing_id, document_type, new_file, expiry_date
-        )
+        document, old_key = await run_in_threadpool(_save, connection, subject, new_file, expiry_date)
     except BaseException:
         # Nothing refers to the new file if the database change failed, so it is removed.
         remove_file_quietly(storage, stored.key)
         raise
     if old_key is not None:
         remove_file_quietly(storage, old_key)
-    response.status_code = status.HTTP_200_OK if replaced else status.HTTP_201_CREATED
+    response.status_code = status.HTTP_200_OK if old_key is not None else status.HTTP_201_CREATED
     return document
 
 
+Settings_ = Annotated[Settings, Depends(get_settings)]
+ContentType = Annotated[str, Header(alias="content-type", description="application/pdf, image/jpeg or image/png")]
+DocumentName = Annotated[
+    str | None, Header(alias="x-document-name", description="Original file name, percent-encoded UTF-8. Display only.")
+]
+ExpiryDate = Annotated[date | None, Query(description="Optional expiry date printed on the document")]
+UPLOAD_DOC = """The request body is the file itself. It becomes the version waiting for an administrator, replacing
+    an earlier upload still waiting (200) or added as a new version (201); an approved version stays in force until
+    this one is approved. An empty, corrupt or mismatched file, an invalid name or expiry date returns 422."""
+
+
+@router.put("/documents/owner_id", responses=UPLOAD_RESPONSES, description=f"Identity document. {UPLOAD_DOC}")
+async def upload_identity_document(
+    request: Request, response: Response, owner: BoatOwner, connection: Connection, storage: Storage,
+    settings: Settings_, content_type: ContentType, x_document_name: DocumentName = None,
+    expiry_date: ExpiryDate = None,
+) -> OwnerDocument:
+    subject = Subject(owner_id_of(owner), "owner_id")
+    return await _upload(
+        subject, request, response, connection, storage, settings, content_type, x_document_name, expiry_date
+    )
+
+
+@router.put(
+    "/boats/{boat_id}/documents/{document_type}", responses=UPLOAD_RESPONSES, description=f"Boat document. {UPLOAD_DOC}"
+)
+async def upload_boat_document(
+    boat_id: BoatId, document_type: BoatDocumentType, request: Request, response: Response, owner: BoatOwner,
+    connection: Connection, storage: Storage, settings: Settings_, content_type: ContentType,
+    x_document_name: DocumentName = None, expiry_date: ExpiryDate = None,
+) -> OwnerDocument:
+    subject = Subject(owner_id_of(owner), document_type, boat_id=boat_id)
+    try:
+        return await _upload(
+            subject, request, response, connection, storage, settings, content_type, x_document_name, expiry_date
+        )
+    except fleet.UnknownBoat as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, BOAT_NOT_FOUND) from error
+
+
+@router.put("/captains/{captain_id}/license", responses=UPLOAD_RESPONSES, description=f"Captain license. {UPLOAD_DOC}")
+async def upload_captain_license(
+    captain_id: CaptainId, request: Request, response: Response, owner: BoatOwner, connection: Connection,
+    storage: Storage, settings: Settings_, content_type: ContentType, x_document_name: DocumentName = None,
+    expiry_date: ExpiryDate = None,
+) -> OwnerDocument:
+    subject = Subject(owner_id_of(owner), "captain_license", captain_id=captain_id)
+    try:
+        return await _upload(
+            subject, request, response, connection, storage, settings, content_type, x_document_name, expiry_date
+        )
+    except fleet.UnknownCaptain as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, CAPTAIN_NOT_FOUND) from error
+
+
+@router.get("/documents")
+def list_documents(owner: BoatOwner, connection: Connection) -> list[OwnerDocument]:
+    """Every version of the owner's identity, boat and captain documents, newest first, with review results."""
+    return documents.list_documents(connection, owner_id_of(owner))
+
+
 @router.get(
-    "/{listing_id}/documents/{document_type}/file",
+    "/documents/{document_id}/file",
     response_class=FileResponse,
     responses=_error(status.HTTP_404_NOT_FOUND, DOCUMENT_NOT_FOUND),
 )
 def download_document(
-    listing_id: ListingId, document_type: DocumentType, owner: BoatOwner, connection: Connection, storage: Storage
+    document_id: DocumentId, owner: BoatOwner, connection: Connection, storage: Storage
 ) -> FileResponse:
     """Sends the owner's own document as a download. There are no public document links."""
-    location = documents.find_file(connection, owner_id_of(owner), listing_id, document_type)
+    location = documents.find_file(connection, document_id, owner_id_of(owner))
     if location is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, DOCUMENT_NOT_FOUND)
     path = storage.path_for(location.storage_key)
@@ -225,17 +236,13 @@ def download_document(
 
 
 @router.delete(
-    "/{listing_id}/documents/{document_type}",
+    "/documents/{document_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses=CHANGE_RESPONSES,
+    responses=_error(status.HTTP_404_NOT_FOUND, "No version of this document is waiting for review"),
 )
-def delete_document(
-    listing_id: ListingId, document_type: DocumentType, owner: BoatOwner, connection: Connection, storage: Storage
-) -> Response:
-    owner_id = owner_id_of(owner)
-    with connection.transaction():
-        _require_changeable(documents.lock_listing(connection, owner_id, listing_id))
-        existed, storage_key = documents.delete_document(connection, listing_id, document_type)
+def withdraw_document(document_id: DocumentId, owner: BoatOwner, connection: Connection, storage: Storage) -> Response:
+    """Withdraws a version still waiting for review. Reviewed versions are kept as history."""
+    existed, storage_key = documents.withdraw_document(connection, owner_id_of(owner), document_id)
     if not existed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, DOCUMENT_NOT_FOUND)
     if storage_key is not None:
