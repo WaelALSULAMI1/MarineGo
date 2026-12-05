@@ -1070,5 +1070,26 @@
   "ownerCancelTitle": "Cancel this customer's booking?",
   "ownerCancelHint": "The customer is told your reason and their seats are released. A held payment is refunded to them in full. This cannot be undone.",
   "ownerCancelLabel": "Reason for the customer",
-  "ownerBookingCancelledMessage": "Booking cancelled. The customer was notified."
+  "ownerBookingCancelledMessage": "Booking cancelled. The customer was notified.",
+  "rateTrip": "Rate this trip",
+  "rateTripHint": "How was your trip? Choose 1 to 5 stars.",
+  "yourRating": "Your rating",
+  "starsOutOfFive": "{count} of 5 stars",
+  "@starsOutOfFive": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "submitRating": "Submit rating",
+  "ratingThanks": "Thank you for rating this trip.",
+  "ratingFailed": "Could not save your rating. Please try again.",
+  "operatorRatingLabel": "Operator rating",
+  "operatorRating": "{average} · {count, plural, =1{1 rating} other{{count} ratings}}",
+  "@operatorRating": {
+    "placeholders": {
+      "average": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  },
+  "operatorNoRatings": "No ratings yet"
 }

@@ -4249,6 +4249,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Booking cancelled. The customer was notified.'**
   String get ownerBookingCancelledMessage;
+
+  /// No description provided for @rateTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate this trip'**
+  String get rateTrip;
+
+  /// No description provided for @rateTripHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How was your trip? Choose 1 to 5 stars.'**
+  String get rateTripHint;
+
+  /// No description provided for @yourRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rating'**
+  String get yourRating;
+
+  /// No description provided for @starsOutOfFive.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of 5 stars'**
+  String starsOutOfFive(int count);
+
+  /// No description provided for @submitRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit rating'**
+  String get submitRating;
+
+  /// No description provided for @ratingThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you for rating this trip.'**
+  String get ratingThanks;
+
+  /// No description provided for @ratingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your rating. Please try again.'**
+  String get ratingFailed;
+
+  /// No description provided for @operatorRatingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Operator rating'**
+  String get operatorRatingLabel;
+
+  /// No description provided for @operatorRating.
+  ///
+  /// In en, this message translates to:
+  /// **'{average} · {count, plural, =1{1 rating} other{{count} ratings}}'**
+  String operatorRating(String average, int count);
+
+  /// No description provided for @operatorNoRatings.
+  ///
+  /// In en, this message translates to:
+  /// **'No ratings yet'**
+  String get operatorNoRatings;
 }
 
 class _AppLocalizationsDelegate

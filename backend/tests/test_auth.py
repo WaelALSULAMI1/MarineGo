@@ -293,6 +293,7 @@ def test_every_route_outside_public_browsing_requires_a_token(client: TestClient
         "/bookings/{booking_id}/pay",
         "/bookings/{booking_id}/confirm-completion",
         "/bookings/{booking_id}/dispute",
+        "/bookings/{booking_id}/rating",
         "/owner/bookings/{booking_id}/confirm-completion",
         "/owner/bookings/{booking_id}/cancel",
     }
