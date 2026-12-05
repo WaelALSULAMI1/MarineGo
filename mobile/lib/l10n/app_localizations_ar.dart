@@ -2496,4 +2496,46 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get ownerBookingCancelledMessage => 'أُلغي الحجز وأُبلغ العميل.';
+
+  @override
+  String get rateTrip => 'قيّم هذه الرحلة';
+
+  @override
+  String get rateTripHint => 'كيف كانت رحلتك؟ اختر من نجمة إلى 5 نجوم.';
+
+  @override
+  String get yourRating => 'تقييمك';
+
+  @override
+  String starsOutOfFive(int count) {
+    return '$count من 5 نجوم';
+  }
+
+  @override
+  String get submitRating => 'إرسال التقييم';
+
+  @override
+  String get ratingThanks => 'شكرًا لتقييمك هذه الرحلة.';
+
+  @override
+  String get ratingFailed => 'تعذّر حفظ تقييمك. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get operatorRatingLabel => 'تقييم المشغّل';
+
+  @override
+  String operatorRating(String average, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تقييمًا',
+      few: '$count تقييمات',
+      two: 'تقييمان',
+      one: 'تقييم واحد',
+    );
+    return '$average · $_temp0';
+  }
+
+  @override
+  String get operatorNoRatings => 'لا توجد تقييمات بعد';
 }

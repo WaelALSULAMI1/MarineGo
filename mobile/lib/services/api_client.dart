@@ -149,6 +149,11 @@ class ApiClient {
         idToken: idToken, method: 'POST', body: {'reason': reason});
   }
 
+  /// Rates the customer's completed booking with 1-5 stars, once (Issue #12).
+  Future<Booking> rateBooking(String idToken, int id, int stars) {
+    return _parse('/bookings/$id/rating', _bookingFromJson, idToken: idToken, method: 'POST', body: {'rating': stars});
+  }
+
   Future<BookingPassengers> fetchPassengers(String idToken, int bookingId) {
     return _parse('/bookings/$bookingId/passengers', _passengersFromJson, idToken: idToken);
   }

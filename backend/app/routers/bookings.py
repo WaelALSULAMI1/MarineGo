@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from app import bookings, passengers
 from app.auth import ROLE_ERROR_RESPONSES, Connection, require_role
 from app.booking_strategies import BookingRuleError, DepartureUnavailable
-from app.bookings import Booking, BookingRequest, Reason
+from app.bookings import Booking, BookingRequest, RatingRequest, Reason
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
 from app.escrow import EscrowRefused
 from app.passengers import BookingPassengers, PassengerListUpdate
@@ -162,6 +162,26 @@ def dispute_completion(booking_id: BookingId, body: Reason, customer: Customer, 
     """After the trip's scheduled end, the customer reports that it did not take place as booked. The simulated
     payment stays held for review: it is neither released nor refunded automatically."""
     return run_escrow_action(lambda: bookings.dispute_completion(connection, customer.user_id, booking_id, body.reason))
+
+
+@router.post(
+    "/{booking_id}/rating",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        **_error(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND),
+        **_error(status.HTTP_409_CONFLICT, "Not completed yet, cancelled, or already rated"),
+    },
+)
+def rate_booking(booking_id: BookingId, body: RatingRequest, customer: Customer, connection: Connection) -> Booking:
+    """Issue #12: 1-5 stars for the customer's own completed trip, once. No comment is accepted."""
+    try:
+        return bookings.rate_booking(connection, customer.user_id, booking_id, body.rating)
+    except bookings.BookingNotFound as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND) from error
+    except bookings.CannotRate as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only completed trips can be rated") from error
+    except bookings.AlreadyRated as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This trip is already rated") from error
 
 
 # --- Passenger details (Issue #9) -----------------------------------------------------------------

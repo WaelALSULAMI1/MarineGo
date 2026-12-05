@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
@@ -249,6 +250,16 @@ class _TripFactsCard extends StatelessWidget {
       (Icons.logout, l10n.endTimeLabel, formatTime(trip.endTime, l10n)),
       (Icons.timelapse, l10n.durationLabel, formatDuration(l10n, trip.durationMinutes)),
       (Icons.storefront_outlined, l10n.operatorLabel, trip.localizedOperator(locale)),
+      (
+        Icons.star_rounded,
+        l10n.operatorRatingLabel,
+        trip.operatorRatingAverage == null
+            ? l10n.operatorNoRatings
+            : l10n.operatorRating(
+                NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: 1).format(trip.operatorRatingAverage),
+                trip.operatorRatingCount,
+              ),
+      ),
     ];
 
     return Card(
