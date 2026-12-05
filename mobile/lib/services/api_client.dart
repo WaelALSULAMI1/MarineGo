@@ -11,6 +11,8 @@ import '../models/owner_listing.dart';
 import '../models/passenger.dart';
 import '../models/trip.dart';
 import '../models/user_profile.dart';
+import '../models/verification.dart';
+import '../models/weather.dart';
 
 const apiBaseUrl = String.fromEnvironment(
   'API_BASE_URL',
@@ -40,6 +42,7 @@ class ApiClient {
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 5),
     this.uploadTimeout = const Duration(seconds: 60),
+    this.weatherTimeout = const Duration(seconds: 35),
   }) : _httpClient = httpClient ?? http.Client();
 
   final String baseUrl;
@@ -47,6 +50,11 @@ class ApiClient {
 
   /// Time allowed for sending or receiving a document file.
   final Duration uploadTimeout;
+
+  /// Time allowed for the weather assessment, which includes writing the AI recommendation. Longer than the server's
+  /// 25-second limit for the AI service (MARINE_AI_TIMEOUT_SECONDS), so a slow AI is reported by the server as
+  /// AI_UNAVAILABLE rather than cut off here.
+  final Duration weatherTimeout;
   final http.Client _httpClient;
 
   Future<ServerStatus> checkHealth() async {
@@ -83,6 +91,26 @@ class ApiClient {
     return _parse(
       '/trips/$tripId/availability${query.isEmpty ? '' : '?$query'}',
       (body) => DepartureAvailability.fromJson(body as Map<String, dynamic>),
+    );
+  }
+
+  /// The forecast and AI risk assessment of the departure on [date] (the first bookable day when null).
+  /// Without [recommendation] the server answers at once, leaving out the AI text that takes a few seconds.
+  Future<TripWeather> fetchTripWeather(
+    int tripId, {
+    DateTime? date,
+    required String language,
+    bool recommendation = true,
+  }) {
+    final query = Uri(queryParameters: {
+      if (date != null) 'date': apiDate(date),
+      'language': language,
+      if (!recommendation) 'recommendation': 'false',
+    }).query;
+    return _parse(
+      '/trips/$tripId/weather?$query',
+      (body) => TripWeather.fromJson(body as Map<String, dynamic>),
+      timeout: weatherTimeout,
     );
   }
 
@@ -149,6 +177,12 @@ class ApiClient {
         idToken: idToken);
   }
 
+  Future<List<RegisteredMarina>> fetchMarinas(String idToken) {
+    return _parse('/owner/marinas', (body) => [
+          for (final item in body as List) RegisteredMarina.fromJson(item as Map<String, dynamic>),
+        ], idToken: idToken);
+  }
+
   Future<List<OwnerListing>> fetchOwnerListings(String idToken) {
     return _parse('/owner/listings', (body) => [
           for (final item in body as List) OwnerListing.fromJson(item as Map<String, dynamic>),
@@ -167,7 +201,7 @@ class ApiClient {
     return _parse('/owner/listings/$id', _listingFromJson, idToken: idToken, method: 'PUT', body: draft.toJson());
   }
 
-  /// Submits, withdraws, archives or restores a listing. Editing and deleting have their own methods.
+  /// Publishes, unpublishes, archives or restores a listing. Editing and deleting have their own methods.
   Future<OwnerListing> changeListingStatus(String idToken, int id, ListingAction action) {
     assert(action != ListingAction.edit && action != ListingAction.delete);
     return _parse('/owner/listings/$id/${action.name}', _listingFromJson, idToken: idToken, method: 'POST');
@@ -183,22 +217,27 @@ class ApiClient {
         idToken: idToken);
   }
 
-  Future<List<ListingDocument>> fetchListingDocuments(String idToken, int listingId) {
-    return _parse('/owner/listings/$listingId/documents', (body) => [
-          for (final item in body as List) ListingDocument.fromJson(item as Map<String, dynamic>),
-        ], idToken: idToken);
+  /// Every version of the owner's identity, boat and captain documents, newest first.
+  Future<List<OwnerDocument>> fetchOwnerDocuments(String idToken) {
+    return _parse('/owner/documents', (body) => _list(body, OwnerDocument.fromJson), idToken: idToken);
   }
 
-  /// Sends the file itself as the request body. The server checks the content, not just the name or type.
-  Future<ListingDocument> uploadDocument(
+  /// Uploads the identity document (no [boatId] or [captainId]), a boat document or a captain license. The file is
+  /// the request body; the new version waits for an administrator, and an approved version stays in force meanwhile.
+  Future<OwnerDocument> uploadOwnerDocument(
     String idToken,
-    int listingId,
     DocumentType type,
     PickedDocument file, {
+    int? boatId,
+    int? captainId,
     DateTime? expiryDate,
   }) async {
+    final path = switch (type) {
+      DocumentType.ownerId => '/owner/documents/owner_id',
+      DocumentType.captainLicense => '/owner/captains/$captainId/license',
+      DocumentType.boatLicense || DocumentType.boatRegistration => '/owner/boats/$boatId/documents/${type.apiValue}',
+    };
     final query = expiryDate == null ? '' : '?expiry_date=${formatApiDate(expiryDate)}';
-    final path = '/owner/listings/$listingId/documents/${type.apiValue}';
     final response = await _request(
       'PUT',
       '$path$query',
@@ -208,79 +247,129 @@ class ApiClient {
       timeout: uploadTimeout,
     );
     try {
-      return ListingDocument.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+      return OwnerDocument.fromJson(jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
     } on Object {
       throw ApiException('Unexpected response from $path');
     }
   }
 
-  Future<Uint8List> downloadDocument(String idToken, int listingId, DocumentType type) async {
-    final response = await _request(
-      'GET',
-      '/owner/listings/$listingId/documents/${type.apiValue}/file',
-      idToken: idToken,
-      timeout: uploadTimeout,
-    );
-    return response.bodyBytes;
+  /// Withdraws a version still waiting for review.
+  Future<void> withdrawOwnerDocument(String idToken, int documentId) async {
+    await _send('/owner/documents/$documentId', idToken: idToken, method: 'DELETE');
   }
 
-  Future<void> deleteDocument(String idToken, int listingId, DocumentType type) async {
-    await _request('DELETE', '/owner/listings/$listingId/documents/${type.apiValue}', idToken: idToken);
+  Future<Uint8List> downloadOwnerDocument(String idToken, int documentId) => _download('/owner/documents/$documentId/file', idToken);
+
+  Future<List<Boat>> fetchBoats(String idToken) {
+    return _parse('/owner/boats', (body) => _list(body, Boat.fromJson), idToken: idToken);
   }
 
-  /// Submitted listings for administrators, optionally filtered by listing status and document state.
-  Future<List<QueueItem>> fetchReviewQueue(String idToken, {ListingStatus? status, DocumentFilter? documents}) {
-    final query = Uri(queryParameters: {
-      if (status != null) 'status': status.apiValue,
-      if (documents != null) 'documents': documents.apiValue,
-    }).query;
-    return _parse('/admin/listings${query.isEmpty ? '' : '?$query'}', (body) => [
-          for (final item in body as List) QueueItem.fromJson(item as Map<String, dynamic>),
-        ], idToken: idToken);
+  Future<Boat> saveBoat(String idToken, BoatDraft draft, {int? id}) {
+    return _parse(id == null ? '/owner/boats' : '/owner/boats/$id', (body) => Boat.fromJson(body as Map<String, dynamic>),
+        idToken: idToken, method: id == null ? 'POST' : 'PUT', body: draft.toJson());
   }
 
-  Future<AdminListing> fetchReviewListing(String idToken, int id) {
-    return _parse('/admin/listings/$id', _reviewListingFromJson, idToken: idToken);
+  Future<void> archiveBoat(String idToken, int id) async {
+    await _send('/owner/boats/$id/archive', idToken: idToken, method: 'POST');
   }
 
-  Future<Uint8List> downloadReviewDocument(String idToken, int listingId, DocumentType type) async {
-    final response = await _request(
-      'GET',
-      '/admin/listings/$listingId/documents/${type.apiValue}/file',
-      idToken: idToken,
-      timeout: uploadTimeout,
-    );
-    return response.bodyBytes;
+  Future<List<Captain>> fetchCaptains(String idToken) {
+    return _parse('/owner/captains', (body) => _list(body, Captain.fromJson), idToken: idToken);
   }
 
-  /// [expectedVersion] is the document version on screen; the server refuses the decision if it changed.
+  /// Registers the owner as captain ([fullName] null) or another captain.
+  Future<Captain> addCaptain(String idToken, {String? fullName}) {
+    return _parse('/owner/captains', (body) => Captain.fromJson(body as Map<String, dynamic>), idToken: idToken,
+        body: fullName == null ? {'is_owner': true} : {'full_name': fullName});
+  }
+
+  Future<void> archiveCaptain(String idToken, int id) async {
+    await _send('/owner/captains/$id/archive', idToken: idToken, method: 'POST');
+  }
+
+  /// Documents and boats waiting for an administrator, oldest first.
+  Future<List<VerificationRequest>> fetchVerificationRequests(String idToken) {
+    return _parse('/admin/verification-requests', (body) => _list(body, VerificationRequest.fromJson), idToken: idToken);
+  }
+
+  Future<Uint8List> downloadAdminDocument(String idToken, int documentId) =>
+      _download('/admin/documents/$documentId/file', idToken);
+
+  /// Approves or rejects a waiting version, or revokes an approved one. [expectedVersion] is the version on screen;
+  /// the server refuses the decision if the document changed meanwhile.
   Future<AdminDocument> reviewDocument(
     String idToken,
-    int listingId,
-    DocumentType type, {
+    int documentId, {
     required ReviewDecision decision,
     required int expectedVersion,
     String? note,
   }) {
-    return _parse(
-      '/admin/listings/$listingId/documents/${type.apiValue}/review',
-      (body) => AdminDocument.fromJson(body as Map<String, dynamic>),
-      idToken: idToken,
-      body: {'decision': decision.apiValue, 'note': note, 'expected_version': expectedVersion},
-    );
+    return _parse('/admin/documents/$documentId/review', (body) => AdminDocument.fromJson(body as Map<String, dynamic>),
+        idToken: idToken, body: {'decision': decision.apiValue, 'note': note, 'expected_version': expectedVersion});
   }
 
-  Future<AdminListing> approveListing(String idToken, int id, {required int expectedVersion}) {
-    return _parse('/admin/listings/$id/approve', _reviewListingFromJson,
-        idToken: idToken, body: {'expected_version': expectedVersion});
+  Future<List<OwnerOverview>> fetchOwners(String idToken) {
+    return _parse('/admin/owners', (body) => _list(body, OwnerOverview.fromJson), idToken: idToken);
   }
 
-  Future<AdminListing> rejectListing(String idToken, int id, {required String reason, required int expectedVersion}) {
-    return _parse('/admin/listings/$id/reject', _reviewListingFromJson,
-        idToken: idToken, body: {'reason': reason, 'expected_version': expectedVersion});
+  Future<OwnerDetail> fetchOwner(String idToken, int id) {
+    return _parse('/admin/owners/$id', _ownerFromJson, idToken: idToken);
   }
 
-  static AdminListing _reviewListingFromJson(Object? body) => AdminListing.fromJson(body as Map<String, dynamic>);
+  /// Suspends the owner with [reason], or restores them when [reason] is null.
+  Future<OwnerDetail> setOwnerSuspension(String idToken, int id, String? reason) {
+    return _parse('/admin/owners/$id/${reason == null ? 'restore' : 'suspend'}', _ownerFromJson,
+        idToken: idToken, method: 'POST', body: reason == null ? null : {'reason': reason});
+  }
+
+  Future<List<AdminBoat>> fetchAdminBoats(String idToken) {
+    return _parse('/admin/boats', (body) => _list(body, AdminBoat.fromJson), idToken: idToken);
+  }
+
+  /// Approves or rejects a boat's name, registration number and capacity.
+  Future<AdminBoat> reviewBoat(
+    String idToken,
+    int id, {
+    required ReviewDecision decision,
+    required int expectedVersion,
+    String? note,
+  }) {
+    return _parse('/admin/boats/$id/review', _boatFromJson,
+        idToken: idToken, body: {'decision': decision.apiValue, 'note': note, 'expected_version': expectedVersion});
+  }
+
+  Future<AdminBoat> setBoatSuspension(String idToken, int id, String? reason) {
+    return _parse('/admin/boats/$id/${reason == null ? 'restore' : 'suspend'}', _boatFromJson,
+        idToken: idToken, method: 'POST', body: reason == null ? null : {'reason': reason});
+  }
+
+  Future<List<ModerationItem>> fetchModerationListings(String idToken) {
+    return _parse('/admin/listings', (body) => _list(body, ModerationItem.fromJson), idToken: idToken);
+  }
+
+  Future<AdminListing> fetchModerationListing(String idToken, int id) {
+    return _parse('/admin/listings/$id', _adminListingFromJson, idToken: idToken);
+  }
+
+  /// Suspends a published listing with [reason], or restores it when [reason] is null.
+  Future<AdminListing> setListingSuspension(String idToken, int id, String? reason) {
+    return _parse('/admin/listings/$id/${reason == null ? 'restore' : 'suspend'}', _adminListingFromJson,
+        idToken: idToken, method: 'POST', body: reason == null ? null : {'reason': reason});
+  }
+
+  Future<Uint8List> _download(String path, String idToken) async {
+    final response = await _request('GET', path, idToken: idToken, timeout: uploadTimeout);
+    return response.bodyBytes;
+  }
+
+  static List<T> _list<T>(Object? body, T Function(Map<String, dynamic>) parse) =>
+      [for (final item in body as List) parse(item as Map<String, dynamic>)];
+
+  static OwnerDetail _ownerFromJson(Object? body) => OwnerDetail.fromJson(body as Map<String, dynamic>);
+
+  static AdminBoat _boatFromJson(Object? body) => AdminBoat.fromJson(body as Map<String, dynamic>);
+
+  static AdminListing _adminListingFromJson(Object? body) => AdminListing.fromJson(body as Map<String, dynamic>);
 
   static UserProfile _profileFromJson(Object? body) => UserProfile.fromJson(body as Map<String, dynamic>);
 
@@ -292,8 +381,9 @@ class ApiClient {
     String? idToken,
     String? method,
     Map<String, Object?>? body,
+    Duration? timeout,
   }) async {
-    final json = await _send(path, idToken: idToken, method: method, body: body);
+    final json = await _send(path, idToken: idToken, method: method, body: body, timeout: timeout);
     try {
       return parse(json);
     } on FormatException catch (error) {
@@ -305,13 +395,20 @@ class ApiClient {
 
   /// Sends a request with [method], which defaults to GET, or POST when [body] is given.
   /// The token is only sent when provided. Returns null for `204 No Content`.
-  Future<Object?> _send(String path, {String? idToken, String? method, Map<String, Object?>? body}) async {
+  Future<Object?> _send(
+    String path, {
+    String? idToken,
+    String? method,
+    Map<String, Object?>? body,
+    Duration? timeout,
+  }) async {
     final response = await _request(
       method ?? (body == null ? 'GET' : 'POST'),
       path,
       idToken: idToken,
       headers: {if (body != null) 'Content-Type': 'application/json'},
       body: body == null ? null : jsonEncode(body),
+      timeout: timeout,
     );
     if (response.statusCode == 204) {
       return null;

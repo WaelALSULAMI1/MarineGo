@@ -23,12 +23,16 @@ class BookingPanel extends StatelessWidget {
     required this.apiClient,
     required this.auth,
     required this.onToggleLanguage,
+    this.onDateChanged,
   });
 
   final TripDetails trip;
   final ApiClient apiClient;
   final AuthController auth;
   final VoidCallback onToggleLanguage;
+
+  /// Called with the departure date whose availability is shown, each time it is loaded.
+  final ValueChanged<DateTime>? onDateChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +58,13 @@ class BookingPanel extends StatelessWidget {
         if (role == UserRole.boatOwner || role == UserRole.administrator) {
           return InfoNote(message: l10n.customersOnlyBooking);
         }
-        return _BookingForm(trip: trip, apiClient: apiClient, auth: auth, onToggleLanguage: onToggleLanguage);
+        return _BookingForm(
+          trip: trip,
+          apiClient: apiClient,
+          auth: auth,
+          onToggleLanguage: onToggleLanguage,
+          onDateChanged: onDateChanged,
+        );
       },
     );
   }
@@ -66,12 +76,14 @@ class _BookingForm extends StatefulWidget {
     required this.apiClient,
     required this.auth,
     required this.onToggleLanguage,
+    required this.onDateChanged,
   });
 
   final TripDetails trip;
   final ApiClient apiClient;
   final AuthController auth;
   final VoidCallback onToggleLanguage;
+  final ValueChanged<DateTime>? onDateChanged;
 
   @override
   State<_BookingForm> createState() => _BookingFormState();
@@ -112,6 +124,7 @@ class _BookingFormState extends State<_BookingForm> {
         _date = availability.date;
         _loading = false;
       });
+      widget.onDateChanged?.call(availability.date);
     } on Exception catch (error) {
       if (!mounted || number != _requestNumber) {
         return;

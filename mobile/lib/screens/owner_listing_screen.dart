@@ -12,15 +12,15 @@ import '../widgets/auth_fields.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/icon_label.dart';
 import '../widgets/language_button.dart';
-import '../widgets/listing_documents_section.dart';
-import 'owner_manifest_screen.dart';
 import '../widgets/listing_status_badge.dart';
 import '../widgets/notice_banner.dart';
 import '../widgets/section_card.dart';
 import '../widgets/role_gate.dart';
 import '../widgets/trip_card.dart';
 import '../widgets/trip_image.dart';
+import 'owner_manifest_screen.dart';
 import 'listing_form_screen.dart';
+import 'verification_screen.dart';
 
 /// One of the owner's listings, with its status and the actions the server allows for it.
 class OwnerListingScreen extends StatefulWidget {
@@ -41,9 +41,6 @@ class OwnerListingScreen extends StatefulWidget {
 
 class _OwnerListingScreenState extends State<OwnerListingScreen> {
   late OwnerListing _listing = widget.listing;
-
-  /// Keeps the documents section's state when the layout switches between phone and desktop.
-  final _documentsKey = GlobalKey();
   bool _busy = false;
   String? _failure;
 
@@ -88,8 +85,8 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
     }
     final l10n = AppLocalizations.of(context);
     final confirmed = switch (action) {
-      ListingAction.submit =>
-        await _confirm(l10n.confirmSubmitTitle, l10n.confirmSubmitBody, l10n.actionSubmit),
+      ListingAction.publish =>
+        await _confirm(l10n.confirmPublishTitle, l10n.confirmPublishBody, l10n.actionPublish),
       ListingAction.archive =>
         await _confirm(l10n.confirmArchiveTitle, l10n.confirmArchiveBody, l10n.actionArchive, destructive: true),
       ListingAction.delete =>
@@ -148,12 +145,23 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
   }
 
   static String _successText(ListingAction action, AppLocalizations l10n) => switch (action) {
-        ListingAction.submit => l10n.listingSubmitted,
-        ListingAction.withdraw => l10n.listingWithdrawn,
+        ListingAction.publish => l10n.listingPublished,
+        ListingAction.unpublish => l10n.listingUnpublished,
         ListingAction.archive => l10n.listingArchived,
         ListingAction.restore => l10n.listingRestored,
         ListingAction.edit || ListingAction.delete => '',
       };
+
+  Future<void> _openVerification() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => VerificationScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+      ),
+    );
+    if (mounted) {
+      await _refresh();
+    }
+  }
 
   void _openManifest() {
     Navigator.of(context).push(
@@ -172,7 +180,7 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_listing.localizedTitle(l10n.localeName), overflow: TextOverflow.ellipsis),
+        title: Text(_listing.title, overflow: TextOverflow.ellipsis),
         actions: [LanguageButton(onPressed: widget.onToggleLanguage)],
       ),
       body: RoleGate(
@@ -207,8 +215,7 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(listing.localizedTitle(locale), style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-        if (listing.titleEn != null && locale != 'en') Text(listing.titleEn!, textDirection: TextDirection.ltr),
+        Text(listing.title, style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: AppSpacing.xs),
         IconLabel(icon: Icons.place_outlined, text: listing.localizedMarina(locale)),
         const SizedBox(height: AppSpacing.xs),
@@ -224,20 +231,21 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(listing.status.explanation(l10n)),
-          if (listing.rejectionToAddress != null) ...[
+          if (listing.moderationNote != null) ...[
             const SizedBox(height: AppSpacing.sm),
-            _ReviewFeedback(listing: listing),
+            _ModerationNote(note: listing.moderationNote!),
           ],
           if (listing.isShowcase) ...[
             const SizedBox(height: AppSpacing.sm),
             NoticeBanner(message: l10n.showcaseReadOnly),
-          ] else if (!listing.can(ListingAction.submit) && listing.can(ListingAction.edit)) ...[
+          ] else if (listing.publishBlockers.isNotEmpty &&
+              (listing.status == ListingStatus.draft || listing.status == ListingStatus.published)) ...[
+            if (listing.status == ListingStatus.published) ...[
+              const SizedBox(height: AppSpacing.sm),
+              NoticeBanner(message: l10n.listingHiddenNotice),
+            ],
             const SizedBox(height: AppSpacing.sm),
-            NoticeBanner(
-              message: listing.missingDocuments.isEmpty
-                  ? l10n.listingIncompleteNotice
-                  : l10n.missingDocumentsNotice(listing.missingDocuments.map((type) => type.label(l10n)).join(l10n.listSeparator)),
-            ),
+            PublishBlockers(blockers: listing.publishBlockers, onOpenVerification: _busy ? null : _openVerification),
           ],
           const SizedBox(height: AppSpacing.md),
           _Actions(listing: listing, busy: _busy, onEdit: _edit, onAction: _perform),
@@ -265,18 +273,17 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
       ),
     );
     final description = listing.description;
-    final about = description == null
+    final about = description == null && listing.amenities.isEmpty
         ? null
         : SectionCard(
             title: l10n.aboutTrip,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(description),
-                if (listing.descriptionEn != null) ...[
+                if (description != null) Text(description),
+                if (listing.amenities.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.md),
-                  Text(l10n.englishVersion, style: textTheme.titleSmall),
-                  Text(listing.descriptionEn!, textDirection: TextDirection.ltr),
+                  AmenityList(amenities: listing.amenities),
                 ],
               ],
             ),
@@ -302,13 +309,6 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
               ],
             ),
           );
-    final documents = ListingDocumentsSection(
-      key: _documentsKey,
-      auth: widget.auth,
-      listing: listing,
-      onChanged: _refresh,
-    );
-
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < Breakpoints.desktop) {
@@ -317,7 +317,6 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
               heading,
               status,
               if (passengers != null) passengers,
-              documents,
               image,
               facts,
               if (about != null) about,
@@ -335,7 +334,7 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
             const SizedBox(width: AppSpacing.lg),
             Expanded(
               flex: 2,
-              child: SpacedColumn(children: [status, if (passengers != null) passengers, documents, facts]),
+              child: SpacedColumn(children: [status, if (passengers != null) passengers, facts]),
             ),
           ],
         );
@@ -357,15 +356,19 @@ class _Actions extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     VoidCallback? run(ListingAction action) => busy ? null : () => onAction(action);
     final buttons = <Widget>[
-      if (listing.can(ListingAction.submit))
-        FilledButton.icon(onPressed: run(ListingAction.submit), icon: const Icon(Icons.send), label: Text(l10n.actionSubmit)),
+      if (listing.can(ListingAction.publish))
+        FilledButton.icon(
+          onPressed: run(ListingAction.publish),
+          icon: const Icon(Icons.public),
+          label: Text(l10n.actionPublish),
+        ),
       if (listing.can(ListingAction.edit))
         OutlinedButton.icon(onPressed: busy ? null : onEdit, icon: const Icon(Icons.edit), label: Text(l10n.actionEdit)),
-      if (listing.can(ListingAction.withdraw))
+      if (listing.can(ListingAction.unpublish))
         OutlinedButton.icon(
-          onPressed: run(ListingAction.withdraw),
+          onPressed: run(ListingAction.unpublish),
           icon: const Icon(Icons.undo),
-          label: Text(l10n.actionWithdraw),
+          label: Text(l10n.actionUnpublish),
         ),
       if (listing.can(ListingAction.restore))
         OutlinedButton.icon(
@@ -399,20 +402,16 @@ class _Actions extends StatelessWidget {
   }
 }
 
-/// The administrator's reason for rejecting the listing, while the owner still has to act on it.
-class _ReviewFeedback extends StatelessWidget {
-  const _ReviewFeedback({required this.listing});
+/// Why an administrator suspended the listing.
+class _ModerationNote extends StatelessWidget {
+  const _ModerationNote({required this.note});
 
-  final OwnerListing listing;
+  final String note;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final reviewedAt = listing.reviewedAt;
-    final title = listing.status == ListingStatus.rejected || reviewedAt == null
-        ? l10n.rejectionReasonTitle
-        : l10n.previousReviewFeedback(DateFormat.yMMMd(l10n.localeName).format(reviewedAt.toLocal()));
     return Semantics(
       container: true,
       child: DecoratedBox(
@@ -432,9 +431,9 @@ class _ReviewFeedback extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: textTheme.titleSmall),
+                    Text(l10n.moderationNoteTitle, style: textTheme.titleSmall),
                     const SizedBox(height: AppSpacing.xs),
-                    Text(listing.rejectionToAddress!),
+                    Text(note),
                   ],
                 ),
               ),

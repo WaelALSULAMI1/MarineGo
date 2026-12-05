@@ -151,7 +151,6 @@ class Booking {
       : id = json['id'] as int,
         tripId = json['trip_id'] as int,
         tripTitle = json['trip_title'] as String,
-        tripTitleEn = json['trip_title_en'] as String?,
         marinaName = json['marina_name'] as String,
         marinaNameEn = json['marina_name_en'] as String?,
         coverImage = json['cover_image'] as String?,
@@ -172,7 +171,6 @@ class Booking {
   final int id;
   final int tripId;
   final String tripTitle;
-  final String? tripTitleEn;
   final String marinaName;
   final String? marinaNameEn;
   final String? coverImage;
@@ -196,7 +194,6 @@ class Booking {
 
   String? get imageAsset => coverImage == null ? null : 'assets/images/$coverImage';
 
-  String localizedTitle(String languageCode) => localized(tripTitle, tripTitleEn, languageCode);
 
   String localizedMarina(String languageCode) => localized(marinaName, marinaNameEn, languageCode);
 

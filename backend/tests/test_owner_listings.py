@@ -8,8 +8,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from app.documents import REQUIRED_DOCUMENT_TYPES
 from app.migrations import DEMO_SEED_FILE, SHOWCASE_SEED_FILE, load_seed
+from tests.conftest import make_eligible
 from tests.test_auth import (  # noqa: F401  (trusted_certificates is an autouse fixture)
     CUSTOMER_UID,
     OWNER_UID,
@@ -27,22 +27,21 @@ OWNER = bearer(make_token(OWNER_UID, "owner.test@example.com"))
 OTHER_OWNER = bearer(make_token(OTHER_OWNER_UID, "owner.two@example.com"))
 CUSTOMER = bearer(make_token(CUSTOMER_UID, "customer.test@example.com"))
 SHOWCASE_OWNER = bearer(make_token("showcase-owner-001", "showcase.owner.one@example.com"))
+RED_SEA_MARINA_ID = 1  # Registry rows are inserted by migration 0009 in a fixed order.
+RED_SEA_MARINA = ("مرسى البحر الأحمر، أبحر الشمالية، جدة", "Red Sea Marina, North Obhur, Jeddah",
+                  "https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8")
 
 
 def valid_body(**overrides: Any) -> dict[str, Any]:
     body: dict[str, Any] = {
         "title": "Sunset family cruise",
-        "title_en": None,
         "description": "A calm two hour cruise along the Jeddah coast at sunset.",
-        "description_en": None,
         "boat_details": "12 m motor yacht with shade, life jackets and a toilet.",
         "trip_type": "leisure_cruise",
         "booking_type": "shared",
         "price_sar": "175.50",
         "capacity": 10,
-        "marina_name": "Obhur Marina, Jeddah",
-        "marina_name_en": None,
-        "marina_maps_url": None,
+        "marina_id": RED_SEA_MARINA_ID,
         "start_time": "17:00",
         "end_time": "19:00",
         "cover_image": "leisure_sunset_sailboat.jpg",
@@ -68,16 +67,13 @@ def set_status(db: psycopg.Connection, listing_id: int, status: str) -> None:
     db.execute("UPDATE trip_listings SET status = %s WHERE listing_id = %s", (status, listing_id))
 
 
-def add_required_documents(db: psycopg.Connection, listing_id: int) -> None:
-    """Document rows as an upload creates them (test_documents.py covers real uploads and files)."""
-    for index, document_type in enumerate(REQUIRED_DOCUMENT_TYPES):
-        db.execute(
-            """
-            INSERT INTO documents (listing_id, document_type, storage_key, file_name, content_type, size_bytes)
-            VALUES (%s, %s, %s, 'scan.pdf', 'application/pdf', 100)
-            """,
-            (listing_id, document_type, f"{listing_id:016x}{index:016x}"),
-        )
+def verify_owner(db: psycopg.Connection, uid: str = OWNER_UID, capacity: int = 500) -> dict[str, int]:
+    """Approved identity, boat and captain for the owner, as an administrator's verification leaves them."""
+    owner_id = db.execute(
+        "SELECT o.owner_id FROM boat_owners o JOIN users u USING (user_id) WHERE u.firebase_uid = %s", (uid,)
+    ).fetchone()[0]
+    boat_id, captain_id = make_eligible(db, owner_id, capacity)
+    return {"boat_id": boat_id, "captain_id": captain_id}
 
 
 def listing_count(db: psycopg.Connection) -> int:
@@ -90,8 +86,8 @@ ENDPOINTS = [
     ("get", "/owner/listings/1"),
     ("put", "/owner/listings/1"),
     ("delete", "/owner/listings/1"),
-    ("post", "/owner/listings/1/submit"),
-    ("post", "/owner/listings/1/withdraw"),
+    ("post", "/owner/listings/1/publish"),
+    ("post", "/owner/listings/1/unpublish"),
     ("post", "/owner/listings/1/archive"),
     ("post", "/owner/listings/1/restore"),
 ]
@@ -139,7 +135,7 @@ def test_owner_creates_a_private_draft(client: TestClient, db: psycopg.Connectio
     assert listing["duration_minutes"] == 120
     # Submitting waits for the required documents.
     assert listing["allowed_actions"] == ["edit", "archive", "delete"]
-    assert listing["missing_documents"] == ["owner_id", "captain_license", "boat_license", "boat_registration"]
+    assert listing["publish_blockers"] == ["owner_not_verified", "boat_missing", "captain_missing"]
     row = db.execute(
         """
         SELECT u.firebase_uid, l.title, l.booking_type, l.price, l.capacity, l.start_time::text, l.status,
@@ -169,24 +165,26 @@ def test_response_hides_internal_identifiers(client: TestClient) -> None:
         assert private_value not in text
 
 
-def test_text_is_normalized_and_arabic_is_accepted(client: TestClient) -> None:
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("  رحلة   صيد  صباحية ", "رحلة صيد صباحية"),
+        ("  Morning   fishing ", "Morning fishing"),
+        ("رحلة صيد Morning fishing", "رحلة صيد Morning fishing"),
+    ],
+)
+def test_one_title_in_arabic_english_or_both_is_normalized(client: TestClient, title: str, expected: str) -> None:
     listing = create(
         client,
-        title="  رحلة   صيد  صباحية ",
-        title_en="  Morning   fishing ",
-        description="  رحلة صيد ممتعة مع طاقم ذي خبرة.  \n\n\n\n  المعدات متوفرة.  ",
-        marina_name=" مرسى   أبحر ",
-        marina_name_en="   ",
+        title=title,
+        description="  رحلة صيد ممتعة مع طاقم ذي خبرة.  \n\n\n\n  المعدات متوفرة. Equipment included.  ",
         boat_details="",
-        marina_maps_url="https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8?g_st=iw",
         price_sar=900,
     )
 
-    assert listing["title"] == "رحلة صيد صباحية"
-    assert listing["title_en"] == "Morning fishing"
-    assert listing["description"] == "رحلة صيد ممتعة مع طاقم ذي خبرة.\n\nالمعدات متوفرة."
-    assert listing["marina_name"] == "مرسى أبحر"
-    assert listing["marina_name_en"] is None
+    assert listing["title"] == expected
+    assert "title_en" not in listing and "description_en" not in listing
+    assert listing["description"] == "رحلة صيد ممتعة مع طاقم ذي خبرة.\n\nالمعدات متوفرة. Equipment included."
     assert listing["boat_details"] is None
     assert listing["price_sar"] == "900.00"
 
@@ -200,11 +198,18 @@ def test_text_is_normalized_and_arabic_is_accepted(client: TestClient) -> None:
         pytest.param({"title": "12345"}, id="title-without-letters"),
         pytest.param({"title": "Trip\x00name"}, id="title-control-character"),
         pytest.param({"title": "Trip " + chr(0x202E) + "name"}, id="title-bidi-override"),
-        pytest.param({"title_en": "!!"}, id="english-title-invalid"),
+        pytest.param({"title_en": "Sunset cruise"}, id="separate-english-title"),
+        pytest.param({"description_en": "A calm cruise along the coast."}, id="separate-english-description"),
+        pytest.param({"amenities": ["jet_ski"]}, id="unknown-amenity"),
+        pytest.param({"amenities": "meals"}, id="amenities-not-a-list"),
         pytest.param({"description": "Too short"}, id="description-too-short"),
         pytest.param({"description": "a" * 2001}, id="description-too-long"),
         pytest.param({"boat_details": "x" * 501}, id="boat-details-too-long"),
-        pytest.param({"marina_name": ""}, id="blank-marina"),
+        pytest.param({"marina_id": 0}, id="marina-id-zero"),
+        pytest.param({"marina_id": "1"}, id="marina-id-string"),
+        pytest.param({"marina_id": None}, id="marina-id-null"),
+        pytest.param({"marina_name": "My own marina"}, id="typed-marina"),
+        pytest.param({"marina_maps_url": "https://maps.app.goo.gl/MQQBzPQXJHTsX6Jx8"}, id="typed-maps-url"),
         pytest.param({"price_sar": "0"}, id="price-zero"),
         pytest.param({"price_sar": "-10"}, id="price-negative"),
         pytest.param({"price_sar": "10.555"}, id="price-three-decimals"),
@@ -226,8 +231,6 @@ def test_text_is_normalized_and_arabic_is_accepted(client: TestClient) -> None:
         pytest.param({"start_time": "17:00:30"}, id="time-with-seconds"),
         pytest.param({"start_time": "25:00"}, id="time-invalid"),
         pytest.param({"start_time": "17:00+03:00"}, id="time-with-zone"),
-        pytest.param({"marina_maps_url": "https://example.com/map"}, id="maps-url-other-host"),
-        pytest.param({"marina_maps_url": "javascript:alert(1)"}, id="maps-url-script"),
         pytest.param({"cover_image": "../../secret.jpg"}, id="cover-image-path"),
         pytest.param({"cover_image": "https://example.com/a.jpg"}, id="cover-image-url"),
         pytest.param({"status": "approved"}, id="self-approval"),
@@ -246,7 +249,7 @@ def test_invalid_listing_is_rejected_and_nothing_is_stored(
 
 
 @pytest.mark.parametrize("field", ["title", "description", "trip_type", "booking_type", "price_sar", "capacity",
-                                   "marina_name", "start_time", "end_time"])
+                                   "marina_id", "start_time", "end_time"])
 def test_required_fields_cannot_be_missing(client: TestClient, field: str) -> None:
     body = valid_body()
     del body[field]
@@ -254,6 +257,73 @@ def test_required_fields_cannot_be_missing(client: TestClient, field: str) -> No
     response = client.post("/owner/listings", headers=OWNER, json=body)
 
     assert response.status_code == 422
+
+
+def test_amenities_are_saved_once_each_and_shown_publicly(client: TestClient, db: psycopg.Connection) -> None:
+    listing = create(client, amenities=["meals", "toilet", "meals"], **verify_owner(db))
+
+    assert listing["amenities"] == ["meals", "toilet"]
+    client.post(f"/owner/listings/{listing['id']}/publish", headers=OWNER)
+    assert client.get(f"/trips/{listing['id']}").json()["amenities"] == ["meals", "toilet"]
+    edited = client.post(f"/owner/listings/{listing['id']}/unpublish", headers=OWNER)
+    assert edited.status_code == 200
+    cleared = client.put(f"/owner/listings/{listing['id']}", headers=OWNER, json=valid_body(**verify_owner(db)))
+    assert cleared.json()["amenities"] == []
+
+
+def test_marina_details_come_from_the_registry(client: TestClient, db: psycopg.Connection) -> None:
+    listing = create(client)
+
+    assert listing["marina_id"] == RED_SEA_MARINA_ID
+    assert (listing["marina_name"], listing["marina_name_en"], listing["marina_maps_url"]) == RED_SEA_MARINA
+    stored = db.execute(
+        "SELECT marina_id, marina_location, marina_location_en, marina_maps_url FROM trip_listings"
+    ).fetchone()
+    assert stored == (RED_SEA_MARINA_ID, None, None, None)
+
+
+@pytest.mark.parametrize("marina_id", [999, "inactive"])
+def test_only_active_registered_marinas_can_be_chosen(
+    client: TestClient, db: psycopg.Connection, marina_id: int | str
+) -> None:
+    listing = create(client)
+    if marina_id == "inactive":
+        db.execute("UPDATE marinas SET is_active = false WHERE marina_id = 2")
+        marina_id = 2
+
+    created = client.post("/owner/listings", headers=OWNER, json=valid_body(marina_id=marina_id))
+    edited = client.put(f"/owner/listings/{listing['id']}", headers=OWNER, json=valid_body(marina_id=marina_id))
+
+    for response in (created, edited):
+        assert response.status_code == 422
+        assert response.json() == {"detail": "Choose one of the registered marinas"}
+    assert listing_count(db) == 1
+    assert client.get(f"/owner/listings/{listing['id']}", headers=OWNER).json()["marina_id"] == RED_SEA_MARINA_ID
+
+
+def test_owner_form_lists_the_active_registered_marinas(client: TestClient, db: psycopg.Connection) -> None:
+    db.execute("UPDATE marinas SET is_active = false WHERE name_en LIKE 'Samaco%'")
+
+    response = client.get("/owner/marinas", headers=OWNER)
+
+    assert response.status_code == 200
+    marinas = response.json()
+    assert [marina["name_en"] for marina in marinas] == [
+        "Al Ahlam Marina, South Obhur, Jeddah",
+        "Al Budai Marina, South Corniche, Jeddah",
+        "Al Lulua Marina, South Obhur, Jeddah",
+        "Jeddah Municipality Marina, Obhur, Jeddah",
+        "Jeddah Yacht Club & Marina, Obhur, Jeddah",
+        "Red Sea Marina, North Obhur, Jeddah",
+    ]
+    assert set(marinas[0]) == {"id", "name", "name_en", "maps_url"}
+    assert client.get("/owner/marinas").status_code == 401
+
+
+def test_customers_cannot_list_owner_marinas(client: TestClient) -> None:
+    register_customer(client)
+
+    assert client.get("/owner/marinas", headers=CUSTOMER).status_code == 403
 
 
 def test_validation_error_names_the_field(client: TestClient) -> None:
@@ -277,7 +347,7 @@ def test_owners_only_see_their_own_listings(client: TestClient) -> None:
 
 @pytest.mark.parametrize(
     ("method", "suffix"),
-    [("get", ""), ("put", ""), ("delete", ""), ("post", "/submit"), ("post", "/archive")],
+    [("get", ""), ("put", ""), ("delete", ""), ("post", "/publish"), ("post", "/archive")],
 )
 def test_another_owners_listing_cannot_be_read_or_changed(
     client: TestClient, db: psycopg.Connection, method: str, suffix: str
@@ -328,8 +398,8 @@ def test_owner_edits_own_draft(client: TestClient, db: psycopg.Connection) -> No
     assert db.execute("SELECT title, price FROM trip_listings").fetchone()[0] == "Updated cruise"
 
 
-@pytest.mark.parametrize("status", ["pending_review", "approved", "archived"])
-def test_listings_outside_draft_or_rejected_cannot_be_edited(
+@pytest.mark.parametrize("status", ["published", "archived"])
+def test_listings_outside_draft_cannot_be_edited(
     client: TestClient, db: psycopg.Connection, status: str
 ) -> None:
     listing = create(client)
@@ -342,14 +412,16 @@ def test_listings_outside_draft_or_rejected_cannot_be_edited(
     assert db.execute("SELECT title, status FROM trip_listings").fetchone() == ("Sunset family cruise", status)
 
 
-def test_editing_a_rejected_listing_returns_it_to_draft(client: TestClient, db: psycopg.Connection) -> None:
-    listing = create(client)
-    set_status(db, listing["id"], "rejected")
+def test_a_published_listing_is_unpublished_before_editing(client: TestClient, db: psycopg.Connection) -> None:
+    listing = create(client, **verify_owner(db))
+    path = f"/owner/listings/{listing['id']}"
+    assert client.post(f"{path}/publish", headers=OWNER).status_code == 200
 
-    response = client.put(f"/owner/listings/{listing['id']}", headers=OWNER, json=valid_body(title="Fixed trip"))
+    assert client.post(f"{path}/unpublish", headers=OWNER).json()["status"] == "draft"
+    response = client.put(path, headers=OWNER, json=valid_body(title="Fixed trip", **verify_owner(db)))
 
-    assert response.status_code == 200
-    assert response.json()["status"] == "draft"
+    assert (response.status_code, response.json()["status"]) == (200, "draft")
+    assert client.post(f"{path}/publish", headers=OWNER).json()["title"] == "Fixed trip"
 
 
 def test_invalid_edit_changes_nothing(client: TestClient, db: psycopg.Connection) -> None:
@@ -365,49 +437,93 @@ def test_invalid_edit_changes_nothing(client: TestClient, db: psycopg.Connection
 # --- Lifecycle -----------------------------------------------------------------------------------
 
 
-def test_review_lifecycle_and_public_visibility(client: TestClient, db: psycopg.Connection) -> None:
+def test_unverified_owner_saves_drafts_but_cannot_publish(client: TestClient, db: psycopg.Connection) -> None:
     listing_id = create(client)["id"]
-    add_required_documents(db, listing_id)
-    path = f"/owner/listings/{listing_id}"
 
-    submitted = client.post(f"{path}/submit", headers=OWNER).json()
-    assert submitted["status"] == "pending_review"
-    assert submitted["allowed_actions"] == ["withdraw", "archive"]
+    response = client.post(f"/owner/listings/{listing_id}/publish", headers=OWNER)
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "The listing cannot be published yet",
+        "blockers": ["owner_not_verified", "boat_missing", "captain_missing"],
+    }
+    assert db.execute("SELECT status FROM trip_listings").fetchone() == ("draft",)
     assert client.get("/trips").json() == []
 
-    assert client.post(f"{path}/withdraw", headers=OWNER).json()["status"] == "draft"
-    assert client.post(f"{path}/submit", headers=OWNER).json()["status"] == "pending_review"
 
-    set_status(db, listing_id, "approved")
-    owner_view = client.get(path, headers=OWNER).json()
-    assert owner_view["allowed_actions"] == ["archive"]
+def test_verified_owner_publishes_immediately_without_admin_approval(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    listing_id = create(client, **verify_owner(db))["id"]
+    path = f"/owner/listings/{listing_id}"
+    assert client.get(path, headers=OWNER).json()["allowed_actions"] == ["edit", "publish", "archive", "delete"]
+
+    published = client.post(f"{path}/publish", headers=OWNER).json()
+
+    assert (published["status"], published["publish_blockers"]) == ("published", [])
+    assert published["published_at"] is not None
+    assert published["allowed_actions"] == ["unpublish", "archive"]
     public = client.get(f"/trips/{listing_id}").json()
-    assert public["booking_type"] == "shared"
-    assert public["boat_details"] == "12 m motor yacht with shade, life jackets and a toilet."
-    assert public["is_showcase"] is False
+    assert (public["booking_type"], public["is_showcase"]) == ("shared", False)
     assert client.get("/me", headers=OWNER).json()["verified_operator"] is True
 
-    archived = client.post(f"{path}/archive", headers=OWNER).json()
-    assert archived["status"] == "archived"
-    assert archived["allowed_actions"] == ["restore"]
+    assert client.post(f"{path}/unpublish", headers=OWNER).json()["status"] == "draft"
     assert client.get(f"/trips/{listing_id}").status_code == 404
-
-    restored = client.post(f"{path}/restore", headers=OWNER).json()
-    assert restored["status"] == "draft"
+    assert client.post(f"{path}/publish", headers=OWNER).json()["status"] == "published"
+    archived = client.post(f"{path}/archive", headers=OWNER).json()
+    assert (archived["status"], archived["allowed_actions"]) == ("archived", ["restore"])
+    assert client.get(f"/trips/{listing_id}").status_code == 404
+    assert client.post(f"{path}/restore", headers=OWNER).json()["status"] == "draft"
     assert client.get("/trips").json() == []
+
+
+def test_second_trip_reuses_the_verified_boat_and_captain(client: TestClient, db: psycopg.Connection) -> None:
+    verified = verify_owner(db)
+    documents_before = db.execute("SELECT count(*) FROM documents").fetchone()
+
+    first = create(client, title="Morning trip", **verified)["id"]
+    second = create(client, title="Evening trip", **verified)["id"]
+
+    for listing_id in (first, second):
+        assert client.post(f"/owner/listings/{listing_id}/publish", headers=OWNER).status_code == 200
+    assert {trip["id"] for trip in client.get("/trips").json()} == {first, second}
+    assert db.execute("SELECT count(*) FROM documents").fetchone() == documents_before
+
+
+def test_publishing_checks_the_boat_and_captain(client: TestClient, db: psycopg.Connection) -> None:
+    verified = verify_owner(db, capacity=6)
+    listing_id = create(client, capacity=8, **verified)["id"]
+    path = f"/owner/listings/{listing_id}/publish"
+    assert client.post(path, headers=OWNER).json()["blockers"] == ["capacity_exceeds_boat"]
+
+    db.execute("UPDATE boats SET capacity = 10, review_status = 'pending_review', reviewed_by_admin_id = NULL, "
+               "reviewed_at = NULL")
+    db.execute("UPDATE documents SET expiry_date = current_date - 1 WHERE document_type = 'captain_license'")
+    assert client.post(path, headers=OWNER).json()["blockers"] == ["boat_not_verified", "captain_not_verified"]
+
+    db.execute("UPDATE boat_owners SET suspended_at = now(), suspension_note = 'Under investigation'")
+    assert client.post(path, headers=OWNER).json()["blockers"][0] == "owner_suspended"
+
+
+def test_other_owners_boats_and_captains_cannot_be_used(client: TestClient, db: psycopg.Connection) -> None:
+    register_owner(client, OTHER_OWNER_UID, "owner.two@example.com")
+    theirs = verify_owner(db, OTHER_OWNER_UID)
+
+    for field in ("boat_id", "captain_id"):
+        response = client.post("/owner/listings", headers=OWNER, json=valid_body(**{field: theirs[field]}))
+        assert response.status_code == 422
+    assert listing_count(db) == 0
 
 
 @pytest.mark.parametrize(
     ("status", "action"),
     [
-        ("pending_review", "submit"),
-        ("approved", "submit"),
-        ("archived", "submit"),
-        ("draft", "withdraw"),
-        ("approved", "withdraw"),
+        ("published", "publish"),
+        ("archived", "publish"),
+        ("draft", "unpublish"),
         ("archived", "archive"),
         ("draft", "restore"),
-        ("approved", "restore"),
+        ("published", "restore"),
     ],
 )
 def test_transitions_not_allowed_from_the_current_status_return_409(
@@ -422,28 +538,34 @@ def test_transitions_not_allowed_from_the_current_status_return_409(
     assert db.execute("SELECT status FROM trip_listings").fetchone() == (status,)
 
 
-def test_rejected_listing_can_be_resubmitted(client: TestClient, db: psycopg.Connection) -> None:
-    listing = create(client)
-    add_required_documents(db, listing["id"])
-    set_status(db, listing["id"], "rejected")
+def test_suspended_listing_cannot_be_archived_or_republished_by_its_owner(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    listing = create(client, **verify_owner(db))
+    db.execute("UPDATE trip_listings SET status = 'suspended', moderation_note = 'Complaints received'")
 
-    response = client.post(f"/owner/listings/{listing['id']}/submit", headers=OWNER)
-
-    assert response.json()["status"] == "pending_review"
+    for action in ("publish", "archive", "unpublish", "restore"):
+        assert client.post(f"/owner/listings/{listing['id']}/{action}", headers=OWNER).status_code == 409
+    assert client.get(f"/owner/listings/{listing['id']}", headers=OWNER).json()["moderation_note"] == (
+        "Complaints received"
+    )
 
 
 def test_owner_cannot_approve_or_reject_through_any_route(client: TestClient) -> None:
     listing = create(client)
     path = f"/owner/listings/{listing['id']}"
 
-    for action in ["approve", "reject", "publish"]:
+    for action in ["approve", "reject", "submit", "suspend"]:
         assert client.post(f"{path}/{action}", headers=OWNER).status_code in (404, 405)
-    assert client.put(path, headers=OWNER, json=valid_body(status="approved")).status_code == 422
+    assert client.put(path, headers=OWNER, json=valid_body(status="published")).status_code == 422
     assert client.get(path, headers=OWNER).json()["status"] == "draft"
 
 
-def test_incomplete_legacy_listing_cannot_be_submitted(client: TestClient, db: psycopg.Connection) -> None:
-    owner_id = db.execute("SELECT owner_id FROM boat_owners").fetchone()[0]
+def test_legacy_listing_needs_a_registered_marina_and_details_to_publish(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    verified = verify_owner(db)
+    owner_id = db.execute("SELECT owner_id FROM boats").fetchone()[0]
     listing_id = db.execute(
         """
         INSERT INTO trip_listings (owner_id, title, trip_type, price, capacity, marina_location)
@@ -453,29 +575,27 @@ def test_incomplete_legacy_listing_cannot_be_submitted(client: TestClient, db: p
     ).fetchone()[0]
 
     listing = client.get(f"/owner/listings/{listing_id}", headers=OWNER).json()
-    response = client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER)
-
     assert listing["duration_minutes"] is None
-    assert "submit" not in listing["allowed_actions"]
-    assert response.status_code == 409
-    assert response.json() == {
-        "detail": "Complete the listing details and upload every required document before submitting"
-    }
-    assert client.put(f"/owner/listings/{listing_id}", headers=OWNER, json=valid_body()).status_code == 200
-    assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code == 409
-    add_required_documents(db, listing_id)
-    assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code == 200
+    assert listing["marina_id"] is None and listing["marina_name"] == "Old marina"
+    assert client.post(f"/owner/listings/{listing_id}/publish", headers=OWNER).json()["blockers"] == [
+        "boat_missing", "captain_missing", "marina_missing", "details_incomplete",
+    ]
+    edited = client.put(f"/owner/listings/{listing_id}", headers=OWNER, json=valid_body(**verified))
+    assert (edited.json()["marina_id"], edited.json()["marina_name"]) == (RED_SEA_MARINA_ID, RED_SEA_MARINA[0])
+    assert db.execute("SELECT marina_location FROM trip_listings WHERE listing_id = %s", (listing_id,)).fetchone() == (
+        None,
+    )
+    assert client.post(f"/owner/listings/{listing_id}/publish", headers=OWNER).status_code == 200
 
 
 def test_summary_counts_follow_the_owners_listings(client: TestClient, db: psycopg.Connection) -> None:
-    first = create(client, title="First trip")
-    add_required_documents(db, first["id"])
+    first = create(client, title="First trip", **verify_owner(db))
     create(client, title="Second trip")
-    client.post(f"/owner/listings/{first['id']}/submit", headers=OWNER)
+    client.post(f"/owner/listings/{first['id']}/publish", headers=OWNER)
 
     counts = client.get("/owner/summary", headers=OWNER).json()["listing_counts"]
 
-    assert counts == {"draft": 1, "pending_review": 1, "approved": 0, "rejected": 0, "archived": 0}
+    assert counts == {"draft": 1, "published": 1, "archived": 0, "suspended": 0}
 
 
 # --- Deleting ------------------------------------------------------------------------------------
@@ -491,7 +611,7 @@ def test_owner_deletes_own_draft(client: TestClient, db: psycopg.Connection) -> 
     assert client.get(f"/owner/listings/{listing['id']}", headers=OWNER).status_code == 404
 
 
-@pytest.mark.parametrize("status", ["pending_review", "approved", "rejected", "archived"])
+@pytest.mark.parametrize("status", ["published", "archived"])
 def test_only_drafts_can_be_deleted(client: TestClient, db: psycopg.Connection, status: str) -> None:
     listing = create(client)
     set_status(db, listing["id"], status)
@@ -507,7 +627,7 @@ def test_listing_with_bookings_is_kept_when_deletion_is_attempted(
 ) -> None:
     listing_id = create(client)["id"]
     register_customer(client)
-    set_status(db, listing_id, "approved")
+    set_status(db, listing_id, "published")
     customer_id = db.execute("SELECT user_id FROM users WHERE role = 'customer'").fetchone()[0]
     db.execute(
         """
@@ -554,7 +674,7 @@ def test_showcase_listings_are_read_only_even_for_their_operator(
 
     assert len(own) == 4
     assert all(item["is_showcase"] and item["allowed_actions"] == [] for item in own)
-    for method, suffix in [("put", ""), ("delete", ""), ("post", "/archive"), ("post", "/submit")]:
+    for method, suffix in [("put", ""), ("delete", ""), ("post", "/archive"), ("post", "/publish")]:
         response = client.request(method, f"/owner/listings/{listing_id}{suffix}", headers=SHOWCASE_OWNER,
                                   json=valid_body())
         assert response.status_code == 409

@@ -34,80 +34,98 @@ See [database/README.md](../database/README.md) for details.
 uvicorn app.main:app --reload
 ```
 
+The weather risk comes from the local AI service. Start it in a separate terminal with the machine-learning environment (CUDA PyTorch, transformers, peft, bitsandbytes and the cached Qwen3-8B weights; none of them are in this repository). It loads the model once (about 25 s, about 7 GB of GPU memory):
+
+```powershell
+<ml-venv>\Scripts\python ..\ml\marine_ai_service.py --adapter <path-to>\adapters\qlora-v2
+```
+
 | Endpoint | Purpose | Success |
 |---|---|---|
 | `GET /health` | Service is running | `200 {"status": "ok"}` |
 | `GET /health/db` | PostgreSQL connection works | `200 {"status": "ok", "database": "connected"}`, otherwise `503` |
 | `GET /trips` | Approved, scheduled trip listings (summary), bookable trips first. Optional filters: `q` (title or marina, up to 100 characters), `marina`, `trip_type`, `booking_type`, `min_price`, `max_price`, `min_capacity` | `200` list, `[]` when none match; `422` for invalid values or `min_price > max_price` |
 | `GET /trips/filters` | Marinas, trip types, price range and largest capacity among visible trips, for the browse filters | `200` |
-| `GET /trips/{trip_id}` | One visible trip with description, operator name and Google Maps link | `200`; `404` if not visible; `422` for an invalid id |
+| `GET /trips/{trip_id}` | One visible trip with description, amenities on board, operator name and Google Maps link | `200`; `404` if not visible; `422` for an invalid id |
 | `GET /trips/{trip_id}/availability` | Seats left on one departure; optional `?date=YYYY-MM-DD` (default: first bookable day) and `?seats=n` for a price quote | `200`; `404` if not visible; `409` for showcase trips; `422` outside the booking window or for a party larger than the boat |
+| `GET /trips/{trip_id}/weather?date=YYYY-MM-DD&language=en\|ar&recommendation=true\|false` | Hourly forecast from departure to return on that date (default: the first bookable day), the experimental AI risk level and, unless `recommendation=false` (an answer in well under a second), the AI recommendation; source and freshness | `200` (also when `overall_risk` is `UNKNOWN`, see `status`); `404` if not visible; `422` for a past date, one after the booking window or another language |
 | `GET /me` | Signed-in user's profile and role | `200`; `404` until the profile is created |
 | `POST /me` | Create the profile once after sign-up: `full_name`, `role` (`customer` or `boat_owner`) and, for boat owners only, `business_name` | `201`; `409` if it already exists; `422` for invalid data |
-| `GET /owner/summary` | Boat owners only: verification status and listing counts by status | `200` |
+| `GET /owner/summary` | Boat owners only: `verification_status` (`unverified`, `pending`, `verified`, `expired`, `rejected` or `suspended`) and listing counts by status | `200` |
+| `GET /owner/marinas` | Boat owners only: the active registered marinas a listing can use | `200` list |
+| `GET /owner/documents` | Every version of the owner's identity, boat and captain documents, newest first, with review results | `200` list |
+| `PUT /owner/documents/owner_id` | Upload the identity document; the request body is the file. It waits for an administrator | `201` new version, `200` replaced a waiting one; `413`; `415`; `422`; `503` |
+| `GET /owner/documents/{document_id}/file` | Download one of the owner's documents as an attachment | `200`; `404` |
+| `DELETE /owner/documents/{document_id}` | Withdraw a version still waiting for review | `204`; `404` |
+| `GET /owner/boats` / `POST /owner/boats` | The owner's boats with their verification status / register a boat (`name`, `registration_number`, `capacity`, optional `details`) | `200` list / `201`; `409` duplicate registration number; `422` |
+| `PUT /owner/boats/{boat_id}` | Edit a boat; a new name, registration number or capacity sends it back to review | `200`; `404`; `409`; `422` |
+| `POST /owner/boats/{boat_id}/archive` | Hide a boat from new trips | `204`; `404`; `409` while a published trip uses it |
+| `PUT /owner/boats/{boat_id}/documents/{boat_license\|boat_registration}` | Upload a boat document | as the identity upload; `404` for other owners' boats |
+| `GET /owner/captains` / `POST /owner/captains` | The owner's captains / register one: `{"is_owner": true}` or `{"full_name": …}` | `200` list / `201`; `409`; `422` |
+| `PUT /owner/captains/{captain_id}/license` | Upload a captain license | as the identity upload |
+| `POST /owner/captains/{captain_id}/archive` | Hide a captain from new trips | `204`; `404`; `409` while a published trip uses them |
 | `GET /owner/listings` | Boat owners only: the owner's own listings in every status, newest change first | `200` list |
-| `POST /owner/listings` | Create a listing as a private `draft` | `201`; `422` for invalid data |
-| `GET /owner/listings/{listing_id}` | One of the owner's listings | `200`; `404` if it does not exist or belongs to someone else |
-| `PUT /owner/listings/{listing_id}` | Edit a `draft` or `rejected` listing (a rejected one returns to `draft`) | `200`; `404`; `409` in other statuses; `422` |
-| `POST /owner/listings/{listing_id}/submit` | `draft` or `rejected` → `pending_review` | `200`; `404`; `409` |
-| `POST /owner/listings/{listing_id}/withdraw` | `pending_review` → `draft` | `200`; `404`; `409` |
-| `POST /owner/listings/{listing_id}/archive` | Any other status → `archived` (hides an approved listing) | `200`; `404`; `409` |
+| `POST /owner/listings` | Create a listing as a private `draft` | `201`; `422` for invalid data or another owner's boat or captain |
+| `GET /owner/listings/{listing_id}` | One of the owner's listings, with `publish_blockers` | `200`; `404` if it does not exist or belongs to someone else |
+| `PUT /owner/listings/{listing_id}` | Edit a `draft` | `200`; `404`; `409` in other statuses; `422` |
+| `POST /owner/listings/{listing_id}/publish` | `draft` → `published` at once when the eligibility rule holds | `200`; `404`; `409` with `blockers` |
+| `POST /owner/listings/{listing_id}/unpublish` | `published` → `draft` | `200`; `404`; `409` |
+| `POST /owner/listings/{listing_id}/archive` | `draft` or `published` → `archived` | `200`; `404`; `409` |
 | `POST /owner/listings/{listing_id}/restore` | `archived` → `draft` | `200`; `404`; `409` |
-| `DELETE /owner/listings/{listing_id}` | Permanently delete a `draft` without bookings, with its document files | `204`; `404`; `409` |
-| `GET /owner/listings/{listing_id}/documents` | Metadata of the listing's documents (no file contents, no storage paths) | `200` list; `404` |
-| `PUT /owner/listings/{listing_id}/documents/{document_type}` | Upload or replace the document of that type; the request body is the file | `201` new, `200` replaced; `404`; `409`; `413`; `415`; `422`; `503` |
-| `GET /owner/listings/{listing_id}/documents/{document_type}/file` | Download the owner's own document as an attachment | `200`; `404` |
-| `DELETE /owner/listings/{listing_id}/documents/{document_type}` | Delete the document and its file | `204`; `404`; `409` |
-| `GET /admin/summary` | Administrators only: user counts by role, listings pending, approved and rejected, documents awaiting review | `200` |
-| `GET /admin/listings` | Administrators only: review queue of submitted listings, oldest waiting first; optional `?status=pending_review\|approved\|rejected` and `?documents=awaiting_review\|rejected\|incomplete\|all_approved` | `200` list; `422` for other values |
-| `GET /admin/listings/{listing_id}` | Listing, operator, the four required documents with their checks, latest decision, review history and `approval_blockers` | `200`; `404` for drafts, archived, showcase or unknown listings |
-| `GET /admin/listings/{listing_id}/documents/{document_type}` | One document with its checks | `200`; `404` |
-| `GET /admin/listings/{listing_id}/documents/{document_type}/file` | The document file, as a private attachment | `200`; `404` (also when the stored file is missing); `409` if the stored file is damaged |
-| `POST /admin/listings/{listing_id}/documents/{document_type}/review` | `{"decision": "approved"\|"rejected", "note": …, "expected_version": n}` | `200`; `404`; `409`; `422` |
-| `POST /admin/listings/{listing_id}/approve` | `{"expected_version": n}`: `pending_review` → `approved` | `200`; `404`; `409`; `422` |
-| `POST /admin/listings/{listing_id}/reject` | `{"reason": …, "expected_version": n}`: `pending_review` → `rejected` | `200`; `404`; `409`; `422` |
+| `DELETE /owner/listings/{listing_id}` | Permanently delete a `draft` without bookings | `204`; `404`; `409` |
+| `GET /admin/summary` | Administrators only: users by role, verification requests, verified and suspended owners, boats, boats awaiting approval, published and suspended listings | `200` |
+| `GET /admin/verification-requests` | New identity documents, boats, boat documents, captain licenses and renewals waiting for a decision, oldest first | `200` list |
+| `GET /admin/documents/{document_id}` / `.../file` | One document with its checks / its file as a private attachment | `200`; `404`; `409` if the stored file is damaged |
+| `POST /admin/documents/{document_id}/review` | `{"decision": "approved"\|"rejected"\|"revoked", "note": …, "expected_version": n}` | `200`; `404`; `409`; `422` |
+| `GET /admin/owners` / `GET /admin/owners/{owner_id}` | Owners with their verification status (optional `?status=`) / one owner's boats, captains, documents and decision history | `200`; `404` |
+| `POST /admin/owners/{owner_id}/suspend` / `.../restore` | `{"reason": …}` / no body | `200`; `404`; `409`; `422` |
+| `GET /admin/boats` | Registered boats with their status (optional `?status=`) | `200` list |
+| `POST /admin/boats/{boat_id}/review` | `{"decision": "approved"\|"rejected", "note": …, "expected_version": n}` on the name, registration number and capacity | `200`; `404`; `409`; `422` |
+| `POST /admin/boats/{boat_id}/suspend` / `.../restore` | `{"reason": …}` / no body | `200`; `404`; `409`; `422` |
+| `GET /admin/listings` / `GET /admin/listings/{listing_id}` | Owners' listings for moderation (optional `?status=`), with what blocks each / one listing with its owner, boat, captain, history and pre-0010 documents | `200`; `404` |
+| `POST /admin/listings/{listing_id}/suspend` / `.../restore` | `published` → `suspended` with `{"reason": …}` / back to `published` once eligible | `200`; `404`; `409`; `422` |
 | `POST /bookings` | Customers only: `{"trip_id", "departure_date", "seat_count", "booking_type", "request_id"}` books a departure as `pending` | `201`; `200` when the same `request_id` was sent before; `404`; `409` unavailable, not bookable or wrong type; `422`; `503` if the departure stays locked |
 | `GET /bookings` | Customers only: their own bookings, latest departure first | `200` list |
 | `GET /bookings/{booking_id}` | One of the customer's bookings | `200`; `404` (also for other customers' bookings) |
 | `POST /bookings/{booking_id}/cancel` | Cancels an upcoming `pending` or `confirmed` booking and releases its seats; repeating it changes nothing | `200`; `404`; `409` once departed or completed |
 
-### Boat owner listings (Issue #6)
+### Boat owner listings (Issues #6 and #11)
 
-- Every owner endpoint loads the owner from the verified token and PostgreSQL, and every query is limited to that owner's `owner_id`. Another owner's listing is reported as `404`, the same as a listing that does not exist, so IDs cannot be probed.
-- The request body for create and edit is the same: `title`, `description`, `trip_type`, `booking_type` (`shared`: price per seat, `full_charter`: price for the whole boat), `price_sar` (string or number, more than 0, at most 100000, two decimals), `capacity` (integer 1–500), `marina_name`, `start_time` and `end_time` (`"HH:MM"`, Saudi Arabia local time, same day, 30 minutes to 12 hours), plus optional `title_en`, `description_en`, `boat_details`, `marina_name_en`, `marina_maps_url` (`https://maps.app.goo.gl/…` only) and `cover_image` (one of the photos bundled with the app). Text is trimmed, repeated spaces are collapsed, letters are required and control or text-direction override characters are refused. Unknown fields, including `status`, `owner_id` and `is_showcase`, are rejected with `422`.
-- Owners cannot approve or reject listings; no endpoint sets those statuses. Approval belongs to the administrator review of Issue #7. Only `approved` listings with a schedule appear in `GET /trips`.
-- Each listing includes `allowed_actions` (`edit`, `submit`, `withdraw`, `archive`, `restore`, `delete`) so the app shows only what the server will accept, and `missing_documents`. Submitting needs the details customers see (older listings may lack a description, booking type or schedule) and every required document; otherwise it returns `409`.
+- Every owner endpoint loads the owner from the verified token and PostgreSQL, and every query is limited to that owner's `owner_id`. Another owner's listing, boat, captain or document is reported as `404`, the same as one that does not exist, so IDs cannot be probed.
+- The request body for create and edit is the same: `title`, `description`, `trip_type`, `booking_type` (`shared`: price per seat, `full_charter`: price for the whole boat), `price_sar` (string or number, more than 0, at most 100000, two decimals), `capacity` (integer 1–500), `marina_id` (an active marina from `GET /owner/marinas`; any other ID is refused with `422` and `"Choose one of the registered marinas"`), `start_time` and `end_time` (`"HH:MM"`, Saudi Arabia local time, same day, 30 minutes to 12 hours), plus optional `boat_id` and `captain_id` (the owner's own, not archived), `amenities` (a list of `meals`, `drinks`, `snacks`, `fishing_equipment`, `snorkeling_equipment`, `shaded_seating`, `toilet`, `audio_system`; repeats are dropped; it never changes the price), `boat_details` and `cover_image` (one of the photos bundled with the app). Each listing has one `title` and one `description`, written in Arabic, English or both; the separate English fields were removed in migration 0011. Text is trimmed, repeated spaces are collapsed, letters are required and control or text-direction override characters are refused. Unknown fields, including `status`, `owner_id` and `is_showcase`, are rejected with `422`.
+- A listing created before the marina registry whose marina matched no registered marina keeps its typed marina with `marina_id: null`; saving it with a registered marina replaces the typed text.
+- **Publishing** (`app/eligibility.py`, one rule for publishing, public search, availability and booking): the owner is verified and not suspended, the boat is verified (its details approved and its license and registration approved and not expired) and not suspended or archived, the listing's capacity fits the boat, the captain's license is approved and not expired, a registered marina is chosen and the description, booking type and schedule are set. `publish_blockers` lists the codes of what is missing; `POST .../publish` checks the rule under a lock and either publishes at once or returns `409` with `blockers`. There is no per-listing administrator approval.
+- Customers see and can book only published listings whose rule still holds: if a document expires or is revoked, or an owner, boat or listing is suspended, the listing disappears from `GET /trips` and new bookings return `404`; existing bookings are kept. Showcase listings stay visible as display content and are never bookable.
+- Each listing includes `allowed_actions` (`edit`, `publish`, `unpublish`, `archive`, `restore`, `delete`). Only drafts can be edited; unpublish a listing first. A listing suspended by an administrator shows `moderation_note` and offers no actions until restored.
 - Showcase listings are read-only for everyone (`409 {"detail": "Showcase listings cannot be changed"}`). Deleting a listing that bookings refer to returns `409` and keeps it; archive it instead.
 
-### Listing documents (Issue #6)
+### Verification documents (Issue #11)
 
-- **Types** are the ones in the schema: `owner_id` (national ID or Iqama), `captain_license`, `boat_license` and `boat_registration`. All four are required before a listing can be submitted (`REQUIRED_DOCUMENT_TYPES` in `app/documents.py`; change that tuple if the team decides otherwise). A document an administrator marked `rejected` or `format_invalid` counts as missing until it is replaced.
-- **Upload** with `PUT` and the raw file as the body: `Content-Type` must be `application/pdf`, `image/jpeg` or `image/png`; the optional `X-Document-Name` header holds the original file name, percent-encoded, for display only; `?expiry_date=YYYY-MM-DD` is optional (today to 20 years ahead). Uploading again for the same type replaces the document and starts a new review (earlier review decision cleared).
+- **Who owns them**: the identity document (`owner_id`, national ID or Iqama) belongs to the owner account, `boat_license` and `boat_registration` to a registered boat, `captain_license` to a captain (the owner can register themselves with `{"is_owner": true}`). Each is uploaded once and reused by every trip.
+- **Versions**: every upload is a new version waiting for an administrator; uploading again while one is waiting replaces that waiting version. An approved version is never overwritten: it stays in force until a newer version is approved (it then becomes `superseded`), so a renewal that is still waiting or is rejected does not remove it. An expired or `revoked` version no longer counts. Every version and decision is kept.
+- **Boats**: a new boat waits for an administrator to approve its name, registration number and capacity. Changing any of these starts a new review of that boat only; other details do not.
+- **Upload** with `PUT` and the raw file as the body: `Content-Type` must be `application/pdf`, `image/jpeg` or `image/png`; the optional `X-Document-Name` header holds the original file name, percent-encoded, for display only; `?expiry_date=YYYY-MM-DD` is optional (today to 20 years ahead).
 - **Checks**: the declared type, the file name extension and the file's own bytes must agree. PDF needs `%PDF-` at the start and `%%EOF` near the end; JPEG needs the `FF D8 FF` start and `FF D9` end markers; PNG needs its signature, `IHDR` header and `IEND` end chunk. Empty, truncated, renamed and other files are refused with `415` or `422`. Files over `MAX_DOCUMENT_BYTES` (default 5 MB) are refused with `413`; the body is streamed to disk and stops at the limit, so it is never held in memory.
-- **When**: documents can be added, replaced or deleted only while the listing is `draft` or `rejected` and not showcase content (`409` otherwise), the same as editing the listing. A listing under review or approved never changes without a new review: withdraw it, or archive and restore it, first. The status is checked again under a row lock when the upload is saved.
-- **Downloads** require the owner's token and are sent with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` and `Content-Security-Policy: sandbox`. There are no public document URLs. Other owners get `404`.
-- Owners cannot set a document's `validation_status`; only the administrator review below can. The checks above are format checks. Nothing here is an official government verification.
-- Owners see the administrator's `review_note` on each document, and the listing's `review_decision`, `review_note` (the rejection reason) and `reviewed_at`. The reviewer's identity is not shown to owners.
+- **Downloads** require the owner's token and are sent with `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` and `Content-Security-Policy: sandbox`. There are no public document URLs.
+- Documents uploaded per listing before migration 0010 stay attached to that listing as history (administrators see them in the listing detail); they never count towards verification. Verification is MarineGo's own check, not an official government verification.
 
-### Administrator review (Issue #7)
+### Administrator verification and moderation (Issue #11)
 
-Administrators review submitted listings by hand in `app/admin_review.py`. Nothing is checked with a government authority and no OCR is used; an approval means **administratively approved**, never "verified" or "authentic".
+Administrators verify owners, boats, captains and documents by hand in `app/admin_review.py`, and moderate published listings. Nothing is checked with a government authority and no OCR is used.
 
-- **Visible listings**: `pending_review`, `approved` and `rejected`, excluding showcase content. Drafts and archived listings, and their documents, stay private to the owner (`404`).
+- **Verification requests**: one entry per document version or boat waiting for a decision, oldest first, with `is_renewal` when an earlier version was approved.
 - **Rule-based checks** (recomputed on every request, shown per document as `checks` and summarised in `format_checks`):
   - `file_present`: the stored file exists; `file_type`: its signature still matches the stored content type (catches damaged files); `file_size`: it has the uploaded size and is within `MAX_DOCUMENT_BYTES`.
   - `expiry_date`: `expired` fails; `expiring_soon` (within `DOCUMENT_EXPIRY_WARNING_DAYS`, default 30, a project choice) and `not_provided` are warnings for the reviewer. No document type requires an expiry date because no project document defines one; add types to `EXPIRY_REQUIRED_TYPES` once the team decides.
-  - ID and licence numbers are not entered or stored anywhere, and their formats are not specified, so no number format is checked.
-- **Document decisions**: only while the listing is `pending_review`. A rejection needs a `note` (5–1000 characters with letters), which the owner sees. An approval is refused (`409`) while any check fails. Sending the same decision again changes nothing.
-- **Listing approval** needs every required document uploaded, administratively approved and without a failing check; `approval_blockers` lists what is still missing. The listing then appears in `GET /trips`. **Rejection** needs a `reason` the owner sees; the owner edits the listing or replaces the rejected documents and submits it again. Replacing a document clears its decision and note (Issue #6 behaviour); approved documents that were not replaced keep their approval.
-- **Concurrency**: every decision locks the listing row in a transaction, as the owner's document changes do, and is checked again under the lock. `documents.version` and `trip_listings.version` increase on every change (database trigger); a decision with an older `expected_version` returns `409`, so a decision taken on an outdated screen, or on a document that was replaced since, never applies.
-- **Audit**: the reviewer (`reviewed_by_admin_id`) and time (`reviewed_at`, database clock) are stored on the document or listing, and every decision is added to `review_events`, which keeps earlier decisions after a document is replaced or a listing is reviewed again. Clients cannot send a reviewer or a time (`422`).
-- **Downloads** use the same private headers as the owner download. Owners, other owners and customers get `403` on every `/admin` route.
+- **Decisions**: approve or reject a waiting version, or revoke an approved one; approve or reject a boat's details. Anything but an approval needs a `note` (5–1000 characters with letters), which the owner sees. An approval is refused (`409`) while a check fails. Sending the same decision again changes nothing.
+- **Suspensions**: an owner or a boat can be suspended with a `reason`, and a published listing suspended for moderation. Their listings disappear from customers and cannot be booked; nothing is deleted and existing bookings are kept. Restoring a listing is refused (`409`) while its requirements are not met.
+- **Concurrency**: every decision locks the rows it changes, and decisions that affect bookability also lock the affected listings, as bookings do, so a booking in progress either completes first or sees the decision. `version` columns increase on every change (database trigger); a decision with an older `expected_version` returns `409`.
+- **Audit**: every decision is added to `review_events` (owner, boat, document or listing, reviewer and database time), which is never changed. Clients cannot send a reviewer or a time (`422`). Owners, other owners and customers get `403` on every `/admin` route.
 
 ### Trip search and booking (Issue #8)
 
-- **Search** happens in PostgreSQL. Each filter adds a fixed SQL condition and only its value is sent as a parameter; the text search uses `strpos` instead of `LIKE`, so `%` and `_` match literally. Only approved listings with a schedule are returned; showcase trips stay visible for development but come last and have `is_bookable: false`.
-- **Availability policy** (`app/bookings.py`): a listing's `start_time`/`end_time` is a daily schedule in Saudi time (UTC+03:00, no daylight saving). Every day from tomorrow (Saudi date) to 60 days ahead has one departure at `start_time`; a booking is for one of those departures. Bookable means approved, scheduled, not showcase and with a `booking_type`.
+- **Search** happens in PostgreSQL. Each filter adds a fixed SQL condition and only its value is sent as a parameter; the text search uses `strpos` instead of `LIKE`, so `%` and `_` match literally. Only published listings with a schedule whose verification requirements still hold are returned; showcase trips stay visible for development but come last and have `is_bookable: false`.
+- **Availability policy** (`app/bookings.py`): a listing's `start_time`/`end_time` is a daily schedule in Saudi time (UTC+03:00, no daylight saving). Every day from tomorrow (Saudi date) to 60 days ahead has one departure at `start_time`; a booking is for one of those departures. Bookable means visible as above, not showcase and with a `booking_type`; the booking checks it again after taking the listing lock.
 - **Strategy pattern** (`app/booking_strategies.py`): `SharedSeatBookingStrategy` and `FullCharterBookingStrategy` own the rules that differ: party size, price (seats × price, or the boat price) and whether a departure can take the booking given what is already reserved. The booking service picks the strategy from the listing's booking type and never branches on the type itself.
 - **Price and status** are set by the server. The request model forbids extra fields, so a client cannot send a price, status, user or payment state (`422`). The unit and total price are stored on the booking.
 - **Lifecycle and payment**: a new booking is `pending`. It holds its seats at once but is neither paid nor confirmed; no payment is taken or recorded. Simulated payment protection (Issue #11) will move it to `confirmed` once its passenger details (Issue #9) are complete; saving passenger details never changes the status. Customers can cancel `pending` and `confirmed` bookings until departure. Every status except `cancelled` holds seats.
@@ -129,6 +147,19 @@ Administrators review submitted listings by hand in `app/admin_review.py`. Nothi
 - **Concurrency**: a save locks the booking row (`FOR NO KEY UPDATE`, the lock the passenger-limit trigger and a cancellation also take) and compares `expected_version` with `bookings.passengers_version`, then increases it. A save from an outdated copy returns `409` instead of overwriting another device's change, and a list cannot change while its booking is being cancelled. Every save is one transaction: a refused entry undoes the whole save.
 - **Owner manifest**: only for the owner's own listings (`404` otherwise). Departures from today (Saudi date) onward, cancelled bookings left out. Each booking shows its number, type, status, seats, how many passengers were added and their names with only the last 4 characters of the ID; never the customer's account, email or payment. Missing passengers are counted, not filled in.
 - **Administrators** have no passenger endpoints (`403`). Public `/trips` responses never include passengers.
+
+### Trip weather (Issue #10)
+
+Decision support only: an experimental AI risk category, never a safety guarantee, sailing permission or check of official warnings. It does not change, cancel or block bookings or listings.
+
+- **Flow**: route → `WeatherAssessmentService` (`app/weather.py`) → `WeatherProvider` interface (`app/weather_provider.py`) → `OpenMeteoWeatherAdapter` (`app/open_meteo.py`). The adapter (Adapter pattern) is the only code that knows Open-Meteo's request parameters and JSON; it returns provider-independent hourly values in km/h, m, s, mm and degrees with UTC times. Null, negative, non-numeric and misaligned values, or values in an unexpected unit, become `null`, never `0`. The future trip concierge must call the same service.
+- **Open-Meteo**: Marine API (`models=meteofrance_wave`) `wave_height`, `wave_direction`, `wave_period`; Forecast API (`models=ecmwf_ifs`) `wind_speed_10m`, `wind_gusts_10m` (preceding-hour maximum), `wind_direction_10m`, `precipitation` (preceding-hour total), `visibility`, `temperature_2m`. These are the models the AI classifier was trained on. Both use `cell_selection=sea` and `WEATHER_FORECAST_DAYS` days (default 7; the Marine API allows at most 8). Each API's grid cell and its distance from the marina are returned. Timeouts `WEATHER_HTTP_TIMEOUT_SECONDS` (default 8 s), two attempts per API, and only network errors and `5xx` are retried. HTTPS uses the operating system's certificate store. Data are CC BY 4.0: show `source_attribution` ("Weather data by Open-Meteo.com", linking to https://open-meteo.com/) wherever the data appear. The free API is non-commercial only (under 10,000 calls a day); a commercial deployment needs an Open-Meteo subscription.
+- **Locations** (migration 0009): the listing's `marina_id` selects a registered marina, and the marina's `zone_key` its weather zone (Obhur or South Corniche). Each zone is forecast from the verified pin of its reference marina ([docs/marina-locations.md](../docs/marina-locations.md)), so every marina in a zone shares one cached forecast. `forecast_location.basis` is `exact_marina` when the departure marina is the reference point and `nearby_marina` otherwise (`approximate: true`, with `distance_from_reference_km` when the marina's own pin is verified). Listings without a registered marina, and zones without a reference point, get `status: LOCATION_UNAVAILABLE`; typed marina text is never matched. The forecast describes the area near the reference point, not the whole route.
+- **Interval**: the departure is the listing's `start_time` on the requested date and the return its `end_time` (Saudi time). Every forecast hour from the departure hour through the return hour is sent to the AI. Dates from today to the end of the booking window are accepted; a date beyond the forecast returns `FORECAST_UNAVAILABLE`.
+- **AI risk assessment** (`app/marine_ai.py` → `ml/marine_ai_service.py`): the only risk classifier, with no rule-based fallback or override. A local service keeps Qwen3-8B (4-bit) with the MarineGo QLoRA v2 adapter loaded and classifies each 4-hour window of the trip as `LOWER_RISK`, `CAUTION`, `HIGH_RISK` or `UNKNOWN`, with the policy frozen on validation data (`HIGH_RISK` when P(HIGH_RISK) ≥ 0.20); the trip gets its most severe window. The same model with the adapter switched off writes a one- or two-sentence recommendation in `language` from the risk level and the trip's forecast (a few seconds; the app first asks with `recommendation=false` and loads the text afterwards). Several drafts are generated and the first valid one is used; a draft is rejected if it cites a number not in the forecast, uses the other language, describes conditions the forecast does not measure, promises safety, or (for `HIGH_RISK` and `UNKNOWN`) leaves out the advice to postpone or the lack of information. With no valid draft, `recommendation` is `null` and the app shows its own localized text. The backend asks the AI only when every trip hour has wind, gusts and waves (otherwise `INSUFFICIENT_DATA`); if the service fails, `AI_UNAVAILABLE` with `retryable: true`. In both cases `overall_risk` is `UNKNOWN` and the forecast is still returned. Settings: `MARINE_AI_URL` (default `http://127.0.0.1:8765`), `MARINE_AI_TIMEOUT_SECONDS` (default 25; the app waits 35 s). At most two assessments wait for the service at once; further requests get `AI_UNAVAILABLE` with `retryable: true` at once, so slow AI answers cannot hold every worker thread of the API. The classifier was trained and evaluated on provisional, rule-derived labels: the result is not verified maritime safety.
+- **Cache-aside** (migration 0008, `weather_forecasts`): one row per weather zone, shared by every trip from a marina in that zone. A request uses the cached copy while it is younger than `WEATHER_CACHE_TTL_MINUTES` (default 180) and covers the trip's hours (or a new download could not cover them either); otherwise it downloads, stores and uses a new forecast. There is no scheduler or background refresh, and a re-download does not mean the provider issued a newer forecast (Open-Meteo does not report model run times). Concurrent requests for the same location wait for one download (a per-process lock, not held in a database transaction; each worker process downloads at most once per TTL). Rows whose forecast ended more than a day ago are deleted on the next save.
+- **Failures**: if Open-Meteo fails, a cached forecast up to 24 hours old is used with `stale: true`, its original `retrieved_at` and a `STALE_FORECAST` limitation; otherwise `status: WEATHER_UNAVAILABLE`, `overall_risk: UNKNOWN`, `retryable: true`.
+- Responses give UTC times, stable `code`s with English `message`s (for the app to translate) and no owner, customer or passenger data.
 
 ### Document storage
 
@@ -188,7 +219,7 @@ The emulator issues unsigned tokens, so the setting is refused unless `APP_ENV=d
 pytest
 ```
 
-Health tests replace the database dependency with a stub, except one `/health/db` test that uses the real database. Trips and account API tests run against migrated temporary schemas. Authentication tests sign real tokens with a key generated during the test and let the Firebase Admin SDK verify them; only the download of Google's certificates is replaced. `tests/test_auth_emulator.py` runs only when `FIREBASE_AUTH_EMULATOR_HOST` is set and the emulator is running. Schema and migration tests run against the PostgreSQL server in `DATABASE_URL`. Each test creates its own temporary schema and drops it afterwards, so existing data is not touched. Every test also gets its own empty `DOCUMENT_STORAGE_DIR` in pytest's temporary directory, so uploaded test files never reach `backend/storage`. If PostgreSQL is unreachable, these tests are skipped.
+Health tests replace the database dependency with a stub, except one `/health/db` test that uses the real database. Weather tests never call Open-Meteo: the adapter is tested with `httpx.MockTransport` and the service with a fake provider and clock. Trips and account API tests run against migrated temporary schemas. Authentication tests sign real tokens with a key generated during the test and let the Firebase Admin SDK verify them; only the download of Google's certificates is replaced. `tests/test_auth_emulator.py` runs only when `FIREBASE_AUTH_EMULATOR_HOST` is set and the emulator is running. Schema and migration tests run against the PostgreSQL server in `DATABASE_URL`. Each test creates its own temporary schema and drops it afterwards, so existing data is not touched. Every test also gets its own empty `DOCUMENT_STORAGE_DIR` in pytest's temporary directory, so uploaded test files never reach `backend/storage`. If PostgreSQL is unreachable, these tests are skipped.
 
 ## Structure
 
@@ -204,20 +235,27 @@ backend/
 │   ├── auth.py        # Firebase token verification and role checks
 │   ├── users.py       # Profile models and SQL for users, boat owners and administrators
 │   ├── listings.py    # Owner listing validation, lifecycle rules and SQL
-│   ├── documents.py   # Listing document metadata models and SQL
-│   ├── admin_review.py # Administrator review: document checks, queue, decisions and history
+│   ├── documents.py   # Verification document versions of owners, boats and captains
+│   ├── fleet.py       # Owners' registered boats and captains
+│   ├── eligibility.py # Verification states and the shared publishing and booking rule
+│   ├── admin_review.py # Verification requests, decisions, suspensions, moderation and history
 │   ├── booking_strategies.py # Shared-seat and full-charter booking rules (Strategy pattern)
 │   ├── bookings.py    # Availability policy, booking transactions, history and cancellation
 │   ├── passengers.py  # Passenger details of a booking and the owner's passenger manifest
 │   ├── document_storage.py # Private file storage and PDF/JPEG/PNG content checks
+│   ├── weather_provider.py # Provider-independent forecast models and the WeatherProvider interface
+│   ├── open_meteo.py  # Open-Meteo adapter (Adapter pattern)
+│   ├── marine_ai.py   # Client of the local AI risk classifier service
+│   ├── marinas.py     # Marina registry: the departure marinas owners can choose
+│   ├── weather.py     # Weather assessment service, forecast cache, marina weather zones and AI risk
 │   ├── grant_admin.py # Server-side command that grants the administrator role
 │   └── routers/
 │       ├── health.py  # Health endpoints
-│       ├── trips.py   # Trip search, details, filter options and availability endpoints
+│       ├── trips.py   # Trip search, details, filter options, availability and weather endpoints
 │       ├── me.py      # Signed-in user's profile
-│       ├── owner.py   # Boat owner summary and listing management endpoints
-│       ├── documents.py # Listing document upload, download and delete endpoints
-│       ├── admin.py   # Administrator dashboard, review queue and decision endpoints
+│       ├── owner.py   # Boat owner summary, boats, captains and listing management endpoints
+│       ├── documents.py # Verification document upload, download and withdraw endpoints
+│       ├── admin.py   # Administrator summary, verification, suspension and moderation endpoints
 │       └── bookings.py # Customer booking and passenger detail endpoints
 └── tests/
 ```
@@ -231,7 +269,7 @@ backend/
 | pydantic-settings | Typed configuration from environment variables | MIT |
 | psycopg (v3) | PostgreSQL driver | LGPL-3.0 |
 | firebase-admin | Verifies Firebase Authentication ID tokens | Apache-2.0 |
+| httpx | HTTP client for the Open-Meteo weather APIs; also used by FastAPI's `TestClient` | BSD-3-Clause |
 | pytest (dev) | Test runner | MIT |
-| httpx (dev) | HTTP client used by FastAPI's `TestClient` | BSD-3-Clause |
 
 All are free and open source. psycopg is LGPL-licensed; it is used unmodified as a library, which LGPL permits, but confirm it is acceptable under university policy.

@@ -1,3 +1,5 @@
+import 'verification.dart';
+
 enum UserRole {
   customer('customer'),
   boatOwner('boat_owner'),
@@ -53,23 +55,32 @@ class UserProfile {
 class OwnerSummary {
   OwnerSummary.fromJson(Map<String, dynamic> json)
       : verifiedOperator = json['verified_operator'] as bool,
+        verificationStatus = OwnerStatus.fromApi(json['verification_status'] as String),
         listingCounts = (json['listing_counts'] as Map<String, dynamic>).cast<String, int>();
 
   final bool verifiedOperator;
+  final OwnerStatus verificationStatus;
   final Map<String, int> listingCounts;
 }
 
+/// Counts for the administrator dashboard, from `GET /admin/summary`.
 class AdminSummary {
   AdminSummary.fromJson(Map<String, dynamic> json)
       : usersByRole = (json['users_by_role'] as Map<String, dynamic>).cast<String, int>(),
-        listingsPendingReview = json['listings_pending_review'] as int,
-        listingsApproved = json['listings_approved'] as int,
-        listingsRejected = json['listings_rejected'] as int,
-        documentsPendingReview = json['documents_pending_review'] as int;
+        verificationRequests = json['verification_requests'] as int,
+        verifiedOwners = json['verified_owners'] as int,
+        suspendedOwners = json['suspended_owners'] as int,
+        registeredBoats = json['registered_boats'] as int,
+        boatsAwaitingApproval = json['boats_awaiting_approval'] as int,
+        publishedListings = json['published_listings'] as int,
+        suspendedListings = json['suspended_listings'] as int;
 
   final Map<String, int> usersByRole;
-  final int listingsPendingReview;
-  final int listingsApproved;
-  final int listingsRejected;
-  final int documentsPendingReview;
+  final int verificationRequests;
+  final int verifiedOwners;
+  final int suspendedOwners;
+  final int registeredBoats;
+  final int boatsAwaitingApproval;
+  final int publishedListings;
+  final int suspendedListings;
 }

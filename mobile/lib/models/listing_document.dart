@@ -28,12 +28,14 @@ enum DocumentType {
       };
 }
 
-/// The manual administrator review of a document (Issue #7). Not a government verification.
+/// The manual administrator review of a document version. Not a government verification.
 enum DocumentReviewStatus {
   formatInvalid('format_invalid'),
   pendingReview('pending_review'),
   approved('approved'),
-  rejected('rejected');
+  rejected('rejected'),
+  revoked('revoked'),
+  superseded('superseded');
 
   const DocumentReviewStatus(this.apiValue);
 
@@ -51,41 +53,14 @@ enum DocumentReviewStatus {
         DocumentReviewStatus.pendingReview => l10n.documentStatusPendingReview,
         DocumentReviewStatus.approved => l10n.documentStatusApproved,
         DocumentReviewStatus.rejected => l10n.documentStatusRejected,
+        DocumentReviewStatus.revoked => l10n.documentStatusRevoked,
+        DocumentReviewStatus.superseded => l10n.documentStatusSuperseded,
       };
-
-  /// Refused documents must be replaced before the listing can be submitted again.
-  bool get needsReplacement => this == formatInvalid || this == rejected;
 }
 
 /// "2027-03-31", the date format the API uses.
 String formatApiDate(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-
-/// Metadata of an uploaded document, from `GET /owner/listings/{id}/documents`. The file itself is never included.
-class ListingDocument {
-  ListingDocument.fromJson(Map<String, dynamic> json)
-      : type = DocumentType.fromApi(json['document_type'] as String),
-        fileName = json['file_name'] as String?,
-        contentType = json['content_type'] as String?,
-        sizeBytes = json['size_bytes'] as int?,
-        expiryDate = json['expiry_date'] == null ? null : DateTime.parse(json['expiry_date'] as String),
-        status = DocumentReviewStatus.fromApi(json['validation_status'] as String),
-        reviewNote = json['review_note'] as String?,
-        uploadedAt = DateTime.parse(json['uploaded_at'] as String),
-        hasFile = json['has_file'] as bool;
-
-  final DocumentType type;
-  final String? fileName;
-  final String? contentType;
-  final int? sizeBytes;
-  final DateTime? expiryDate;
-  final DocumentReviewStatus status;
-
-  /// The administrator's note on the current file, for example why it was rejected.
-  final String? reviewNote;
-  final DateTime uploadedAt;
-  final bool hasFile;
-}
 
 /// A file chosen on the device, read into memory (at most [DocumentLimits.maxBytes]) before it is sent.
 class PickedDocument {

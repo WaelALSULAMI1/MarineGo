@@ -16,6 +16,7 @@ import '../widgets/status_message.dart';
 import '../widgets/trip_image.dart';
 import 'listing_form_screen.dart';
 import 'owner_listing_screen.dart';
+import 'verification_screen.dart';
 
 /// The boat owner's home: their listings from `GET /owner/listings`, counts by status and the create action.
 class OwnerDashboardScreen extends StatefulWidget {
@@ -30,13 +31,26 @@ class OwnerDashboardScreen extends StatefulWidget {
 
 class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
   late Future<List<OwnerListing>> _listings = _load();
+  late Future<OwnerSummary> _summary = widget.auth.ownerSummary();
 
   Future<List<OwnerListing>> _load() => widget.auth.authorized((api, idToken) => api.fetchOwnerListings(idToken));
 
   void _reload() {
     setState(() {
       _listings = _load();
+      _summary = widget.auth.ownerSummary();
     });
+  }
+
+  Future<void> _openVerification() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => VerificationScreen(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+      ),
+    );
+    if (mounted) {
+      _reload();
+    }
   }
 
   Future<void> _refresh() async {
@@ -101,6 +115,8 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
             padding: const EdgeInsets.only(bottom: 96),
             children: [
               _DashboardHeader(profile: widget.auth.profile!),
+              const SizedBox(height: AppSpacing.md),
+              CenteredContent(child: _VerificationCard(summary: _summary, onOpen: _openVerification)),
               const SizedBox(height: AppSpacing.md),
               CenteredContent(
                 child: FutureBuilder<List<OwnerListing>>(
@@ -196,6 +212,59 @@ class _DashboardHeader extends StatelessWidget {
   }
 }
 
+/// The owner's verification status with the way to "My Verification", where identity, boats and captains
+/// are verified before trips can be published.
+class _VerificationCard extends StatelessWidget {
+  const _VerificationCard({required this.summary, required this.onOpen});
+
+  final Future<OwnerSummary> summary;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: FutureBuilder<OwnerSummary>(
+            future: summary,
+            builder: (context, snapshot) {
+              final status = snapshot.data?.verificationStatus;
+              final (icon, color) = status?.style ?? (Icons.shield_outlined, AppColors.muted);
+              return Row(
+                children: [
+                  Icon(icon, color: color, size: 32),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l10n.verificationTitle, style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          status == null
+                              ? l10n.verificationCardHint
+                              : l10n.verificationStatusLine(status.label(l10n)),
+                          style: textTheme.bodyMedium?.copyWith(color: color == AppColors.muted ? null : color),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  const Icon(Icons.chevron_right, color: AppColors.ocean),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DashboardContent extends StatelessWidget {
   const _DashboardContent({required this.listings, required this.onCreate, required this.onOpen});
 
@@ -252,7 +321,7 @@ class ListingCounts extends StatelessWidget {
 
   static int columnsFor(double width) {
     if (width >= Breakpoints.desktop) {
-      return 6;
+      return 5;
     }
     return width >= Breakpoints.tablet ? 3 : 2;
   }
@@ -329,7 +398,7 @@ class OwnerListingCard extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      listing.localizedTitle(locale),
+                      listing.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),

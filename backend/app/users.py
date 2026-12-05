@@ -1,3 +1,4 @@
+import re
 import unicodedata
 from typing import Literal, Self
 
@@ -5,9 +6,11 @@ import psycopg
 from psycopg.rows import class_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.eligibility import BOAT_STATUS, OWNER_STATUS, OwnerStatus
+
 Role = Literal["customer", "boat_owner", "administrator"]
-ListingStatus = Literal["draft", "pending_review", "approved", "rejected", "archived"]
-LISTING_STATUSES: tuple[ListingStatus, ...] = ("draft", "pending_review", "approved", "rejected", "archived")
+ListingStatus = Literal["draft", "published", "archived", "suspended"]
+LISTING_STATUSES: tuple[ListingStatus, ...] = ("draft", "published", "archived", "suspended")
 
 NAME_MIN_LENGTH = 2
 NAME_MAX_LENGTH = 150
@@ -40,6 +43,30 @@ def clean_name(value: str, *, allowed_punctuation: str = NAME_PUNCTUATION, allow
     return name
 
 
+# Bidirectional embedding, override and isolate characters can make text display differently from what is stored.
+_BIDI_CONTROLS = {chr(code) for code in (0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069)}
+
+
+def clean_text(value: str, min_length: int, max_length: int, *, multiline: bool = False) -> str:
+    """Trims and collapses whitespace (keeping single line breaks in multi-line text) and checks the content.
+
+    The same rules are applied in the app (mobile/lib/services/listing_validators.dart).
+    """
+    if multiline:
+        lines = [" ".join(line.split()) for line in value.strip().splitlines()]
+        text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
+    else:
+        text = " ".join(value.split())
+    if not min_length <= len(text) <= max_length:
+        raise ValueError(f"must be between {min_length} and {max_length} characters")
+    if not any(character.isalpha() for character in text):
+        raise ValueError("must contain letters")
+    for character in text:
+        if character in _BIDI_CONTROLS or (unicodedata.category(character) == "Cc" and character != "\n"):
+            raise ValueError("contains characters that are not allowed")
+    return text
+
+
 class UserAccount(BaseModel):
     user_id: int
     role: Role
@@ -47,7 +74,7 @@ class UserAccount(BaseModel):
     email: str
     owner_id: int | None
     business_name: str | None
-    has_approved_listing: bool
+    verification_status: OwnerStatus | None = None
     admin_id: int | None = None
 
 
@@ -90,13 +117,15 @@ class Profile(BaseModel):
     email_verified: bool
     business_name: str | None
     verified_operator: bool | None = Field(
-        description="Boat owners only: true once an administrator has approved at least one of their listings."
+        description="Boat owners only: true while an administrator-approved identity document is valid. "
+        "This is MarineGo's own check, not a government certification."
     )
 
 
 class OwnerSummary(BaseModel):
     business_name: str
     verified_operator: bool
+    verification_status: OwnerStatus
     listing_counts: dict[ListingStatus, int]
 
 
@@ -104,17 +133,18 @@ class AdminSummary(BaseModel):
     """Counts for the administrator dashboard. Listing counts leave out development showcase content."""
 
     users_by_role: dict[Role, int]
-    listings_pending_review: int
-    listings_approved: int
-    listings_rejected: int
-    documents_pending_review: int = Field(description="Documents awaiting a decision in listings under review.")
+    verification_requests: int = Field(description="Documents and boats waiting for an administrator decision.")
+    verified_owners: int
+    suspended_owners: int
+    registered_boats: int
+    boats_awaiting_approval: int
+    published_listings: int
+    suspended_listings: int
 
 
-FIND_ACCOUNT = """
+FIND_ACCOUNT = f"""
     SELECT u.user_id, u.role, u.full_name, u.email, o.owner_id, o.business_name,
-        EXISTS (
-            SELECT 1 FROM trip_listings l WHERE l.owner_id = o.owner_id AND l.status = 'approved'
-        ) AS has_approved_listing,
+        CASE WHEN o.owner_id IS NOT NULL THEN {OWNER_STATUS} END AS verification_status,
         a.admin_id
     FROM users u
     LEFT JOIN boat_owners o ON o.user_id = u.user_id
@@ -149,7 +179,7 @@ def create_account(
         email=email,
         owner_id=owner_id,
         business_name=data.business_name,
-        has_approved_listing=False,
+        verification_status="unverified" if owner_id is not None else None,
     )
 
 
@@ -161,7 +191,7 @@ def to_profile(account: UserAccount, email_verified: bool) -> Profile:
         role=account.role,
         email_verified=email_verified,
         business_name=account.business_name,
-        verified_operator=account.has_approved_listing if is_owner else None,
+        verified_operator=account.verification_status == "verified" if is_owner else None,
     )
 
 
@@ -170,34 +200,35 @@ def owner_summary(connection: psycopg.Connection, account: UserAccount) -> Owner
         "SELECT status, count(*) FROM trip_listings WHERE owner_id = %s GROUP BY status",
         (account.owner_id,),
     ).fetchall()
-    counts = dict.fromkeys(LISTING_STATUSES, 0) | dict(rows)
+    status = account.verification_status or "unverified"
     return OwnerSummary(
         business_name=account.business_name or "",
-        verified_operator=account.has_approved_listing,
-        listing_counts=counts,
+        verified_operator=status == "verified",
+        verification_status=status,
+        listing_counts=dict.fromkeys(LISTING_STATUSES, 0) | dict(rows),
     )
+
+
+ADMIN_COUNTS = f"""
+    SELECT
+        (SELECT count(*) FROM documents WHERE listing_id IS NULL AND validation_status = 'pending_review')
+            + (SELECT count(*) FROM boats WHERE review_status = 'pending_review' AND NOT is_archived),
+        (SELECT count(*) FILTER (WHERE {OWNER_STATUS} = 'verified') FROM boat_owners o),
+        (SELECT count(*) FILTER (WHERE o.suspended_at IS NOT NULL) FROM boat_owners o),
+        (SELECT count(*) FROM boats WHERE NOT is_archived),
+        (SELECT count(*) FILTER (WHERE {BOAT_STATUS} = 'pending') FROM boats b),
+        (SELECT count(*) FILTER (WHERE status = 'published') FROM trip_listings WHERE NOT is_showcase),
+        (SELECT count(*) FILTER (WHERE status = 'suspended') FROM trip_listings WHERE NOT is_showcase)
+"""
 
 
 def admin_summary(connection: psycopg.Connection) -> AdminSummary:
     roles = connection.execute("SELECT role, count(*) FROM users GROUP BY role").fetchall()
-    pending, approved, rejected, documents = connection.execute(
-        """
-        SELECT
-            count(*) FILTER (WHERE status = 'pending_review'),
-            count(*) FILTER (WHERE status = 'approved'),
-            count(*) FILTER (WHERE status = 'rejected'),
-            (
-                SELECT count(*) FROM documents d JOIN trip_listings l USING (listing_id)
-                WHERE d.validation_status = 'pending_review' AND l.status = 'pending_review'
-            )
-        FROM trip_listings
-        WHERE NOT is_showcase
-        """
-    ).fetchone()
+    counts = connection.execute(ADMIN_COUNTS).fetchone()
+    assert counts is not None
+    fields = ("verification_requests", "verified_owners", "suspended_owners", "registered_boats",
+              "boats_awaiting_approval", "published_listings", "suspended_listings")
     return AdminSummary(
         users_by_role=dict.fromkeys(("customer", "boat_owner", "administrator"), 0) | dict(roles),
-        listings_pending_review=pending,
-        listings_approved=approved,
-        listings_rejected=rejected,
-        documents_pending_review=documents,
+        **dict(zip(fields, counts, strict=True)),
     )

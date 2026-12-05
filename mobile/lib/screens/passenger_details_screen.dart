@@ -455,7 +455,7 @@ class _Summary extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            data.localizedTitle(l10n.localeName),
+            data.tripTitle,
             style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AppColors.ink),
           ),
           const SizedBox(height: AppSpacing.xs),

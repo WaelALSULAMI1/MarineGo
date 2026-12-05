@@ -1,5 +1,5 @@
-"""Administrator review of listings and documents against a real PostgreSQL schema, real signed tokens and
-temporary file storage."""
+"""Administrator verification and moderation against a real PostgreSQL schema, real signed tokens and temporary
+file storage: owners, boats and captains are verified once, and verified owners publish trips themselves."""
 
 import threading
 from collections.abc import Iterator
@@ -12,29 +12,26 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import admin_review
-from app.admin_review import CheckContext, DocumentReview, ListingApproval, ReviewRefused
+from app.admin_review import CheckContext, DocumentReview, ReviewRefused
 from app.document_storage import DocumentStorage
 from app.grant_admin import grant_admin
 from app.migrations import SHOWCASE_SEED_FILE, load_seed
 from tests.conftest import ConnectionFactory
 from tests.test_auth import bearer, make_token, register, register_customer, register_owner
-from tests.test_documents import ALL_TYPES, JPEG, PDF, PNG, stored_files, upload
+from tests.test_documents import BOAT, JPEG, PDF, PNG, register_captain, upload
 from tests.test_owner_listings import (  # noqa: F401  (trusted_certificates is an autouse fixture)
     CUSTOMER,
-    OTHER_OWNER,
     OTHER_OWNER_UID,
     OWNER,
     auth_settings,
     build_client,
     create,
     trusted_certificates,
-    valid_body,
 )
 
 ADMIN_UID = "adminUid0001"
 ADMIN_EMAIL = "admin.test@example.com"
 ADMIN = bearer(make_token(ADMIN_UID, ADMIN_EMAIL))
-SECOND_ADMIN = bearer(make_token("adminUid0002", "admin.two@example.com"))
 EXPIRY = (date.today() + timedelta(days=400)).isoformat()
 
 
@@ -48,698 +45,524 @@ def client(db: psycopg.Connection) -> Iterator[TestClient]:
         yield test_client
 
 
-def submitted_listing(client: TestClient, headers: dict[str, str] = OWNER, **overrides: Any) -> int:
-    """A listing with all four documents uploaded and submitted for review."""
-    listing_id = create(client, headers, **overrides)["id"]
-    for document_type in ALL_TYPES:
-        assert upload(client, listing_id, document_type, headers=headers, expiry_date=EXPIRY).status_code == 201
-    assert client.post(f"/owner/listings/{listing_id}/submit", headers=headers).status_code == 200
-    return listing_id
-
-
-@pytest.fixture
-def listing_id(client: TestClient) -> int:
-    return submitted_listing(client)
-
-
-def detail(client: TestClient, listing_id: int, headers: dict[str, str] = ADMIN) -> dict[str, Any]:
-    response = client.get(f"/admin/listings/{listing_id}", headers=headers)
+def requests(client: TestClient) -> list[dict[str, Any]]:
+    response = client.get("/admin/verification-requests", headers=ADMIN)
     assert response.status_code == 200, response.text
     return response.json()
 
 
-def document(client: TestClient, listing_id: int, document_type: str) -> dict[str, Any]:
-    return next(item for item in detail(client, listing_id)["documents"] if item["document_type"] == document_type)
-
-
-def review(
-    client: TestClient,
-    listing_id: int,
-    document_type: str = "owner_id",
-    decision: str = "approved",
-    note: str | None = None,
-    version: int | None = None,
-    headers: dict[str, str] = ADMIN,
-) -> Any:
-    if version is None:
-        version = document(client, listing_id, document_type)["version"]
+def review_document(client: TestClient, document_id: int, decision: str = "approved", note: str | None = None) -> Any:
+    version = client.get(f"/admin/documents/{document_id}", headers=ADMIN).json()["version"]
     body = {"decision": decision, "note": note, "expected_version": version}
-    return client.post(f"/admin/listings/{listing_id}/documents/{document_type}/review", headers=headers, json=body)
+    return client.post(f"/admin/documents/{document_id}/review", headers=ADMIN, json=body)
 
 
-def approve_documents(client: TestClient, listing_id: int) -> None:
-    for document_type in ALL_TYPES:
-        assert review(client, listing_id, document_type).status_code == 200
+def review_boat(client: TestClient, boat_id: int, decision: str = "approved", note: str | None = None) -> Any:
+    boats = client.get("/admin/boats", headers=ADMIN).json()
+    version = next(boat for boat in boats if boat["id"] == boat_id)["version"]
+    body = {"decision": decision, "note": note, "expected_version": version}
+    return client.post(f"/admin/boats/{boat_id}/review", headers=ADMIN, json=body)
 
 
-def decide(client: TestClient, listing_id: int, action: str, headers: dict[str, str] = ADMIN, **body: Any) -> Any:
-    if "expected_version" not in body:
-        body["expected_version"] = detail(client, listing_id)["version"]
-    return client.post(f"/admin/listings/{listing_id}/{action}", headers=headers, json=body)
+def approve_everything_waiting(client: TestClient) -> None:
+    for item in requests(client):
+        if item["kind"] == "boat":
+            assert review_boat(client, item["boat_id"]).status_code == 200
+        else:
+            assert review_document(client, item["document_id"]).status_code == 200
 
 
-def queue(client: TestClient, **params: str) -> list[dict[str, Any]]:
-    response = client.get("/admin/listings", headers=ADMIN, params=params)
-    assert response.status_code == 200, response.text
-    return response.json()
+def boat_with_documents(client: TestClient, **overrides: Any) -> int:
+    boat_id = client.post("/owner/boats", headers=OWNER, json=BOAT | overrides).json()["id"]
+    for kind in ("boat_license", "boat_registration"):
+        assert upload(client, f"/owner/boats/{boat_id}/documents/{kind}", expiry_date=EXPIRY).status_code == 201
+    return boat_id
 
 
-def trip_ids(client: TestClient) -> list[int]:
-    return [trip["id"] for trip in client.get("/trips").json()]
+def captain_with_license(client: TestClient) -> int:
+    captain_id = register_captain(client)["id"]
+    assert upload(client, f"/owner/captains/{captain_id}/license", expiry_date=EXPIRY).status_code == 201
+    return captain_id
 
 
-def events(db: psycopg.Connection) -> list[tuple[Any, ...]]:
-    return db.execute("SELECT document_type, decision, note FROM review_events ORDER BY event_id").fetchall()
+def verified_owner(client: TestClient) -> dict[str, int]:
+    """Runs the whole verification: identity, one boat and one captain, each approved by the administrator."""
+    upload(client, expiry_date=EXPIRY)
+    resources = {"boat_id": boat_with_documents(client), "captain_id": captain_with_license(client)}
+    approve_everything_waiting(client)
+    return resources
+
+
+def publish(client: TestClient, listing_id: int) -> Any:
+    return client.post(f"/owner/listings/{listing_id}/publish", headers=OWNER)
+
+
+def public_ids(client: TestClient) -> set[int]:
+    return {trip["id"] for trip in client.get("/trips").json()}
+
+
+def owner_id(db: psycopg.Connection, uid: str = "ownerUid0001") -> int:
+    return db.execute(
+        "SELECT o.owner_id FROM boat_owners o JOIN users u USING (user_id) WHERE u.firebase_uid = %s", (uid,)
+    ).fetchone()[0]
+
+
+def identity_document(client: TestClient) -> int:
+    return next(item["id"] for item in client.get("/owner/documents", headers=OWNER).json()
+                if item["document_type"] == "owner_id" and item["validation_status"] == "approved")
+
+
+# --- End-to-end verification and publishing -----------------------------------------------------
+
+
+def test_owner_verification_then_direct_publishing(client: TestClient, db: psycopg.Connection) -> None:
+    assert client.get("/owner/summary", headers=OWNER).json()["verification_status"] == "unverified"
+
+    upload(client, expiry_date=EXPIRY)
+    [identity] = requests(client)
+    assert (identity["kind"], identity["owner_name"], identity["is_renewal"]) == ("owner_identity", "Test Owner", False)
+    assert review_document(client, identity["document_id"]).status_code == 200
+    assert client.get("/owner/summary", headers=OWNER).json()["verification_status"] == "verified"
+    assert client.get("/me", headers=OWNER).json()["verified_operator"] is True
+
+    boat_id = boat_with_documents(client)
+    captain_id = captain_with_license(client)
+    assert sorted(item["kind"] for item in requests(client)) == [
+        "boat", "boat_document", "boat_document", "captain_license",
+    ]
+    approve_everything_waiting(client)
+    assert requests(client) == []
+    assert client.get("/owner/boats", headers=OWNER).json()[0]["status"] == "verified"
+    assert client.get("/owner/captains", headers=OWNER).json()[0]["status"] == "verified"
+
+    first = create(client, title="رحلة صباحية Morning trip", boat_id=boat_id, captain_id=captain_id)["id"]
+    published = publish(client, first)
+    assert (published.status_code, published.json()["status"]) == (200, "published")
+    second = create(client, title="Evening trip", boat_id=boat_id, captain_id=captain_id)["id"]
+    assert publish(client, second).status_code == 200
+
+    assert public_ids(client) == {first, second}
+    assert requests(client) == []
+    assert db.execute("SELECT count(*) FROM review_events WHERE listing_id IS NOT NULL").fetchone() == (0,)
+
+
+def test_a_new_boat_waits_for_review_while_the_verified_one_stays_usable(client: TestClient) -> None:
+    verified = verified_owner(client)
+    new_boat = boat_with_documents(client, name="Second boat", registration_number="JED-2")
+    first = create(client, **verified)["id"]
+    second = create(client, boat_id=new_boat, captain_id=verified["captain_id"])["id"]
+
+    assert publish(client, first).status_code == 200
+    assert publish(client, second).json()["blockers"] == ["boat_not_verified"]
+
+    approve_everything_waiting(client)
+    assert publish(client, second).status_code == 200
+
+
+def test_rejected_boat_needs_a_reason_and_shows_it_to_the_owner(client: TestClient) -> None:
+    boat_id = boat_with_documents(client)
+
+    assert review_boat(client, boat_id, "rejected").status_code == 422
+    rejected = review_boat(client, boat_id, "rejected", "The registration number does not match the document")
+
+    assert (rejected.status_code, rejected.json()["status"]) == (200, "rejected")
+    owner_view = client.get("/owner/boats", headers=OWNER).json()[0]
+    assert owner_view["review_note"] == "The registration number does not match the document"
+    changed = client.put(f"/owner/boats/{boat_id}", headers=OWNER, json=BOAT | {"registration_number": "JED-1235"})
+    assert changed.json()["review_status"] == "pending_review"
+    assert "boat" in [item["kind"] for item in requests(client)]
+
+
+def test_renewal_keeps_the_approved_document_until_its_replacement_is_approved(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    verified = verified_owner(client)
+    listing_id = create(client, **verified)["id"]
+    publish(client, listing_id)
+    old_id = identity_document(client)
+
+    renewal = upload(client, content=PNG, content_type="image/png", name="renewed.png", expiry_date=EXPIRY).json()
+    [item] = requests(client)
+    assert (item["document_id"], item["is_renewal"]) == (renewal["id"], True)
+    assert listing_id in public_ids(client)
+
+    assert review_document(client, renewal["id"], "rejected", "The photo is blurred").status_code == 200
+    assert client.get("/owner/summary", headers=OWNER).json()["verification_status"] == "verified"
+    assert listing_id in public_ids(client)
+
+    second = upload(client, content=PNG, content_type="image/png", name="sharper.png", expiry_date=EXPIRY).json()
+    assert review_document(client, second["id"]).status_code == 200
+    statuses = dict(db.execute("SELECT document_id, validation_status FROM documents WHERE document_type = 'owner_id'"))
+    assert statuses == {old_id: "superseded", renewal["id"]: "rejected", second["id"]: "approved"}
+    assert listing_id in public_ids(client)
+    history = client.get(f"/admin/owners/{owner_id(db)}", headers=ADMIN).json()["history"]
+    assert [event["decision"] for event in history if event["document_type"] == "owner_id"] == [
+        "approved", "rejected", "approved",
+    ]
+
+
+def test_expired_or_revoked_documents_stop_publishing_and_booking(client: TestClient, db: psycopg.Connection) -> None:
+    verified = verified_owner(client)
+    listing_id = create(client, **verified)["id"]
+    publish(client, listing_id)
+    draft = create(client, **verified)["id"]
+
+    db.execute("UPDATE documents SET expiry_date = current_date - 1 WHERE document_type = 'captain_license'")
+    assert listing_id not in public_ids(client)
+    assert publish(client, draft).json()["blockers"] == ["captain_not_verified"]
+    db.execute("UPDATE documents SET expiry_date = NULL")
+    assert listing_id in public_ids(client)
+
+    assert review_document(client, identity_document(client), "revoked").status_code == 422
+    revoked = review_document(client, identity_document(client), "revoked", "The identity document was forged")
+    assert revoked.json()["validation_status"] == "revoked"
+    assert listing_id not in public_ids(client)
+    assert client.get(f"/trips/{listing_id}/availability").status_code == 404
+    assert publish(client, draft).json()["blockers"] == ["owner_not_verified"]
+    assert client.get("/owner/summary", headers=OWNER).json()["verification_status"] == "rejected"
+
+
+def test_owner_suspension_hides_listings_and_restoring_brings_them_back(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    listing_id = create(client, **verified_owner(client))["id"]
+    publish(client, listing_id)
+    path = f"/admin/owners/{owner_id(db)}"
+
+    assert client.post(f"{path}/suspend", headers=ADMIN, json={"reason": ""}).status_code == 422
+    suspended = client.post(f"{path}/suspend", headers=ADMIN, json={"reason": "Customer safety complaints"})
+    assert suspended.json()["verification_status"] == "suspended"
+    assert listing_id not in public_ids(client)
+    assert client.get("/owner/summary", headers=OWNER).json()["verification_status"] == "suspended"
+    assert client.post(f"{path}/suspend", headers=ADMIN, json={"reason": "Another reason"}).status_code == 409
+
+    restored = client.post(f"{path}/restore", headers=ADMIN)
+    assert restored.json()["verification_status"] == "verified"
+    assert listing_id in public_ids(client)
+    assert [event["decision"] for event in restored.json()["history"]][:2] == ["restored", "suspended"]
+
+
+def test_boat_suspension_affects_only_that_boat(client: TestClient) -> None:
+    verified = verified_owner(client)
+    other_boat = boat_with_documents(client, name="Other boat", registration_number="JED-7")
+    approve_everything_waiting(client)
+    on_suspended = create(client, **verified)["id"]
+    on_other = create(client, boat_id=other_boat, captain_id=verified["captain_id"])["id"]
+    publish(client, on_suspended)
+    publish(client, on_other)
+
+    suspend = f"/admin/boats/{verified['boat_id']}/suspend"
+    response = client.post(suspend, headers=ADMIN, json={"reason": "Failed inspection"})
+
+    assert response.json()["status"] == "suspended"
+    assert public_ids(client) == {on_other}
+    client.post(f"/admin/boats/{verified['boat_id']}/restore", headers=ADMIN)
+    assert public_ids(client) == {on_suspended, on_other}
+
+
+def test_trip_moderation_suspends_and_restores_without_an_approval_queue(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    listing_id = create(client, **verified_owner(client))["id"]
+    publish(client, listing_id)
+    draft = create(client)["id"]
+    path = f"/admin/listings/{listing_id}"
+
+    listed = client.get("/admin/listings", headers=ADMIN, params={"status": "published"}).json()
+    assert [(item["id"], item["blockers"]) for item in listed] == [(listing_id, [])]
+    refused = client.post(f"/admin/listings/{draft}/suspend", headers=ADMIN, json={"reason": "Spam text"})
+    assert refused.status_code == 409
+
+    suspended = client.post(f"{path}/suspend", headers=ADMIN, json={"reason": "Misleading photos"}).json()
+    assert (suspended["status"], suspended["moderation_note"]) == ("suspended", "Misleading photos")
+    assert listing_id not in public_ids(client)
+    assert client.post(f"/owner/listings/{listing_id}/publish", headers=OWNER).status_code == 409
+
+    db.execute("UPDATE boats SET suspended_at = now(), suspension_note = 'Inspection due'")
+    blocked = client.post(f"{path}/restore", headers=ADMIN)
+    assert blocked.status_code == 409 and "boat_not_verified" in blocked.json()["detail"]
+    db.execute("UPDATE boats SET suspended_at = NULL, suspension_note = NULL")
+
+    restored = client.post(f"{path}/restore", headers=ADMIN).json()
+    assert (restored["status"], restored["moderation_note"]) == ("published", None)
+    assert listing_id in public_ids(client)
+    assert [event["decision"] for event in restored["history"]] == ["restored", "suspended"]
+
+
+def test_old_approval_routes_are_gone(client: TestClient) -> None:
+    listing_id = create(client)["id"]
+
+    for action in ("approve", "reject"):
+        response = client.post(f"/admin/listings/{listing_id}/{action}", headers=ADMIN, json={"expected_version": 1})
+        assert response.status_code in (404, 405)
+    assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code in (404, 405)
+
+
+# --- Document decisions -------------------------------------------------------------------------
+
+
+def test_rejection_needs_a_note_and_the_owner_sees_it(client: TestClient) -> None:
+    document_id = upload(client).json()["id"]
+
+    assert review_document(client, document_id, "rejected").status_code == 422
+    assert review_document(client, document_id, "rejected", "  The scan is unreadable  ").status_code == 200
+
+    owner_view = client.get("/owner/documents", headers=OWNER).json()[0]
+    assert (owner_view["validation_status"], owner_view["review_note"]) == ("rejected", "The scan is unreadable")
+
+
+def test_decisions_on_an_outdated_version_or_state_are_refused(client: TestClient) -> None:
+    document_id = upload(client).json()["id"]
+    version = client.get(f"/admin/documents/{document_id}", headers=ADMIN).json()["version"]
+    upload(client, content=PNG, content_type="image/png", name="new.png")
+
+    stale = client.post(
+        f"/admin/documents/{document_id}/review",
+        headers=ADMIN,
+        json={"decision": "approved", "expected_version": version},
+    )
+
+    assert stale.status_code == 409
+    assert review_document(client, document_id).status_code == 200
+    assert review_document(client, document_id).status_code == 200  # The same decision again changes nothing.
+    assert review_document(client, document_id, "rejected", "Too late").status_code == 409
+
+
+def test_a_document_failing_the_file_checks_cannot_be_approved(
+    client: TestClient, document_storage_dir: Path
+) -> None:
+    document_id = upload(client).json()["id"]
+    for path in document_storage_dir.iterdir():
+        path.write_bytes(PNG)
+
+    document = client.get(f"/admin/documents/{document_id}", headers=ADMIN).json()
+    assert document["format_checks"] == "failed"
+    response = review_document(client, document_id)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "The document does not pass the file and date checks, so it cannot be approved"
+
+
+def test_admin_downloads_a_document_as_a_private_attachment(client: TestClient) -> None:
+    document_id = upload(client).json()["id"]
+
+    response = client.get(f"/admin/documents/{document_id}/file", headers=ADMIN)
+
+    assert (response.status_code, response.content) == (200, PDF)
+    assert response.headers["content-disposition"].startswith("attachment;")
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_legacy_listing_documents_stay_visible_as_history(client: TestClient, db: psycopg.Connection) -> None:
+    listing_id = create(client)["id"]
+    db.execute(
+        "INSERT INTO documents (listing_id, owner_id, document_type) VALUES (%s, %s, 'boat_license')",
+        (listing_id, owner_id(db)),
+    )
+
+    listing = client.get(f"/admin/listings/{listing_id}", headers=ADMIN).json()
+
+    assert [(item["document_type"], item["listing_id"]) for item in listing["legacy_documents"]] == [
+        ("boat_license", listing_id),
+    ]
+    assert requests(client) == []
+    legacy_id = listing["legacy_documents"][0]["id"]
+    assert review_document(client, legacy_id).status_code == 404
+
+
+# --- Overview pages ------------------------------------------------------------------------------
+
+
+def test_owner_and_boat_overviews(client: TestClient, db: psycopg.Connection) -> None:
+    verified_owner(client)
+    register_owner(client, OTHER_OWNER_UID, "owner.two@example.com")
+    load_seed(db, SHOWCASE_SEED_FILE)
+
+    owners = client.get("/admin/owners", headers=ADMIN).json()
+    assert [(owner["business_name"], owner["verification_status"], owner["boats"]) for owner in owners] == [
+        ("Test Boats", "verified", 1), ("Test Boats", "unverified", 0),
+    ]
+    assert [owner["owner_name"] for owner in client.get("/admin/owners", headers=ADMIN,
+                                                         params={"status": "unverified"}).json()] == ["Test Owner"]
+    detail = client.get(f"/admin/owners/{owner_id(db)}", headers=ADMIN).json()
+    assert len(detail["registered_boats"]) == len(detail["registered_captains"]) == 1
+    assert {item["document_type"] for item in detail["documents"]} == {
+        "owner_id", "boat_license", "boat_registration", "captain_license",
+    }
+    boats = client.get("/admin/boats", headers=ADMIN, params={"status": "verified"}).json()
+    assert [(boat["name"], boat["business_name"]) for boat in boats] == [("Sea Breeze", "Test Boats")]
+
+
+def test_summary_counts_follow_the_new_workflow(client: TestClient) -> None:
+    listing_id = create(client, **verified_owner(client))["id"]
+    publish(client, listing_id)
+    boat_with_documents(client, name="Waiting boat", registration_number="JED-3")
+
+    summary = client.get("/admin/summary", headers=ADMIN).json()
+
+    assert {key: value for key, value in summary.items() if key != "users_by_role"} == {
+        "verification_requests": 3,
+        "verified_owners": 1,
+        "suspended_owners": 0,
+        "registered_boats": 2,
+        "boats_awaiting_approval": 1,
+        "published_listings": 1,
+        "suspended_listings": 0,
+    }
 
 
 # --- Access control ------------------------------------------------------------------------------
 
 ADMIN_ENDPOINTS = [
+    ("get", "/admin/verification-requests", None),
+    ("get", "/admin/documents/1", None),
+    ("get", "/admin/documents/1/file", None),
+    ("post", "/admin/documents/1/review", {"decision": "approved", "expected_version": 1}),
+    ("get", "/admin/owners", None),
+    ("get", "/admin/owners/1", None),
+    ("post", "/admin/owners/1/suspend", {"reason": "Fraud check"}),
+    ("post", "/admin/owners/1/restore", None),
+    ("get", "/admin/boats", None),
+    ("post", "/admin/boats/1/review", {"decision": "approved", "expected_version": 1}),
+    ("post", "/admin/boats/1/suspend", {"reason": "Inspection"}),
+    ("post", "/admin/boats/1/restore", None),
     ("get", "/admin/listings", None),
-    ("get", "/admin/listings/{id}", None),
-    ("get", "/admin/listings/{id}/documents/owner_id", None),
-    ("get", "/admin/listings/{id}/documents/owner_id/file", None),
-    ("post", "/admin/listings/{id}/documents/owner_id/review", {"decision": "approved", "expected_version": 1}),
-    ("post", "/admin/listings/{id}/approve", {"expected_version": 1}),
-    ("post", "/admin/listings/{id}/reject", {"reason": "Not acceptable", "expected_version": 1}),
+    ("get", "/admin/listings/1", None),
+    ("post", "/admin/listings/1/suspend", {"reason": "Misleading"}),
+    ("post", "/admin/listings/1/restore", None),
 ]
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ADMIN_ENDPOINTS)
-def test_admin_endpoints_require_a_token(
-    client: TestClient, listing_id: int, method: str, path: str, body: Any
+def test_only_administrators_reach_admin_endpoints(
+    client: TestClient, db: psycopg.Connection, method: str, path: str, body: Any
 ) -> None:
-    assert client.request(method, path.format(id=listing_id), json=body).status_code == 401
+    upload(client)
+    before = db.execute("SELECT validation_status FROM documents").fetchall()
+
+    assert client.request(method, path, json=body).status_code == 401
+    for headers in (CUSTOMER, OWNER):
+        assert client.request(method, path, headers=headers, json=body).status_code == 403
+    assert db.execute("SELECT validation_status FROM documents").fetchall() == before
+    assert db.execute("SELECT count(*) FROM review_events").fetchone() == (0,)
 
 
-@pytest.mark.parametrize("headers", [CUSTOMER, OWNER], ids=["customer", "owning boat owner"])
-@pytest.mark.parametrize(("method", "path", "body"), ADMIN_ENDPOINTS)
-def test_customers_and_owners_cannot_use_admin_endpoints(
-    client: TestClient,
-    db: psycopg.Connection,
-    listing_id: int,
-    headers: dict[str, str],
-    method: str,
-    path: str,
-    body: Any,
+def test_verified_owner_gains_no_administrator_access(client: TestClient) -> None:
+    verified_owner(client)
+
+    for method, path, body in ADMIN_ENDPOINTS:
+        assert client.request(method, path, headers=OWNER, json=body).status_code == 403
+
+
+def test_unknown_items_are_404(client: TestClient) -> None:
+    for method, path, body in ADMIN_ENDPOINTS:
+        if "/1" in path:
+            response = client.request(method, path.replace("/1", "/999999"), headers=ADMIN, json=body)
+            assert response.status_code == 404, path
+
+
+# --- Document checks, notes and privacy ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("note", ["", "   ", "abc", "12345", "x" * 1001])
+def test_refusals_need_a_clear_note(client: TestClient, note: str) -> None:
+    document_id = upload(client).json()["id"]
+
+    assert review_document(client, document_id, "rejected", note).status_code == 422
+    assert client.get(f"/admin/documents/{document_id}", headers=ADMIN).json()["validation_status"] == "pending_review"
+
+
+def test_reviewer_and_time_cannot_be_sent_by_the_client(client: TestClient) -> None:
+    document_id = upload(client).json()["id"]
+    body = {"decision": "approved", "expected_version": 1, "reviewed_by_admin_id": 99, "reviewed_at": "2020-01-01"}
+
+    assert client.post(f"/admin/documents/{document_id}/review", headers=ADMIN, json=body).status_code == 422
+
+
+def test_expiry_states_are_reported_and_an_expired_document_cannot_be_approved(
+    client: TestClient, db: psycopg.Connection
 ) -> None:
-    response = client.request(method, path.format(id=listing_id), headers=headers, json=body)
+    soon = upload(client, expiry_date=(date.today() + timedelta(days=5)).isoformat()).json()["id"]
+    assert client.get(f"/admin/documents/{soon}", headers=ADMIN).json()["expiry_state"] == "expiring_soon"
+    db.execute("UPDATE documents SET expiry_date = NULL")
+    assert client.get(f"/admin/documents/{soon}", headers=ADMIN).json()["expiry_state"] == "not_provided"
+    db.execute("UPDATE documents SET expiry_date = current_date - 1")
 
-    assert response.status_code == 403
-    assert db.execute("SELECT status FROM trip_listings").fetchone() == ("pending_review",)
-    assert db.execute("SELECT count(*) FROM documents WHERE validation_status <> 'pending_review'").fetchone() == (0,)
-
-
-def test_reviewer_identity_and_time_cannot_be_sent_by_the_client(client: TestClient, listing_id: int) -> None:
-    version = document(client, listing_id, "owner_id")["version"]
-    body = {
-        "decision": "approved",
-        "expected_version": version,
-        "reviewed_by_admin_id": 99,
-        "reviewed_at": "2020-01-01",
-    }
-
-    response = client.post(f"/admin/listings/{listing_id}/documents/owner_id/review", headers=ADMIN, json=body)
-
-    assert response.status_code == 422
+    document = client.get(f"/admin/documents/{soon}", headers=ADMIN).json()
+    assert (document["expiry_state"], document["format_checks"]) == ("expired", "failed")
+    assert review_document(client, soon).status_code == 409
 
 
-# --- Queue and details ---------------------------------------------------------------------------
+def test_missing_or_damaged_stored_files_are_reported(client: TestClient, document_storage_dir: Path) -> None:
+    document_id = upload(client).json()["id"]
+    [stored] = list(document_storage_dir.iterdir())
 
-
-def test_queue_lists_submitted_listings_only(client: TestClient, db: psycopg.Connection, listing_id: int) -> None:
-    load_seed(db, SHOWCASE_SEED_FILE)
-    draft_id = create(client)["id"]
-    archived_id = submitted_listing(client)
-    client.post(f"/owner/listings/{archived_id}/archive", headers=OWNER)
-
-    items = queue(client)
-
-    assert [item["id"] for item in items] == [listing_id]
-    item = items[0]
-    assert item["title"] == "Sunset family cruise"
-    assert item["owner_name"] == "Test Owner"
-    assert item["business_name"] == "Test Boats"
-    assert item["marina_name"] == "Obhur Marina, Jeddah"
-    assert item["status"] == "pending_review"
-    assert item["submitted_at"] is not None
-    assert (item["documents_pending_review"], item["documents_approved"], item["documents_missing"]) == (4, 0, 0)
-    assert client.get(f"/admin/listings/{draft_id}", headers=ADMIN).status_code == 404
-    assert client.get(f"/admin/listings/{archived_id}", headers=ADMIN).status_code == 404
-
-
-def test_queue_filters_by_listing_and_document_status(client: TestClient, listing_id: int) -> None:
-    rejected_id = submitted_listing(client, title="Morning fishing trip")
-    assert review(client, rejected_id, "boat_license", "rejected", note="The scan is cut off").status_code == 200
-    assert decide(client, rejected_id, "reject", reason="Please upload a complete boat licence").status_code == 200
-
-    assert [item["id"] for item in queue(client, status="pending_review")] == [listing_id]
-    assert [item["id"] for item in queue(client, status="rejected")] == [rejected_id]
-    assert [item["id"] for item in queue(client, documents="rejected")] == [rejected_id]
-    assert {item["id"] for item in queue(client, documents="awaiting_review")} == {listing_id, rejected_id}
-    assert queue(client, documents="all_approved") == []
-    assert client.get("/admin/listings", headers=ADMIN, params={"status": "draft"}).status_code == 422
-
-
-def test_details_show_the_listing_operator_and_document_checks_without_private_data(
-    client: TestClient, listing_id: int, document_storage_dir: Path
-) -> None:
-    response = client.get(f"/admin/listings/{listing_id}", headers=ADMIN)
-    body = response.json()
-
-    assert body["title"] == "Sunset family cruise"
-    assert body["boat_details"].startswith("12 m motor yacht")
-    assert (body["trip_type"], body["booking_type"], body["capacity"], body["price_sar"]) == (
-        "leisure_cruise", "shared", 10, "175.50",
+    stored.write_bytes(PNG)
+    assert client.get(f"/admin/documents/{document_id}/file", headers=ADMIN).status_code == 409
+    stored.unlink()
+    missing = client.get(f"/admin/documents/{document_id}/file", headers=ADMIN)
+    assert (missing.status_code, missing.json()["detail"]) == (
+        404, "The document file is missing; the owner must upload it again",
     )
-    assert (body["start_time"], body["end_time"], body["duration_minutes"]) == ("17:00:00", "19:00:00", 120)
-    assert body["operator"] == {
-        "business_name": "Test Boats",
-        "business_name_en": None,
-        "owner_name": "Test Owner",
-        "contact_number": None,
-    }
-    assert body["last_review"] is None and body["history"] == []
-    assert body["approval_blockers"] == ["documents_not_approved"]
-    assert [item["document_type"] for item in body["documents"]] == ALL_TYPES
-    first = body["documents"][0]
-    assert first["has_file"] and first["validation_status"] == "pending_review"
-    assert first["expiry_state"] == "valid" and first["format_checks"] == "passed"
-    assert {check["code"] for check in first["checks"]} == {"file_present", "file_type", "file_size", "expiry_date"}
-    for key in stored_files(document_storage_dir):
-        assert key not in response.text
-    assert "owner.test@example.com" not in response.text
-    assert str(document_storage_dir) not in response.text
+    checks = {check["code"]: check["result"] for check in client.get(
+        f"/admin/documents/{document_id}", headers=ADMIN).json()["checks"]}
+    assert checks["file_present"] == "failed"
+    assert review_document(client, document_id).status_code == 409
 
 
-def test_document_details_endpoint_matches_the_checklist(client: TestClient, listing_id: int) -> None:
-    response = client.get(f"/admin/listings/{listing_id}/documents/captain_license", headers=ADMIN)
-
-    assert response.status_code == 200
-    assert response.json() == document(client, listing_id, "captain_license")
-
-
-def test_expiry_states_are_reported_and_missing_dates_flagged(
-    client: TestClient, db: psycopg.Connection, listing_id: int
+@pytest.mark.parametrize(("content", "content_type", "name"), [(PDF, "application/pdf", "id.pdf"),
+                                                               (PNG, "image/png", "id.png"),
+                                                               (JPEG, "image/jpeg", "id.jpg")])
+def test_each_format_is_sent_to_the_administrator_unchanged(
+    client: TestClient, content: bytes, content_type: str, name: str
 ) -> None:
-    soon = date.today() + timedelta(days=10)
-    db.execute("UPDATE documents SET expiry_date = %s WHERE document_type = 'owner_id'", (soon,))
-    db.execute("UPDATE documents SET expiry_date = NULL WHERE document_type = 'boat_license'")
-    expired = date.today() - timedelta(days=1)
-    db.execute("UPDATE documents SET expiry_date = %s WHERE document_type = 'captain_license'", (expired,))
+    document_id = upload(client, content=content, content_type=content_type, name=name).json()["id"]
 
-    by_type = {item["document_type"]: item for item in detail(client, listing_id)["documents"]}
+    response = client.get(f"/admin/documents/{document_id}/file", headers=ADMIN)
 
-    def state(document_type: str) -> tuple[str, str]:
-        return by_type[document_type]["expiry_state"], by_type[document_type]["format_checks"]
-
-    assert state("owner_id") == ("expiring_soon", "warning")
-    assert state("boat_license") == ("not_provided", "warning")
-    assert state("captain_license") == ("expired", "failed")
-    assert by_type["boat_registration"]["format_checks"] == "passed"
+    assert (response.status_code, response.content, response.headers["content-type"]) == (200, content, content_type)
 
 
-# --- Private document access ---------------------------------------------------------------------
+def test_admin_responses_keep_storage_keys_and_accounts_private(client: TestClient, db: psycopg.Connection) -> None:
+    verified_owner(client)
+    upload(client, content=PNG, content_type="image/png", name="renewal.png")
+    key = db.execute("SELECT storage_key FROM documents LIMIT 1").fetchone()[0]
+    texts = "".join(
+        client.get(path, headers=ADMIN).text
+        for path in ("/admin/verification-requests", f"/admin/owners/{owner_id(db)}", "/admin/boats", "/admin/owners")
+    )
+
+    for private in (key, "storage_key", "ownerUid0001", "owner.test@example.com", "firebase"):
+        assert private not in texts
 
 
-def test_admin_downloads_a_document_as_a_private_attachment(client: TestClient, listing_id: int) -> None:
-    response = client.get(f"/admin/listings/{listing_id}/documents/owner_id/file", headers=ADMIN)
-
-    assert response.status_code == 200
-    assert response.content == PDF
-    assert response.headers["content-type"] == "application/pdf"
-    assert response.headers["content-disposition"].startswith("attachment;")
-    assert response.headers["x-content-type-options"] == "nosniff"
-    assert response.headers["cache-control"] == "no-store"
-    assert response.headers["content-security-policy"] == "sandbox"
-
-
-def test_admin_cannot_open_documents_of_unsubmitted_listings(client: TestClient) -> None:
-    draft_id = create(client)["id"]
-    upload(client, draft_id, "owner_id")
-
-    response = client.get(f"/admin/listings/{draft_id}/documents/owner_id/file", headers=ADMIN)
-
-    assert response.status_code == 404
-    assert response.json() == {"detail": "Document not found"}
-
-
-def test_other_owners_still_cannot_reach_a_document(client: TestClient, listing_id: int) -> None:
-    register_owner(client, OTHER_OWNER_UID, "owner.two@example.com")
-
-    assert client.get(f"/owner/listings/{listing_id}/documents/owner_id/file", headers=OTHER_OWNER).status_code == 404
-    assert client.get(f"/admin/listings/{listing_id}/documents/owner_id/file", headers=OTHER_OWNER).status_code == 403
-    assert client.get(f"/owner/listings/{listing_id}/documents/owner_id/file", headers=ADMIN).status_code == 403
-
-
-def test_missing_stored_file_is_reported_and_cannot_be_approved(
-    client: TestClient, listing_id: int, document_storage_dir: Path
+def test_concurrent_decisions_on_one_document_cannot_both_apply(
+    client: TestClient, db: psycopg.Connection, connect: ConnectionFactory, document_storage_dir: Path
 ) -> None:
-    for path in document_storage_dir.iterdir():
-        path.unlink()
-
-    checked = document(client, listing_id, "owner_id")
-    download = client.get(f"/admin/listings/{listing_id}/documents/owner_id/file", headers=ADMIN)
-    approval = review(client, listing_id, "owner_id")
-
-    assert checked["checks"] == [
-        {"code": "file_present", "result": "failed"},
-        {"code": "expiry_date", "result": "passed"},
+    document_id = upload(client).json()["id"]
+    version = client.get(f"/admin/documents/{document_id}", headers=ADMIN).json()["version"]
+    admin_id = db.execute("SELECT admin_id FROM administrators").fetchone()[0]
+    context = CheckContext(DocumentStorage(document_storage_dir), 5 * 1024 * 1024, 30, date.today())
+    reviews = [
+        DocumentReview(decision="approved", expected_version=version),
+        DocumentReview(decision="rejected", note="The scan is unreadable", expected_version=version),
     ]
-    assert download.status_code == 404
-    assert download.json() == {"detail": "The document file is missing; the owner must upload it again"}
-    assert approval.status_code == 409
-    assert approval.json()["detail"] == admin_review.CHECKS_FAILED
-
-
-def test_damaged_stored_file_is_not_sent(client: TestClient, listing_id: int, document_storage_dir: Path) -> None:
-    for path in document_storage_dir.iterdir():
-        path.write_bytes(b"not a document")
-
-    checks = {check["code"]: check["result"] for check in document(client, listing_id, "owner_id")["checks"]}
-    response = client.get(f"/admin/listings/{listing_id}/documents/owner_id/file", headers=ADMIN)
-
-    assert checks["file_type"] == "failed" and checks["file_size"] == "failed"
-    assert response.status_code == 409
-    assert b"not a document" not in response.content
-
-
-# --- Document decisions --------------------------------------------------------------------------
-
-
-def test_approving_a_document_records_the_reviewer_and_time(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    response = review(client, listing_id, "captain_license", note="Licence number and photo are clear")
-
-    body = response.json()
-    assert response.status_code == 200
-    assert body["validation_status"] == "approved"
-    assert body["reviewer_name"] == "Test Admin"
-    assert body["reviewed_at"] is not None
-    assert body["review_note"] == "Licence number and photo are clear"
-    assert db.execute(
-        """
-        SELECT u.firebase_uid FROM documents d
-        JOIN administrators a ON a.admin_id = d.reviewed_by_admin_id JOIN users u USING (user_id)
-        WHERE d.document_type = 'captain_license'
-        """
-    ).fetchone() == (ADMIN_UID,)
-    assert events(db) == [("captain_license", "approved", "Licence number and photo are clear")]
-    owner_view = client.get(f"/owner/listings/{listing_id}/documents", headers=OWNER).json()[1]
-    assert owner_view["validation_status"] == "approved" and owner_view["reviewed_at"] is not None
-    assert "reviewer_name" not in owner_view
-
-
-@pytest.mark.parametrize("note", [None, "", "   ", "ok", "1234567"])
-def test_rejecting_a_document_needs_an_explanation(
-    client: TestClient, db: psycopg.Connection, listing_id: int, note: str | None
-) -> None:
-    response = review(client, listing_id, "boat_license", "rejected", note=note)
-
-    assert response.status_code == 422
-    assert events(db) == []
-
-
-def test_rejected_document_reason_is_shown_to_the_owner(client: TestClient, listing_id: int) -> None:
-    response = review(client, listing_id, "boat_license", "rejected", note="  The   expiry date is unreadable ")
-
-    assert response.status_code == 200
-    assert response.json()["review_note"] == "The expiry date is unreadable"
-    owner_view = client.get(f"/owner/listings/{listing_id}/documents", headers=OWNER).json()[2]
-    assert owner_view["validation_status"] == "rejected"
-    assert owner_view["review_note"] == "The expiry date is unreadable"
-
-
-def test_expired_document_cannot_be_approved(client: TestClient, db: psycopg.Connection, listing_id: int) -> None:
-    db.execute(
-        "UPDATE documents SET expiry_date = %s WHERE document_type = 'boat_license'",
-        (date.today() - timedelta(days=3),),
-    )
-
-    response = review(client, listing_id, "boat_license")
-
-    assert response.status_code == 409
-    assert response.json() == {"detail": admin_review.CHECKS_FAILED}
-    assert review(client, listing_id, "boat_license", "rejected", note="The licence has expired").status_code == 200
-
-
-def test_stale_review_is_refused_and_a_repeat_changes_nothing(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    version = document(client, listing_id, "owner_id")["version"]
-    assert review(client, listing_id, "owner_id", version=version).status_code == 200
-
-    repeated = review(client, listing_id, "owner_id", version=version)
-    conflicting = review(client, listing_id, "owner_id", "rejected", note="Photo is blurred", version=version)
-
-    assert repeated.status_code == 200 and repeated.json()["validation_status"] == "approved"
-    assert conflicting.status_code == 409
-    assert conflicting.json() == {"detail": admin_review.DOCUMENT_CHANGED}
-    assert events(db) == [("owner_id", "approved", None)]
-
-
-def test_a_second_administrator_can_change_a_decision_only_from_the_current_version(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    register(client, "adminUid0002", "admin.two@example.com", full_name="Second Admin", role="customer")
-    grant_admin(db, "admin.two@example.com")
-    seen = document(client, listing_id, "owner_id")["version"]
-    assert review(client, listing_id, "owner_id", version=seen).status_code == 200
-    note = "Name does not match"
-
-    stale = review(client, listing_id, "owner_id", "rejected", note=note, version=seen, headers=SECOND_ADMIN)
-    current = review(client, listing_id, "owner_id", "rejected", note=note, headers=SECOND_ADMIN)
-
-    assert stale.status_code == 409
-    assert current.status_code == 200
-    assert current.json()["reviewer_name"] == "Second Admin"
-    assert [event[1] for event in events(db)] == ["approved", "rejected"]
-
-
-def test_documents_can_be_decided_only_while_the_listing_is_under_review(client: TestClient, listing_id: int) -> None:
-    approve_documents(client, listing_id)
-    assert decide(client, listing_id, "approve").status_code == 200
-
-    response = review(client, listing_id, "owner_id", "rejected", note="Changing my mind")
-
-    assert response.status_code == 409
-    assert response.json() == {"detail": admin_review.NOT_UNDER_REVIEW}
-
-
-def test_unknown_listing_or_document_returns_404(client: TestClient, db: psycopg.Connection, listing_id: int) -> None:
-    db.execute("DELETE FROM documents WHERE document_type = 'boat_registration'")
-
-    assert client.get("/admin/listings/999999", headers=ADMIN).status_code == 404
-    assert review(client, listing_id, "boat_registration", version=1).status_code == 404
-    download = client.get(f"/admin/listings/{listing_id}/documents/boat_registration/file", headers=ADMIN)
-    assert download.status_code == 404
-
-
-# --- Listing decisions ---------------------------------------------------------------------------
-
-
-def test_approved_listing_is_published_with_reviewer_and_time(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    assert listing_id not in trip_ids(client)
-    approve_documents(client, listing_id)
-
-    response = decide(client, listing_id, "approve")
-
-    body = response.json()
-    assert response.status_code == 200
-    assert body["status"] == "approved"
-    assert body["approval_blockers"] == ["not_pending"]
-    assert body["last_review"]["decision"] == "approved"
-    assert body["last_review"]["reviewer_name"] == "Test Admin"
-    assert body["history"][0]["document_type"] is None and body["history"][0]["decision"] == "approved"
-    assert listing_id in trip_ids(client)
-    owner_listing = client.get(f"/owner/listings/{listing_id}", headers=OWNER).json()
-    assert owner_listing["status"] == "approved" and owner_listing["review_decision"] == "approved"
-    assert client.get("/me", headers=OWNER).json()["verified_operator"] is True
-
-
-def test_listing_with_unreviewed_document_cannot_be_approved(client: TestClient, listing_id: int) -> None:
-    for document_type in ALL_TYPES[:3]:
-        review(client, listing_id, document_type)
-
-    response = decide(client, listing_id, "approve")
-
-    assert response.status_code == 409
-    assert response.json() == {"detail": admin_review.APPROVAL_BLOCKED}
-    assert detail(client, listing_id)["status"] == "pending_review"
-
-
-def test_rejected_document_blocks_listing_approval(client: TestClient, listing_id: int) -> None:
-    approve_documents(client, listing_id)
-    review(client, listing_id, "boat_registration", "rejected", note="Registration belongs to another boat")
-
-    assert decide(client, listing_id, "approve").status_code == 409
-    assert detail(client, listing_id)["approval_blockers"] == ["documents_not_approved"]
-
-
-def test_missing_required_document_blocks_listing_approval(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    approve_documents(client, listing_id)
-    db.execute("DELETE FROM documents WHERE document_type = 'captain_license'")
-
-    response = decide(client, listing_id, "approve")
-
-    assert response.status_code == 409
-    assert detail(client, listing_id)["approval_blockers"] == ["documents_missing"]
-    assert listing_id not in trip_ids(client)
-
-
-def test_document_that_expired_after_approval_blocks_listing_approval(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    approve_documents(client, listing_id)
-    db.execute(
-        "UPDATE documents SET expiry_date = %s WHERE document_type = 'owner_id'", (date.today() - timedelta(days=1),)
-    )
-
-    assert decide(client, listing_id, "approve").status_code == 409
-    assert detail(client, listing_id)["approval_blockers"] == ["documents_failed_checks"]
-
-
-def test_listing_decision_from_an_outdated_screen_is_refused(client: TestClient, listing_id: int) -> None:
-    approve_documents(client, listing_id)
-    seen = detail(client, listing_id)["version"]
-    client.post(f"/owner/listings/{listing_id}/withdraw", headers=OWNER)
-    client.put(f"/owner/listings/{listing_id}", headers=OWNER, json=valid_body(price_sar="999.00"))
-    client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER)
-
-    response = decide(client, listing_id, "approve", expected_version=seen)
-
-    assert response.status_code == 409
-    assert response.json() == {"detail": admin_review.LISTING_CHANGED}
-    assert detail(client, listing_id)["status"] == "pending_review"
-
-
-@pytest.mark.parametrize("status", ["draft", "archived"])
-def test_listings_not_under_review_cannot_be_decided(
-    client: TestClient, db: psycopg.Connection, listing_id: int, status: str
-) -> None:
-    db.execute("UPDATE trip_listings SET status = %s", (status,))
-
-    assert decide(client, listing_id, "approve", expected_version=1).status_code == 404
-    assert decide(client, listing_id, "reject", reason="Not acceptable", expected_version=1).status_code == 404
-
-
-def test_approved_listing_cannot_be_rejected_and_repeat_approval_changes_nothing(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    approve_documents(client, listing_id)
-    assert decide(client, listing_id, "approve").status_code == 200
-
-    assert decide(client, listing_id, "approve").status_code == 200
-    rejected = decide(client, listing_id, "reject", reason="Changed my mind about it")
-
-    assert rejected.status_code == 409
-    assert [event for event in events(db) if event[0] is None] == [(None, "approved", None)]
-
-
-@pytest.mark.parametrize("reason", ["", "    ", "no", "!!!!!!!!"])
-def test_listing_rejection_needs_a_clear_reason(
-    client: TestClient, db: psycopg.Connection, listing_id: int, reason: str
-) -> None:
-    assert decide(client, listing_id, "reject", reason=reason).status_code == 422
-    assert decide(client, listing_id, "reject").status_code == 422
-    assert detail(client, listing_id)["status"] == "pending_review"
-    assert events(db) == []
-
-
-def test_rejected_owner_sees_the_reason_corrects_and_resubmits(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    approve_documents(client, listing_id)
-    review(client, listing_id, "boat_license", "rejected", note="The licence photo is blurred")
-    stale_version = document(client, listing_id, "boat_license")["version"]
-    rejection = decide(client, listing_id, "reject", reason="Please upload a clear boat licence")
-    assert rejection.status_code == 200
-    assert rejection.json()["last_review"]["note"] == "Please upload a clear boat licence"
-    assert listing_id not in trip_ids(client)
-
-    owner_listing = client.get(f"/owner/listings/{listing_id}", headers=OWNER).json()
-    assert owner_listing["status"] == "rejected"
-    assert owner_listing["review_decision"] == "rejected"
-    assert owner_listing["review_note"] == "Please upload a clear boat licence"
-    assert owner_listing["reviewed_at"] is not None
-    assert owner_listing["missing_documents"] == ["boat_license"]
-    assert "edit" in owner_listing["allowed_actions"] and "submit" not in owner_listing["allowed_actions"]
-
-    replaced = upload(client, listing_id, "boat_license", content=PNG, content_type="image/png", name="licence.png")
-    assert replaced.status_code == 200 and replaced.json()["review_note"] is None
-    assert client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER).status_code == 200
-
-    resubmitted = detail(client, listing_id)
-    by_type = {item["document_type"]: item for item in resubmitted["documents"]}
-    assert resubmitted["status"] == "pending_review"
-    assert by_type["boat_license"]["validation_status"] == "pending_review"
-    assert by_type["owner_id"]["validation_status"] == "approved"
-    assert resubmitted["last_review"]["decision"] == "rejected"
-    assert [(event["document_type"], event["decision"]) for event in resubmitted["history"]][:2] == [
-        (None, "rejected"),
-        ("boat_license", "rejected"),
-    ]
-    # A decision made on the replaced file cannot apply to the new one.
-    assert review(client, listing_id, "boat_license", version=stale_version).status_code == 409
-
-    review(client, listing_id, "boat_license")
-    assert decide(client, listing_id, "approve").status_code == 200
-    assert listing_id in trip_ids(client)
-
-
-def test_pending_and_rejected_listings_stay_private_and_showcase_is_kept(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    load_seed(db, SHOWCASE_SEED_FILE)
-    showcase = trip_ids(client)
-    rejected_id = submitted_listing(client, title="Morning fishing trip")
-    decide(client, rejected_id, "reject", reason="Price is not realistic for this trip")
-
-    assert len(showcase) == 6
-    assert trip_ids(client) == showcase
-    assert queue(client, status="approved") == []
-    approve_documents(client, listing_id)
-    decide(client, listing_id, "approve")
-    assert trip_ids(client) == sorted([*showcase, listing_id])
-
-
-def test_summary_counts_listings_and_documents_awaiting_review(
-    client: TestClient, db: psycopg.Connection, listing_id: int
-) -> None:
-    load_seed(db, SHOWCASE_SEED_FILE)
-    rejected_id = submitted_listing(client, title="Morning fishing trip")
-    decide(client, rejected_id, "reject", reason="Price is not realistic for this trip")
-    review(client, listing_id, "owner_id")
-
-    summary = client.get("/admin/summary", headers=ADMIN).json()
-
-    assert (summary["listings_pending_review"], summary["listings_approved"], summary["listings_rejected"]) == (1, 0, 1)
-    assert summary["documents_pending_review"] == 3
-
-
-# --- Concurrency ---------------------------------------------------------------------------------
-
-
-@pytest.fixture
-def context(document_storage_dir: Path) -> CheckContext:
-    return CheckContext(DocumentStorage(document_storage_dir), 5 * 1024 * 1024, 30, date.today())
-
-
-def admin_id(db: psycopg.Connection, uid: str = ADMIN_UID) -> int:
-    return db.execute(
-        "SELECT a.admin_id FROM administrators a JOIN users u USING (user_id) WHERE u.firebase_uid = %s", (uid,)
-    ).fetchone()[0]
-
-
-def run_in_thread(action: Any) -> tuple[threading.Thread, dict[str, Any]]:
-    outcome: dict[str, Any] = {}
-
-    def target() -> None:
-        try:
-            outcome["result"] = action()
-        except Exception as error:  # noqa: BLE001  (the test inspects the error)
-            outcome["error"] = error
-
-    thread = threading.Thread(target=target)
-    thread.start()
-    return thread, outcome
-
-
-def test_concurrent_document_decisions_cannot_both_apply(
-    client: TestClient, db: psycopg.Connection, connect: ConnectionFactory, context: CheckContext, listing_id: int
-) -> None:
-    version = document(client, listing_id, "owner_id")["version"]
-    reviewer = admin_id(db)
-    with connect() as first, connect() as second:
-        with first.transaction():
-            admin_review.review_document(
-                first, context, reviewer, listing_id, "owner_id",
-                DocumentReview(decision="approved", expected_version=version),
-            )
-            thread, outcome = run_in_thread(
-                lambda: admin_review.review_document(
-                    second,
-                    context,
-                    reviewer,
-                    listing_id,
-                    "owner_id",
-                    DocumentReview(decision="rejected", note="Photo is blurred", expected_version=version),
-                )
-            )
-            thread.join(timeout=0.5)
-            assert thread.is_alive(), "the second decision must wait for the listing lock"
-        thread.join(timeout=10)
-
-    assert isinstance(outcome.get("error"), ReviewRefused)
-    assert document(client, listing_id, "owner_id")["validation_status"] == "approved"
-    assert events(db) == [("owner_id", "approved", None)]
-
-
-def test_owner_withdrawing_during_approval_wins_or_waits(
-    client: TestClient, db: psycopg.Connection, connect: ConnectionFactory, context: CheckContext, listing_id: int
-) -> None:
-    approve_documents(client, listing_id)
-    version = detail(client, listing_id)["version"]
-    reviewer = admin_id(db)
-    with connect() as owner_connection, connect() as admin_connection:
-        with owner_connection.transaction():
-            owner_connection.execute("UPDATE trip_listings SET status = 'draft' WHERE listing_id = %s", (listing_id,))
-            thread, outcome = run_in_thread(
-                lambda: admin_review.approve_listing(
-                    admin_connection, context, reviewer, listing_id, ListingApproval(expected_version=version)
-                )
-            )
-            thread.join(timeout=0.5)
-            assert thread.is_alive(), "the approval must wait for the owner's change"
-        thread.join(timeout=10)
-
-    assert outcome == {"result": None}
-    assert db.execute("SELECT status, review_decision FROM trip_listings").fetchone() == ("draft", None)
-    assert listing_id not in trip_ids(client)
-
-
-# --- Database rules ------------------------------------------------------------------------------
-
-
-def test_database_requires_explanations_and_bumps_versions(db: psycopg.Connection, listing_id: int) -> None:
-    reviewer = admin_id(db)
-    before = db.execute("SELECT version FROM trip_listings").fetchone()[0]
-    with pytest.raises(psycopg.errors.CheckViolation):
-        db.execute(
-            "UPDATE documents SET validation_status = 'rejected', reviewed_by_admin_id = %s, reviewed_at = now()",
-            (reviewer,),
-        )
-    with pytest.raises(psycopg.errors.CheckViolation):
-        db.execute(
-            "UPDATE trip_listings SET review_decision = 'rejected', reviewed_by_admin_id = %s, reviewed_at = now()",
-            (reviewer,),
-        )
-    with pytest.raises(psycopg.errors.CheckViolation):
-        db.execute(
-            "INSERT INTO review_events (listing_id, admin_id, decision) VALUES (%s, %s, 'rejected')",
-            (listing_id, reviewer),
-        )
-    db.execute("UPDATE trip_listings SET version = 1, title = 'Renamed trip'")
-
-    assert db.execute("SELECT version FROM trip_listings").fetchone()[0] == before + 1
-
-
-def test_documents_of_each_format_can_be_previewed(client: TestClient) -> None:
-    listing_id = create(client)["id"]
-    samples = {"owner_id": (PDF, "application/pdf"), "captain_license": (JPEG, "image/jpeg")}
-    for document_type in ALL_TYPES:
-        content, content_type = samples.get(document_type, (PNG, "image/png"))
-        name = "scan." + {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png"}[content_type]
-        upload(client, listing_id, document_type, content=content, content_type=content_type, name=name)
-    client.post(f"/owner/listings/{listing_id}/submit", headers=OWNER)
-
-    for document_type in ALL_TYPES:
-        content, content_type = samples.get(document_type, (PNG, "image/png"))
-        response = client.get(f"/admin/listings/{listing_id}/documents/{document_type}/file", headers=ADMIN)
-        assert response.status_code == 200
-        assert (response.content, response.headers["content-type"]) == (content, content_type)
+    barrier = threading.Barrier(len(reviews))
+    outcomes: list[object] = []
+
+    def decide(review: DocumentReview) -> None:
+        with connect() as connection:
+            barrier.wait()
+            try:
+                outcomes.append(admin_review.review_document(connection, context, admin_id, document_id, review))
+            except ReviewRefused as error:
+                outcomes.append(error)
+
+    threads = [threading.Thread(target=decide, args=(review,)) for review in reviews]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert sorted(type(outcome).__name__ for outcome in outcomes) == ["AdminDocument", "ReviewRefused"]
+    assert db.execute("SELECT count(*) FROM review_events").fetchone() == (1,)

@@ -12,9 +12,8 @@ class ListingStatusBadge extends StatelessWidget {
 
   static (IconData, Color) styleOf(ListingStatus status) => switch (status) {
         ListingStatus.draft => (Icons.edit_note, AppColors.muted),
-        ListingStatus.pendingReview => (Icons.hourglass_top, AppColors.gold),
-        ListingStatus.approved => (Icons.verified_outlined, const Color(0xFF0B7A5B)),
-        ListingStatus.rejected => (Icons.block, AppColors.error),
+        ListingStatus.published => (Icons.public, Color(0xFF0B7A5B)),
+        ListingStatus.suspended => (Icons.pause_circle_outline, AppColors.error),
         ListingStatus.archived => (Icons.inventory_2_outlined, AppColors.navyLight),
       };
 

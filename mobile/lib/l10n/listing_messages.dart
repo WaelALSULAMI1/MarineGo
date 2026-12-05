@@ -50,8 +50,28 @@ List<(IconData, String, String)> tripFacts(
 /// Server `detail` texts for the 409 responses of the owner listing endpoints (backend/app/routers/owner.py).
 const showcaseReadOnlyDetail = 'Showcase listings cannot be changed';
 const hasBookingsDetail = 'Listings with bookings cannot be deleted; archive it instead';
-const incompleteDetail = 'Complete the listing details and upload every required document before submitting';
-const documentsLockedDetail = 'Documents can only be changed while the listing is a draft or rejected';
+const notPublishableDetail = 'The listing cannot be published yet';
+
+/// Server `detail` texts of the owner boat and captain endpoints.
+const fleetDuplicateDetail = 'You already registered this';
+const fleetInUseDetail = 'A published listing uses it; unpublish or archive that listing first';
+
+/// A message for a failed verification request: a document upload, or a boat or captain change.
+String verificationFailureText(Object error, AppLocalizations l10n) {
+  if (error is ApiException) {
+    switch (error.statusCode) {
+      case 409 when error.detail == fleetDuplicateDetail:
+        return l10n.fleetDuplicate;
+      case 409 when error.detail == fleetInUseDetail:
+        return l10n.fleetInUse;
+      case 404 when error.detail == 'Boat not found' || error.detail == 'Captain not found':
+        return l10n.fleetNotFound;
+      case 422 when error.detail == null:
+        return l10n.listingRejectedByServer;
+    }
+  }
+  return documentFailureText(error, l10n);
+}
 
 /// "340 KB" or "1.2 MB".
 String formatFileSize(int bytes, AppLocalizations l10n) {
@@ -74,8 +94,6 @@ String documentFileErrorText(DocumentFileError error, AppLocalizations l10n) {
 String documentFailureText(Object error, AppLocalizations l10n) {
   if (error is ApiException) {
     switch (error.statusCode) {
-      case 409 when error.detail == documentsLockedDetail:
-        return l10n.documentsLockedNotice;
       case 413:
         return documentFileErrorText(DocumentFileError.tooLarge, l10n);
       case 415:
@@ -102,10 +120,10 @@ String listingInputErrorText(ListingInputError error, AppLocalizations l10n, {in
     ListingInputError.priceTooHigh => l10n.errorPriceTooHigh(ListingLimits.priceMax),
     ListingInputError.invalidCapacity => l10n.errorCapacityInvalid,
     ListingInputError.capacityTooHigh => l10n.errorCapacityTooHigh(ListingLimits.capacityMax),
-    ListingInputError.invalidMapsUrl => l10n.errorMapsUrl,
     ListingInputError.endBeforeStart => l10n.errorEndBeforeStart,
     ListingInputError.durationTooShort => l10n.errorDurationTooShort(ListingLimits.durationMinMinutes),
     ListingInputError.durationTooLong => l10n.errorDurationTooLong(ListingLimits.durationMaxMinutes ~/ 60),
+    ListingInputError.invalidRegistration => l10n.errorRegistrationInvalid,
   };
 }
 
@@ -137,24 +155,25 @@ String listingFailureText(Object error, AppLocalizations l10n) {
     404 => l10n.listingNotFound,
     409 when error.detail == showcaseReadOnlyDetail => l10n.showcaseReadOnly,
     409 when error.detail == hasBookingsDetail => l10n.listingHasBookings,
-    409 when error.detail == incompleteDetail => l10n.listingIncompleteNotice,
+    409 when error.detail == notPublishableDetail => l10n.listingIncompleteNotice,
     409 => l10n.listingActionConflict,
     422 => l10n.listingRejectedByServer,
     _ => l10n.authErrorUnavailable,
   };
 }
 
-/// Server `detail` texts of the administrator review endpoints (backend/app/admin_review.py, routers/admin.py).
+/// Server `detail` texts of the administrator endpoints (backend/app/admin_review.py, routers/admin.py).
 const reviewChangedDetails = {
-  'The listing changed since you opened it; reload it and review it again',
-  'The document changed since you opened it; reload it and review it again',
-  'Every required document must be uploaded, approved and pass the file and date checks',
+  'It changed since you opened it; reload it and review it again',
+  'This decision does not apply to the current state; reload and review it again',
 };
 const checksFailedDetail = 'The document does not pass the file and date checks, so it cannot be approved';
 const fileMissingDetail = 'The document file is missing; the owner must upload it again';
 const fileDamagedDetail = 'The stored document file is damaged and cannot be opened';
+const alreadySuspendedDetail = 'Already suspended with a different reason; restore it first';
+const restoreBlockedPrefix = 'The listing cannot be restored until its requirements are met again';
 
-/// A message for a failed administrator review request.
+/// A message for a failed administrator request.
 String reviewFailureText(Object error, AppLocalizations l10n) {
   if (error is ApiException) {
     switch (error.statusCode) {
@@ -167,9 +186,13 @@ String reviewFailureText(Object error, AppLocalizations l10n) {
       case 409 when reviewChangedDetails.contains(error.detail):
         return l10n.reviewChanged;
       case 409 when error.detail == checksFailedDetail:
-        return l10n.blockerDocumentsFailedChecks;
+        return l10n.reviewChecksFailed;
       case 409 when error.detail == fileDamagedDetail:
         return l10n.reviewFileDamaged;
+      case 409 when error.detail == alreadySuspendedDetail:
+        return l10n.alreadySuspended;
+      case 409 when error.detail?.startsWith(restoreBlockedPrefix) ?? false:
+        return l10n.restoreBlocked;
       case 409:
         return l10n.reviewNotAvailable;
       case 422:

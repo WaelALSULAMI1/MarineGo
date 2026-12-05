@@ -861,7 +861,7 @@ void main() {
 
       expect(find.text(arabic.roleBoatOwner), findsOneWidget);
       expect(find.text(arabic.ownerAreaTitle), findsOneWidget);
-      expect(find.text(arabic.listingsPendingReview), findsOneWidget);
+      expect(find.text(arabic.listingsPublished), findsOneWidget);
       expect(find.text(arabic.adminAreaTitle), findsNothing);
     });
 
@@ -871,8 +871,8 @@ void main() {
       await openAccount(tester);
 
       expect(find.text(arabic.adminAreaTitle), findsOneWidget);
-      expect(find.text(arabic.adminDocumentsPending), findsOneWidget);
-      expect(find.text('5'), findsOneWidget);
+      expect(find.text(arabic.adminCountPending), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
       expect(find.text(arabic.emailVerified), findsOneWidget);
       expect(find.text(arabic.ownerAreaTitle), findsNothing);
     });

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/auth_messages.dart';
+import '../models/owner_listing.dart';
 import '../models/user_profile.dart';
 import '../services/auth_controller.dart';
 import '../services/auth_service.dart';
@@ -383,11 +384,8 @@ class _OwnerSectionState extends State<_OwnerSection> {
       builder: (summary) => [
         Text(summary.verifiedOperator ? l10n.operatorVerified : l10n.operatorNotVerified),
         const SizedBox(height: AppSpacing.sm),
-        _CountRow(label: l10n.listingsApproved, count: summary.listingCounts['approved'] ?? 0),
-        _CountRow(label: l10n.listingsPendingReview, count: summary.listingCounts['pending_review'] ?? 0),
-        _CountRow(label: l10n.listingsDraft, count: summary.listingCounts['draft'] ?? 0),
-        _CountRow(label: l10n.listingsRejected, count: summary.listingCounts['rejected'] ?? 0),
-        _CountRow(label: l10n.listingsArchived, count: summary.listingCounts['archived'] ?? 0),
+        for (final status in ListingStatus.values)
+          _CountRow(label: status.countLabel(l10n), count: summary.listingCounts[status.apiValue] ?? 0),
       ],
     );
   }
@@ -432,8 +430,9 @@ class _AdminSectionState extends State<_AdminSection> {
         _CountRow(label: l10n.adminCustomers, count: summary.usersByRole['customer'] ?? 0),
         _CountRow(label: l10n.adminBoatOwners, count: summary.usersByRole['boat_owner'] ?? 0),
         _CountRow(label: l10n.adminAdministrators, count: summary.usersByRole['administrator'] ?? 0),
-        _CountRow(label: l10n.adminListingsPending, count: summary.listingsPendingReview),
-        _CountRow(label: l10n.adminDocumentsPending, count: summary.documentsPendingReview),
+        _CountRow(label: l10n.adminCountPending, count: summary.verificationRequests),
+        _CountRow(label: l10n.metricBoatsAwaiting, count: summary.boatsAwaitingApproval),
+        _CountRow(label: l10n.metricSuspendedTrips, count: summary.suspendedListings),
       ],
     );
   }

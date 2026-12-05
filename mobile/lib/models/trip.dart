@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'verification.dart';
 
 enum TripCategory {
   leisure('leisure_cruise'),
@@ -73,7 +74,6 @@ class Trip {
   Trip.fromJson(Map<String, dynamic> json)
       : id = json['id'] as int,
         title = json['title'] as String,
-        titleEn = json['title_en'] as String?,
         category = TripCategory.fromApi(json['trip_type'] as String),
         bookingType = BookingType.fromApi(json['booking_type'] as String?),
         priceSar = num.parse(json['price_sar'] as String),
@@ -89,7 +89,6 @@ class Trip {
 
   final int id;
   final String title;
-  final String? titleEn;
   final TripCategory category;
   final BookingType? bookingType;
   final num priceSar;
@@ -107,30 +106,27 @@ class Trip {
 
   String? get imageAsset => coverImage == null ? null : 'assets/images/$coverImage';
 
-  String localizedTitle(String languageCode) => localized(title, titleEn, languageCode);
-
   String localizedMarina(String languageCode) => localized(marinaName, marinaNameEn, languageCode);
 }
 
 class TripDetails extends Trip {
   TripDetails.fromJson(super.json)
       : description = json['description'] as String?,
-        descriptionEn = json['description_en'] as String?,
         boatDetails = json['boat_details'] as String?,
+        amenities = Amenity.listFromJson(json['amenities']),
         operatorName = json['operator_name'] as String,
         operatorNameEn = json['operator_name_en'] as String?,
         marinaMapsUrl = json['marina_maps_url'] as String?,
         super.fromJson();
 
   final String? description;
-  final String? descriptionEn;
   final String? boatDetails;
+
+  /// What the operator says is available on board; it does not change the price.
+  final List<Amenity> amenities;
   final String operatorName;
   final String? operatorNameEn;
   final String? marinaMapsUrl;
-
-  String? localizedDescription(String languageCode) =>
-      description == null ? null : localized(description!, descriptionEn, languageCode);
 
   String localizedOperator(String languageCode) => localized(operatorName, operatorNameEn, languageCode);
 }

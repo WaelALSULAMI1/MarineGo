@@ -168,7 +168,6 @@ class BookingPassengers(BaseModel):
 
     booking_id: int
     trip_title: str
-    trip_title_en: str | None
     booking_type: BookingType
     status: BookingStatus
     departure_at: datetime
@@ -209,7 +208,6 @@ class PassengerManifest(BaseModel):
 
     listing_id: int
     title: str
-    title_en: str | None
     departures: list[ManifestDeparture]
 
 
@@ -220,7 +218,6 @@ class PassengerManifest(BaseModel):
 class _BookingState:
     booking_id: int
     trip_title: str
-    trip_title_en: str | None
     booking_type: BookingType
     status: BookingStatus
     departure_at: datetime
@@ -232,7 +229,7 @@ class _BookingState:
 
 
 SELECT_BOOKING = """
-    SELECT b.booking_id, l.title AS trip_title, l.title_en AS trip_title_en, b.booking_type, b.status,
+    SELECT b.booking_id, l.title AS trip_title, b.booking_type, b.status,
            b.departure_at, b.seat_count, b.passengers_version
     FROM bookings b JOIN trip_listings l ON l.listing_id = b.listing_id
     WHERE b.booking_id = %s AND b.user_id = %s
@@ -265,7 +262,6 @@ def _view(booking: _BookingState, passengers: list[Passenger]) -> BookingPasseng
     return BookingPassengers(
         booking_id=booking.booking_id,
         trip_title=booking.trip_title,
-        trip_title_en=booking.trip_title_en,
         booking_type=booking.booking_type,
         status=booking.status,
         departure_at=booking.departure_at.astimezone(SAUDI_TIME),
@@ -367,7 +363,7 @@ class _ManifestRow:
 def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int) -> PassengerManifest:
     """Departures from today (Saudi date) onwards. Names only and the last ID characters; no customer accounts."""
     listing = connection.execute(
-        "SELECT listing_id, title, title_en FROM trip_listings WHERE listing_id = %s AND owner_id = %s",
+        "SELECT listing_id, title FROM trip_listings WHERE listing_id = %s AND owner_id = %s",
         (listing_id, owner_id),
     ).fetchone()
     if listing is None:
@@ -410,7 +406,6 @@ def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int)
     return PassengerManifest(
         listing_id=listing[0],
         title=listing[1],
-        title_en=listing[2],
         departures=[
             ManifestDeparture(
                 departure_at=departure_at.astimezone(SAUDI_TIME),

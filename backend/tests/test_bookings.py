@@ -19,7 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.errors import CheckViolation
 
-from app import bookings
+from app import bookings, eligibility
 from app.booking_strategies import (
     Availability,
     BookingRuleError,
@@ -37,7 +37,7 @@ from app.bookings import SAUDI_TIME, BookingRequest, booking_window, departure_t
 from app.database import get_connection
 from app.grant_admin import grant_admin
 from app.migrations import DEMO_SEED_FILE, SHOWCASE_SEED_FILE, load_seed
-from tests.conftest import ConnectionFactory
+from tests.conftest import ConnectionFactory, make_bookable
 from tests.test_auth import (  # noqa: F401  (trusted_certificates is an autouse fixture)
     CUSTOMER_UID,
     OWNER_UID,
@@ -59,6 +59,8 @@ ADMIN_UID = "adminUid0001"
 ADMIN = bearer(make_token(ADMIN_UID, "admin.test@example.com"))
 NO_PROFILE = bearer(make_token("noProfileUid01", "nobody@example.com"))
 
+RED_SEA_MARINA = 1  # Registry rows are inserted by migration 0009 in a fixed order.
+AL_BUDAI_MARINA = 7
 SHARED = SharedSeatBookingStrategy()
 CHARTER = FullCharterBookingStrategy()
 
@@ -175,14 +177,13 @@ def insert_listing(
     booking_type: str | None = "shared",
     capacity: int = 10,
     price: str = "150.00",
-    status: str = "approved",
+    status: str = "published",
     title: str = "رحلة غروب",
-    title_en: str | None = "Sunset cruise",
-    marina: str = "مرسى أبحر",
-    marina_en: str | None = "Obhur Marina",
+    marina_id: int = RED_SEA_MARINA,
     trip_type: str = "leisure_cruise",
     showcase: bool = False,
 ) -> int:
+    """A listing of a new owner whose account, boat and captain are verified."""
     user_id = db.execute(
         "INSERT INTO users (firebase_uid, full_name, email, role) VALUES (%s, 'Owner', %s, 'boat_owner') "
         "RETURNING user_id",
@@ -191,17 +192,19 @@ def insert_listing(
     owner_id = db.execute(
         "INSERT INTO boat_owners (user_id, business_name) VALUES (%s, 'قوارب الاختبار') RETURNING owner_id", (user_id,)
     ).fetchone()[0]
-    return db.execute(
+    listing_id = db.execute(
         """
         INSERT INTO trip_listings (
-            owner_id, title, title_en, trip_type, booking_type, price, capacity, marina_location,
-            marina_location_en, status, start_time, end_time, is_showcase, description
+            owner_id, title, trip_type, booking_type, price, capacity, marina_id, status, start_time,
+            end_time, is_showcase, description
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, '17:00', '19:00', %s, 'وصف الرحلة')
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, '17:00', '19:00', %s, 'وصف الرحلة')
         RETURNING listing_id
         """,
-        (owner_id, title, title_en, trip_type, booking_type, price, capacity, marina, marina_en, status, showcase),
+        (owner_id, title, trip_type, booking_type, price, capacity, marina_id, status, showcase),
     ).fetchone()[0]
+    make_bookable(db, listing_id)
+    return listing_id
 
 
 def insert_customer(db: psycopg.Connection) -> int:
@@ -248,16 +251,16 @@ def client(db: psycopg.Connection) -> Iterator[TestClient]:
 @pytest.fixture
 def catalogue(db: psycopg.Connection) -> dict[str, int]:
     return {
-        "sunset": insert_listing(db, title="رحلة غروب", title_en="Sunset cruise", price="150", capacity=12),
+        "sunset": insert_listing(db, title="رحلة غروب Sunset cruise", price="150", capacity=12),
         "charter": insert_listing(
-            db, booking_type="full_charter", title="يخت خاص", title_en="Private yacht", price="2400", capacity=8,
-            marina="مرسى الكورنيش", marina_en="Corniche Marina",
+            db, booking_type="full_charter", title="يخت خاص Private yacht", price="2400", capacity=8,
+            marina_id=AL_BUDAI_MARINA,
         ),
         "fishing": insert_listing(
-            db, title="صيد 100% ممتع", title_en="Fishing morning", price="300", capacity=6, trip_type="fishing",
+            db, title="صيد 100% ممتع Fishing morning", price="300", capacity=6, trip_type="fishing",
         ),
         "draft": insert_listing(db, title="Draft sunset", status="draft"),
-        "rejected": insert_listing(db, title="Rejected sunset", status="rejected"),
+        "archived": insert_listing(db, title="Archived sunset", status="archived"),
     }
 
 
@@ -266,7 +269,7 @@ def ids(response: Any) -> set[int]:
     return {trip["id"] for trip in response.json()}
 
 
-def test_browsing_without_filters_shows_only_approved_trips(client: TestClient, catalogue: dict[str, int]) -> None:
+def test_browsing_without_filters_shows_only_published_trips(client: TestClient, catalogue: dict[str, int]) -> None:
     assert ids(client.get("/trips")) == {catalogue["sunset"], catalogue["charter"], catalogue["fishing"]}
 
 
@@ -280,8 +283,8 @@ def test_browsing_without_filters_shows_only_approved_trips(client: TestClient, 
         ({"q": "100%"}, {"fishing"}),
         ({"q": "%"}, {"fishing"}),
         ({"q": "_"}, set()),
-        ({"marina": "مرسى الكورنيش"}, {"charter"}),
-        ({"marina": "Obhur Marina"}, {"sunset", "fishing"}),
+        ({"marina": "مرسى البضيع، الكورنيش الجنوبي، جدة"}, {"charter"}),
+        ({"marina": "Red Sea Marina, North Obhur, Jeddah"}, {"sunset", "fishing"}),
         ({"booking_type": "full_charter"}, {"charter"}),
         ({"booking_type": "shared"}, {"sunset", "fishing"}),
         ({"trip_type": "fishing"}, {"fishing"}),
@@ -315,13 +318,15 @@ def test_invalid_search_parameters_return_422(client: TestClient, params: dict[s
 
 def test_hidden_trips_never_match_a_search(client: TestClient, catalogue: dict[str, int]) -> None:
     assert ids(client.get("/trips", params={"q": "Draft"})) == set()
-    assert ids(client.get("/trips", params={"q": "Rejected"})) == set()
+    assert ids(client.get("/trips", params={"q": "Archived"})) == set()
 
 
 def test_filter_options_come_from_visible_trips(client: TestClient, catalogue: dict[str, int]) -> None:
     options = client.get("/trips/filters").json()
 
-    assert {marina["name"] for marina in options["marinas"]} == {"مرسى أبحر", "مرسى الكورنيش"}
+    assert {marina["name"] for marina in options["marinas"]} == {
+        "مرسى البحر الأحمر، أبحر الشمالية، جدة", "مرسى البضيع، الكورنيش الجنوبي، جدة",
+    }
     assert (options["min_price_sar"], options["max_price_sar"], options["max_capacity"]) == ("150.00", "2400.00", 12)
     assert options["trip_types"] == ["fishing", "leisure_cruise"]
 
@@ -400,7 +405,7 @@ def test_availability_outside_the_booking_window_is_refused(
 
 
 def test_availability_of_hidden_or_unknown_trips_is_404(client: TestClient, db: psycopg.Connection) -> None:
-    for status in ("draft", "pending_review", "rejected", "archived"):
+    for status in ("draft", "archived"):
         assert client.get(f"/trips/{insert_listing(db, status=status)}/availability").status_code == 404
     assert client.get("/trips/999999/availability").status_code == 404
 
@@ -502,15 +507,15 @@ def test_mismatched_booking_type_is_refused(client: TestClient, db: psycopg.Conn
     assert active_seats(db, shared) + active_seats(db, charter) == 0
 
 
-@pytest.mark.parametrize("status", ["draft", "pending_review", "rejected", "archived"])
-def test_unapproved_listings_cannot_be_booked(client: TestClient, db: psycopg.Connection, status: str) -> None:
+@pytest.mark.parametrize("status", ["draft", "archived"])
+def test_unpublished_listings_cannot_be_booked(client: TestClient, db: psycopg.Connection, status: str) -> None:
     trip = insert_listing(db, status=status)
     assert client.post("/bookings", headers=CUSTOMER, json=body(trip)).status_code == 404
 
 
-def test_listing_without_booking_type_cannot_be_booked(client: TestClient, db: psycopg.Connection) -> None:
+def test_listing_without_booking_type_is_not_public(client: TestClient, db: psycopg.Connection) -> None:
     trip = insert_listing(db, booking_type=None)
-    assert client.post("/bookings", headers=CUSTOMER, json=body(trip)).status_code == 409
+    assert client.post("/bookings", headers=CUSTOMER, json=body(trip)).status_code == 404
 
 
 def test_exact_capacity_then_sold_out(client: TestClient, db: psycopg.Connection) -> None:
@@ -611,7 +616,7 @@ def test_history_lists_latest_departure_first_with_statuses(client: TestClient, 
     history = client.get("/bookings", headers=CUSTOMER).json()
 
     assert [(item["id"], item["status"]) for item in history] == [(later["id"], "pending"), (sooner["id"], "cancelled")]
-    assert history[0]["trip_title"] == "رحلة غروب" and history[0]["trip_title_en"] == "Sunset cruise"
+    assert history[0]["trip_title"] == "رحلة غروب" and "trip_title_en" not in history[0]
 
 
 # === Cancellation ================================================================================
@@ -844,3 +849,78 @@ def test_concurrent_http_requests_cannot_oversell(
 
     assert sorted(statuses) == [201, 201] + [409] * (WORKERS - 2)
     assert active_seats(db, trip) == 4
+
+
+# === Verification requirements ===================================================================
+
+INVALIDATIONS = {
+    "owner suspended": "UPDATE boat_owners SET suspended_at = now(), suspension_note = 'Fraud check' "
+    "WHERE owner_id = (SELECT owner_id FROM trip_listings WHERE listing_id = %(trip)s)",
+    "boat suspended": "UPDATE boats SET suspended_at = now(), suspension_note = 'Failed inspection' "
+    "WHERE boat_id = (SELECT boat_id FROM trip_listings WHERE listing_id = %(trip)s)",
+    "boat sent back to review": "UPDATE boats SET review_status = 'pending_review', reviewed_by_admin_id = NULL, "
+    "reviewed_at = NULL WHERE boat_id = (SELECT boat_id FROM trip_listings WHERE listing_id = %(trip)s)",
+    "captain license expired": "UPDATE documents SET expiry_date = current_date - 1 "
+    "WHERE captain_id = (SELECT captain_id FROM trip_listings WHERE listing_id = %(trip)s)",
+    "identity document revoked": "UPDATE documents SET validation_status = 'revoked', review_note = 'Forged' "
+    "WHERE document_type = 'owner_id' AND owner_id = (SELECT owner_id FROM trip_listings WHERE listing_id = %(trip)s)",
+    "listing suspended": "UPDATE trip_listings SET status = 'suspended', moderation_note = 'Complaints' "
+    "WHERE listing_id = %(trip)s",
+}
+
+
+@pytest.mark.parametrize("change", INVALIDATIONS)
+def test_trip_whose_requirements_lapse_is_hidden_and_unbookable_but_bookings_stay(
+    client: TestClient, db: psycopg.Connection, change: str
+) -> None:
+    trip = insert_listing(db)
+    booking = client.post("/bookings", headers=CUSTOMER, json=body(trip))
+    assert booking.status_code == 201
+
+    db.execute(INVALIDATIONS[change], {"trip": trip})
+
+    assert trip not in ids(client.get("/trips"))
+    assert client.get(f"/trips/{trip}").status_code == 404
+    assert client.get(f"/trips/{trip}/availability").status_code == 404
+    assert client.post("/bookings", headers=OTHER_CUSTOMER, json=body(trip)).status_code == 404
+    kept = client.get(f"/bookings/{booking.json()['id']}", headers=CUSTOMER)
+    assert (kept.status_code, kept.json()["status"]) == (200, "pending")
+
+
+def test_published_listing_of_an_unverified_owner_is_not_bookable(client: TestClient, db: psycopg.Connection) -> None:
+    trip = insert_listing(db)
+    db.execute("UPDATE trip_listings SET boat_id = NULL WHERE listing_id = %s", (trip,))
+
+    assert client.post("/bookings", headers=CUSTOMER, json=body(trip)).status_code == 404
+
+
+def test_booking_waiting_on_a_suspension_in_progress_is_refused(
+    db: psycopg.Connection, connect: ConnectionFactory
+) -> None:
+    trip = insert_listing(db)
+    owner = db.execute("SELECT owner_id FROM trip_listings WHERE listing_id = %s", (trip,)).fetchone()[0]
+    outcome: list[object] = []
+
+    with connect() as admin:
+        with admin.transaction():
+            eligibility.lock_listings(admin, "owner_id", owner)
+            admin.execute(
+                "UPDATE boat_owners SET suspended_at = now(), suspension_note = 'Fraud check' WHERE owner_id = %s",
+                (owner,),
+            )
+
+            def attempt() -> None:
+                with connect() as connection:
+                    try:
+                        outcome.append(book(trip, insert_customer(connection), 1)(connection))
+                    except Exception as error:  # noqa: BLE001  (asserted on below)
+                        outcome.append(error)
+
+            thread = threading.Thread(target=attempt)
+            thread.start()
+            thread.join(timeout=1)
+            assert thread.is_alive(), "the booking should wait for the suspension to commit"
+        thread.join(timeout=30)
+
+    assert len(outcome) == 1 and isinstance(outcome[0], bookings.TripNotFound)
+    assert db.execute("SELECT count(*) FROM bookings").fetchone() == (0,)
