@@ -457,8 +457,15 @@ Map<String, dynamic> bookingJson({
   int seatCount = 2,
   int passengersSubmitted = 0,
   bool? canEditPassengers,
+  String? paymentStatus,
+  bool canPay = false,
+  bool canConfirmCompletion = false,
+  bool canDispute = false,
+  bool ownerConfirmed = false,
+  bool disputed = false,
 }) {
   final charter = bookingType == 'full_charter';
+  final total = charter ? '1200.00' : '${150 * seatCount}.00';
   return {
     'id': id,
     'request_id': 'r-$id',
@@ -473,15 +480,58 @@ Map<String, dynamic> bookingJson({
     'return_at': departure.replaceFirst('17:00', '20:00'),
     'seat_count': seatCount,
     'unit_price_sar': charter ? '1200.00' : '150.00',
-    'total_price_sar': charter ? '1200.00' : '${150 * seatCount}.00',
+    'total_price_sar': total,
     'status': status,
     'created_at': '2035-11-20T09:00:00Z',
     'cancelled_at': status == 'cancelled' ? '2035-11-21T09:00:00Z' : null,
     'can_cancel': canCancel,
     'passengers_submitted': passengersSubmitted,
     'can_edit_passengers': canEditPassengers ?? canCancel,
+    'payment': paymentJson(
+      status: paymentStatus ?? switch (status) { 'confirmed' => 'held', 'completed' => 'released', _ => 'pending' },
+      amount: total,
+      tripEndsAt: departure.replaceFirst('17:00', '20:00'),
+      ownerConfirmed: ownerConfirmed,
+      disputed: disputed,
+    ),
+    'can_pay': canPay,
+    'can_confirm_completion': canConfirmCompletion,
+    'can_dispute': canDispute,
   };
 }
+
+/// The 409 the fake server answers when a payment action is not allowed in the booking's current state.
+const escrowConflictDetail = 'The booking or its simulated payment does not allow this action now';
+
+/// A simulated payment as the customer sees it. The owner's view ([ownerPaymentJson]) has no amount.
+Map<String, dynamic> paymentJson({
+  String status = 'pending',
+  String amount = '300.00',
+  String tripEndsAt = '2035-12-05T20:00:00+03:00',
+  bool ownerConfirmed = false,
+  bool disputed = false,
+}) => {
+      'simulated': true,
+      'status': status,
+      'amount_sar': amount,
+      'trip_ends_at': tripEndsAt,
+      'owner_confirmed_at': ownerConfirmed ? '2035-12-05T20:30:00+03:00' : null,
+      'customer_confirmed_at': status == 'released' ? '2035-12-05T21:00:00+03:00' : null,
+      'disputed_at': disputed ? '2035-12-05T21:00:00+03:00' : null,
+      'dispute_reason': disputed ? 'The boat never left' : null,
+    };
+
+Map<String, dynamic> ownerPaymentJson({
+  String status = 'pending',
+  bool ownerConfirmed = false,
+  bool disputed = false,
+}) => {
+      'simulated': true,
+      'status': status,
+      'trip_ends_at': '2035-12-05T20:00:00+03:00',
+      'owner_confirmed_at': ownerConfirmed ? '2035-12-05T20:30:00+03:00' : null,
+      'disputed': disputed,
+    };
 
 /// Fake MarineGo API for account endpoints. Like the real server, it rejects requests
 /// without the bearer token and decides access from the stored role, not from the app.
@@ -530,6 +580,15 @@ class FakeBackend {
   /// What `GET /owner/listings/{id}/manifest` returns, by listing ID. Listings without one have no bookings.
   final manifests = <int, Map<String, dynamic>>{};
   int? manifestStatus;
+
+  /// Reasons sent with `POST /bookings/{id}/dispute` and `POST /owner/bookings/{id}/cancel`, and every owner
+  /// booking action as "METHOD /path".
+  final disputeBodies = <Map<String, dynamic>>[];
+  final ownerCancelBodies = <Map<String, dynamic>>[];
+  final ownerBookingRequests = <String>[];
+
+  /// Error status for the owner booking actions only.
+  int? ownerBookingStatus;
 
   /// Saves the next booking, then fails as if the response was lost on the way back.
   bool loseNextBookingResponse = false;
@@ -644,6 +703,11 @@ class FakeBackend {
           ? _listingRoutes(request)
           : jsonResponse({'detail': 'You do not have permission for this action'}, 403);
     }
+    if (path.startsWith('/owner/bookings')) {
+      return current['role'] == 'boat_owner'
+          ? _ownerBookingRoutes(request)
+          : jsonResponse({'detail': 'You do not have permission for this action'}, 403);
+    }
     if (['/owner/documents', '/owner/boats', '/owner/captains'].any(path.startsWith)) {
       return current['role'] == 'boat_owner'
           ? _verificationRoutes(request)
@@ -713,6 +777,7 @@ class FakeBackend {
     if (segments.length == 3 && segments[2] == 'passengers') {
       return _passengerRoutes(request, booking);
     }
+    final payment = booking['payment'] as Map<String, dynamic>;
     if (segments.length == 3 && segments[2] == 'cancel' && booking['status'] != 'cancelled') {
       if (booking['can_cancel'] != true) {
         return jsonResponse({'detail': 'Only upcoming pending or confirmed bookings can be cancelled'}, 409);
@@ -721,7 +786,44 @@ class FakeBackend {
         ..['status'] = 'cancelled'
         ..['cancelled_at'] = '2026-11-29T12:00:00Z'
         ..['can_cancel'] = false
-        ..['can_edit_passengers'] = false;
+        ..['can_edit_passengers'] = false
+        ..['can_pay'] = false;
+      payment['status'] = payment['status'] == 'held' ? 'refunded' : 'cancelled';
+    }
+    // Mirrors backend/app/escrow.py: each action is allowed only when the server said so.
+    if (segments.length == 3 && const ['pay', 'confirm-completion', 'dispute'].contains(segments[2])) {
+      final allowed = switch (segments[2]) {
+        'pay' => booking['can_pay'] == true || payment['status'] == 'held',
+        'confirm-completion' => booking['can_confirm_completion'] == true || payment['status'] == 'released',
+        _ => booking['can_dispute'] == true || payment['disputed_at'] != null,
+      };
+      if (!allowed) {
+        return jsonResponse({'detail': escrowConflictDetail}, 409);
+      }
+      switch (segments[2]) {
+        case 'pay':
+          booking
+            ..['status'] = 'confirmed'
+            ..['can_pay'] = false;
+          payment['status'] = 'held';
+        case 'confirm-completion':
+          booking
+            ..['status'] = 'completed'
+            ..['can_cancel'] = false
+            ..['can_confirm_completion'] = false
+            ..['can_dispute'] = false;
+          payment
+            ..['status'] = 'released'
+            ..['customer_confirmed_at'] = payment['customer_confirmed_at'] ?? '2035-12-05T21:00:00+03:00';
+        default:
+          booking
+            ..['can_confirm_completion'] = false
+            ..['can_dispute'] = false;
+          disputeBodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          payment
+            ..['disputed_at'] = payment['disputed_at'] ?? '2035-12-05T21:00:00+03:00'
+            ..['dispute_reason'] = payment['dispute_reason'] ?? disputeBodies.last['reason'];
+      }
     }
     return jsonResponse(_publicBooking(booking));
   }
@@ -779,6 +881,13 @@ class FakeBackend {
       'can_cancel': true,
       'passengers_submitted': 0,
       'can_edit_passengers': true,
+      'payment': paymentJson(
+        amount: quote['total_price_sar'] as String,
+        tripEndsAt: availability['return_at'] as String,
+      ),
+      'can_pay': false,
+      'can_confirm_completion': false,
+      'can_dispute': false,
     };
     bookings.add(booking);
     if (loseNextBookingResponse) {
@@ -857,6 +966,37 @@ class FakeBackend {
       };
 
   /// Mirrors backend/app/routers/owner.py: unknown IDs are 404, actions outside the allowed ones are 409.
+  /// Mirrors the owner booking actions of backend/app/routers/owner.py: confirming a finished trip records the
+  /// owner's confirmation only (the payment stays held), cancelling removes the booking from the list. Both
+  /// answer with the listing's updated manifest.
+  http.Response _ownerBookingRoutes(http.Request request) {
+    ownerBookingRequests.add('${request.method} ${request.url.path}');
+    if (ownerBookingStatus != null) {
+      return jsonResponse({'detail': escrowConflictDetail}, ownerBookingStatus!);
+    }
+    final segments = request.url.pathSegments;
+    final bookingId = int.parse(segments[2]);
+    for (final manifest in manifests.values) {
+      for (final departure in manifest['departures'] as List) {
+        final bookings = (departure as Map<String, dynamic>)['bookings'] as List;
+        final booking =
+            bookings.cast<Map<String, dynamic>>().where((item) => item['booking_id'] == bookingId).firstOrNull;
+        if (booking == null) {
+          continue;
+        }
+        if (segments[3] == 'cancel') {
+          ownerCancelBodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          bookings.remove(booking);
+        } else {
+          booking['can_confirm_completion'] = false;
+          (booking['payment'] as Map<String, dynamic>)['owner_confirmed_at'] = '2035-12-05T20:30:00+03:00';
+        }
+        return jsonResponse(manifest);
+      }
+    }
+    return jsonResponse({'detail': 'Booking not found'}, 404);
+  }
+
   http.Response _listingRoutes(http.Request request) {
     final method = request.method;
     final segments = request.url.pathSegments;

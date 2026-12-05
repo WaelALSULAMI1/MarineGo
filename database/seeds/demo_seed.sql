@@ -116,12 +116,16 @@ BEGIN
         (shared_confirmed_id, 12.5, 0.60, 10000, 'safe', 'afternoon'),
         (charter_completed_id, 18.0, 0.90, 8000, 'caution', 'morning');
 
-    INSERT INTO payment_protections (booking_id, amount, payment_status, release_status)
+    -- A payment is released only after its trip ended and both the owner and the customer confirmed it
+    -- (migration 0012). The completed charter left on 2026-10-10 at 06:00 and returned at 10:00.
+    INSERT INTO payment_protections
+        (booking_id, amount, payment_status, release_status, trip_ends_at, owner_confirmed_at, customer_confirmed_at)
     VALUES
-        (shared_confirmed_id, 150.00, 'held', 'not_released'),
-        (shared_pending_id, 450.00, 'pending', 'not_released'),
-        (charter_completed_id, 900.00, 'held', 'released'),
-        (shared_cancelled_id, 150.00, 'refunded', 'not_released');
+        (shared_confirmed_id, 150.00, 'held', 'not_released', NULL, NULL, NULL),
+        (shared_pending_id, 450.00, 'pending', 'not_released', NULL, NULL, NULL),
+        (charter_completed_id, 900.00, 'held', 'released', TIMESTAMPTZ '2026-10-10 10:00+03',
+         TIMESTAMPTZ '2026-10-10 11:00+03', TIMESTAMPTZ '2026-10-10 12:00+03'),
+        (shared_cancelled_id, 150.00, 'refunded', 'not_released', NULL, NULL, NULL);
 
     INSERT INTO rating_reviews (booking_id, user_id, rating, comment)
     VALUES (charter_completed_id, customer_three_id, 5, 'Well organised trip with a clear safety briefing.');

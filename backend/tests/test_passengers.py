@@ -498,6 +498,9 @@ def test_owner_manifest_lists_upcoming_bookings_and_names(owners: TestClient, db
     assert datetime.fromisoformat(day_one["departure_at"]) == datetime.combine(first_day(), time(17), SAUDI_TIME)
     assert (day_one["reserved"], day_one["submitted"], day_one["complete"]) == (5, 2, False)
     assert [b["booking_id"] for b in day_one["bookings"]] == [first, second]
+    payment = day_one["bookings"][0].pop("payment")
+    assert (payment["simulated"], payment["status"], payment["disputed"]) == (True, "pending", False)
+    assert "amount_sar" not in payment
     assert day_one["bookings"][0] == {
         "booking_id": first,
         "booking_type": "shared",
@@ -509,6 +512,8 @@ def test_owner_manifest_lists_upcoming_bookings_and_names(owners: TestClient, db
             {"full_name": "Sara Demo", "id_number_last4": "0123"},
             {"full_name": "Omar Demo", "id_number_last4": "0456"},
         ],
+        "can_confirm_completion": False,
+        "can_cancel": True,
     }
     # Missing details are shown as missing, never filled in.
     assert (day_one["bookings"][1]["submitted"], day_one["bookings"][1]["passengers"]) == (0, [])

@@ -10,25 +10,35 @@ Availability policy for the prototype
 - A departure is identified by its exact `departure_at` (date + start time). Capacity is counted per departure.
 - Bookings in every status except `cancelled` hold seats (`pending`, `confirmed`, `completed`).
 
-Lifecycle and payment boundary
-------------------------------
-A new booking is `pending`: its seats are reserved at once, but it is neither paid nor confirmed. Simulated
-payment protection (Issue #11) will move it to `confirmed` once its passenger details (Issue #9,
-app/passengers.py) are complete; no payment is taken or recorded here, and saving passenger details never changes
-a booking's status, seats or price. The customer can cancel a `pending` or `confirmed` booking until its
-departure, which releases the seats.
+Lifecycle and simulated payment protection (Issue #11)
+-------------------------------------------------------
+A new booking is `pending`: its seats are reserved at once and it gets a `pending` simulated payment, fixed with
+the trip's scheduled end. Once every passenger's details are saved (Issue #9, app/passengers.py) the customer pays:
+the payment becomes `held` and the booking `confirmed` together. After the trip has ended, the boat owner and then
+the customer confirm it took place; the customer's confirmation releases the payment and completes the booking.
+The rules are in app/escrow.py; no money is involved.
+
+The customer can cancel a `pending` or `confirmed` booking until its departure, and so can the boat owner, with a
+reason that is sent to the customer. Cancelling releases the seats and refunds a held payment in full; an unpaid
+payment is cancelled with nothing to refund.
 
 Concurrency
 -----------
 Creating and cancelling run in one READ COMMITTED transaction that first locks the listing row
 (`FOR NO KEY UPDATE`), the same lock the `bookings_enforce_capacity` trigger takes. Bookings for one listing are
 therefore checked one at a time: each transaction reads the reserved seats only after it holds the lock, so it
-sees every booking committed before it. Only one row is locked per transaction, always the listing first, so
-transactions cannot deadlock. The trigger repeats the capacity check inside the INSERT, so the database refuses
-an oversold departure even if this code were bypassed.
+sees every booking committed before it. The trigger repeats the capacity check inside the INSERT, so the database
+refuses an oversold departure even if this code were bypassed.
+
+Every change of a booking's status or payment locks, in this order, the listing (paying and cancelling), then the
+booking row, then its payment row, and checks the current state only after holding the locks. Paying and
+cancelling therefore run one after the other, as do the completion confirmations and a dispute, and the fixed
+order means transactions cannot deadlock.
 """
 
-from dataclasses import dataclass
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, fields
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Literal
@@ -51,6 +61,19 @@ from app.booking_strategies import (
     strategy_for,
 )
 from app.eligibility import PUBLIC_LISTINGS, VISIBLE_TO_CUSTOMERS
+from app.escrow import (
+    CANCELLATION_REASON_MAX_LENGTH,
+    DISPUTE_REASON_MAX_LENGTH,
+    Escrow,
+    EscrowRefused,
+    Payment,
+    Refusal,
+    customer_confirm_refusal,
+    dispute_refusal,
+    owner_confirm_refusal,
+    pay_refusal,
+    status_after_cancellation,
+)
 
 SAUDI_TIME = timezone(timedelta(hours=3), "AST")
 MIN_DAYS_AHEAD = 1
@@ -200,10 +223,48 @@ class Booking(BaseModel):
     can_cancel: bool
     passengers_submitted: int = Field(description="Passenger details saved so far (Issue #9), out of `seat_count`.")
     can_edit_passengers: bool
+    payment: Payment | None = Field(description="The simulated payment protection; null for bookings made before it.")
+    can_pay: bool
+    can_confirm_completion: bool
+    can_dispute: bool
+
+
+class Reason(BaseModel):
+    """Why a booking is cancelled by its boat owner, or why the customer disputes the trip. Only a reason is
+    accepted: no party can send a booking or payment status."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    reason: str = Field(min_length=3, max_length=DISPUTE_REASON_MAX_LENGTH)
+
+
+class OwnerCancellation(Reason):
+    reason: str = Field(min_length=3, max_length=CANCELLATION_REASON_MAX_LENGTH)
 
 
 @dataclass
-class _BookingRow:
+class EscrowColumns:
+    """The `payment_protections` columns (ESCROW_COLUMNS) of a row joined with LEFT JOIN, so all may be null."""
+
+    payment_status: str | None
+    release_status: str | None
+    amount: Decimal | None
+    trip_ends_at: datetime | None
+    owner_confirmed_at: datetime | None
+    customer_confirmed_at: datetime | None
+    disputed_at: datetime | None
+    dispute_reason: str | None
+
+
+def escrow_of(row: EscrowColumns) -> Escrow | None:
+    """The row's payment, or None for a booking without a payment record."""
+    if row.payment_status is None:
+        return None
+    return Escrow(**{name: getattr(row, name) for name in ESCROW_FIELDS})
+
+
+@dataclass
+class _BookingRow(EscrowColumns):
     id: int
     trip_id: int
     trip_title: str
@@ -225,6 +286,8 @@ class _BookingRow:
     def to_booking(self, now: datetime) -> Booking:
         departure = self.departure_at.astimezone(SAUDI_TIME)
         return_at = None if self.end_time is None else datetime.combine(departure.date(), self.end_time, SAUDI_TIME)
+        escrow = escrow_of(self)
+        passengers_complete = self.passengers_submitted >= self.seat_count
         return Booking(
             id=self.id,
             trip_id=self.trip_id,
@@ -245,6 +308,10 @@ class _BookingRow:
             can_cancel=self.status in CANCELLABLE and self.departure_at > now,
             passengers_submitted=self.passengers_submitted,
             can_edit_passengers=self.status in PASSENGERS_EDITABLE and self.departure_at > now,
+            payment=None if escrow is None else escrow.view(),
+            can_pay=pay_refusal(escrow, self.status, self.departure_at, passengers_complete, now) is None,
+            can_confirm_completion=customer_confirm_refusal(escrow, self.status, now) is None,
+            can_dispute=dispute_refusal(escrow, self.status, now) is None,
         )
 
 
@@ -263,18 +330,22 @@ OCCUPANCY = """
     WHERE listing_id = %s AND departure_at = %s AND status <> 'cancelled'
 """
 
-BOOKING_COLUMNS = """
+ESCROW_FIELDS = [field.name for field in fields(Escrow)]
+ESCROW_COLUMNS = ", ".join(f"p.{name}" for name in ESCROW_FIELDS)
+BOOKING_COLUMNS = f"""
     b.booking_id AS id, b.listing_id AS trip_id, l.title AS trip_title,
     lm.marina_name, lm.marina_name_en, l.cover_image,
     b.booking_type, b.departure_at, l.end_time, b.seat_count, b.unit_price AS unit_price_sar,
     b.total_price AS total_price_sar, b.status, b.created_at, b.cancelled_at, b.request_id,
-    (SELECT count(*) FROM passenger_info p WHERE p.booking_id = b.booking_id)::int AS passengers_submitted
+    (SELECT count(*) FROM passenger_info pi WHERE pi.booking_id = b.booking_id)::int AS passengers_submitted,
+    {ESCROW_COLUMNS}
 """
 SELECT_BOOKINGS = f"""
     SELECT {BOOKING_COLUMNS}
     FROM bookings b
     JOIN trip_listings l ON l.listing_id = b.listing_id
     JOIN listing_marinas lm ON lm.listing_id = l.listing_id
+    LEFT JOIN payment_protections p ON p.booking_id = b.booking_id
 """
 
 
@@ -388,7 +459,7 @@ def create_booking(connection: psycopg.Connection, user_id: int, request: Bookin
                 raise BookingTypeMismatch
             strategy = strategy_for(listing.booking_type)
             _check_date(request.departure_date, booking_window())
-            departure_at, _ = departure_times(request.departure_date, listing.start_time, listing.end_time)
+            departure_at, trip_ends_at = departure_times(request.departure_date, listing.start_time, listing.end_time)
             # Read only now, while holding the lock: no other booking for this listing can commit meanwhile.
             check_booking(strategy, _occupancy(connection, listing, departure_at), request.seat_count)
             row = connection.execute(
@@ -412,6 +483,11 @@ def create_booking(connection: psycopg.Connection, user_id: int, request: Bookin
             ).fetchone()
             assert row is not None
             booking_id = row[0]
+            connection.execute(
+                "INSERT INTO payment_protections (booking_id, amount, trip_ends_at) "
+                "SELECT booking_id, total_price, %s FROM bookings WHERE booking_id = %s",
+                (trip_ends_at, booking_id),
+            )
     except LockNotAvailable as error:
         raise DepartureBusy from error
     except UniqueViolation:
@@ -439,30 +515,189 @@ def get_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -
     return rows[0].to_booking(utc_now()) if rows else None
 
 
-def cancel_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
-    """pending/confirmed → cancelled before departure. Cancelling a cancelled booking again changes nothing."""
-    with connection.transaction():
-        connection.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
-        owned = connection.execute(
-            "SELECT listing_id FROM bookings WHERE booking_id = %s AND user_id = %s", (booking_id, user_id)
-        ).fetchone()
-        if owned is None:
-            raise BookingNotFound
-        try:
-            # Same lock order as booking creation: the listing first, then the booking row.
-            connection.execute("SELECT 1 FROM trip_listings WHERE listing_id = %s FOR NO KEY UPDATE", (owned[0],))
-            status, departure_at = connection.execute(
-                "SELECT status, departure_at FROM bookings WHERE booking_id = %s FOR UPDATE", (booking_id,)
-            ).fetchone()  # type: ignore[misc]
-        except LockNotAvailable as error:
-            raise DepartureBusy from error
-        if status != "cancelled":
-            if status not in CANCELLABLE or departure_at <= utc_now():
-                raise CannotCancel
-            connection.execute(
-                "UPDATE bookings SET status = 'cancelled', cancelled_at = now() WHERE booking_id = %s",
-                (booking_id,),
-            )
+def _customer_view(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
     booking = get_booking(connection, user_id, booking_id)
     assert booking is not None
     return booking
+
+
+# --- Status and payment changes (Issue #11) -------------------------------------------------------
+# A customer acts only on their own bookings and a boat owner only on bookings of their own listings; any other
+# booking is reported as not found. Each change locks its rows, then checks the state it is about to change.
+
+CUSTOMER = "b.user_id"
+OWNER = "l.owner_id"
+
+
+@dataclass
+class _LockedBooking:
+    booking_id: int
+    user_id: int
+    listing_id: int
+    title: str
+    status: BookingStatus
+    departure_at: datetime
+    seat_count: int
+
+
+TRIP_END_GUARD = "payment_protections_completed_after_trip_end"  # migration 0012 trigger
+
+
+@contextmanager
+def _locking_transaction(connection: psycopg.Connection) -> Iterator[None]:
+    try:
+        with connection.transaction():
+            connection.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
+            yield
+    except LockNotAvailable as error:
+        raise DepartureBusy from error
+    except CheckViolation as error:
+        # The database compares completion with its own clock; if this server's clock is a few seconds ahead at
+        # the trip's end, the answer is the same refusal the rules give, not a server error.
+        if error.diag.constraint_name == TRIP_END_GUARD:
+            raise EscrowRefused("trip_not_ended") from error
+        raise
+
+
+def _lock(
+    connection: psycopg.Connection, booking_id: int, party: str, party_id: int, *, listing_first: bool
+) -> tuple[_LockedBooking, Escrow | None]:
+    """Locks the booking of `party` (CUSTOMER or OWNER), and first its listing when seats may be released or the
+    listing re-checked, then the booking's payment row. Raises BookingNotFound for anyone else's booking."""
+    access = (
+        "FROM bookings b JOIN trip_listings l ON l.listing_id = b.listing_id "
+        f"WHERE b.booking_id = %s AND {party} = %s"
+    )
+    if listing_first:
+        found = connection.execute(f"SELECT b.listing_id {access}", (booking_id, party_id)).fetchone()
+        if found is None:
+            raise BookingNotFound
+        connection.execute("SELECT 1 FROM trip_listings WHERE listing_id = %s FOR NO KEY UPDATE", (found[0],))
+    with connection.cursor(row_factory=class_row(_LockedBooking)) as cursor:
+        booking = cursor.execute(
+            "SELECT b.booking_id, b.user_id, b.listing_id, l.title, b.status, b.departure_at, b.seat_count "
+            f"{access} FOR UPDATE OF b",
+            (booking_id, party_id),
+        ).fetchone()
+    if booking is None:
+        raise BookingNotFound
+    with connection.cursor(row_factory=class_row(Escrow)) as cursor:
+        escrow = cursor.execute(
+            f"SELECT {', '.join(ESCROW_FIELDS)} FROM payment_protections WHERE booking_id = %s FOR UPDATE",
+            (booking_id,),
+        ).fetchone()
+    return booking, escrow
+
+
+def _refuse(refusal: Refusal | None) -> None:
+    if refusal is not None:
+        raise EscrowRefused(refusal)
+
+
+def _set_payment(connection: psycopg.Connection, booking_id: int, assignments: str, params: tuple = ()) -> None:
+    connection.execute(f"UPDATE payment_protections SET {assignments} WHERE booking_id = %s", (*params, booking_id))
+
+
+def _set_status(connection: psycopg.Connection, booking_id: int, status: BookingStatus) -> None:
+    connection.execute("UPDATE bookings SET status = %s WHERE booking_id = %s", (status, booking_id))
+
+
+def _cancel(connection: psycopg.Connection, booking: _LockedBooking, escrow: Escrow | None) -> bool:
+    """pending/confirmed → cancelled before departure; a held payment is refunded in full and an unpaid one
+    cancelled. Returns False if the booking was already cancelled."""
+    if booking.status == "cancelled":
+        return False
+    if booking.status not in CANCELLABLE or booking.departure_at <= utc_now():
+        raise CannotCancel
+    connection.execute(
+        "UPDATE bookings SET status = 'cancelled', cancelled_at = now() WHERE booking_id = %s", (booking.booking_id,)
+    )
+    if escrow is not None:
+        _set_payment(connection, booking.booking_id, "payment_status = %s", (status_after_cancellation(escrow),))
+    return True
+
+
+def cancel_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
+    """The customer cancels before departure. Cancelling a cancelled booking again changes nothing."""
+    with _locking_transaction(connection):
+        _cancel(connection, *_lock(connection, booking_id, CUSTOMER, user_id, listing_first=True))
+    return _customer_view(connection, user_id, booking_id)
+
+
+def cancel_by_owner(connection: psycopg.Connection, owner_id: int, booking_id: int, reason: str) -> int:
+    """The boat owner cancels before departure and the customer is notified with the reason. Returns the listing."""
+    with _locking_transaction(connection):
+        booking, escrow = _lock(connection, booking_id, OWNER, owner_id, listing_first=True)
+        if _cancel(connection, booking, escrow):
+            connection.execute(
+                "INSERT INTO notifications (user_id, notification_type, message) VALUES (%s, 'booking_cancelled', %s)",
+                (booking.user_id, _owner_cancellation_notice(booking, escrow, reason)),
+            )
+    return booking.listing_id
+
+
+def _owner_cancellation_notice(booking: _LockedBooking, escrow: Escrow | None, reason: str) -> str:
+    day = booking.departure_at.astimezone(SAUDI_TIME).date().isoformat()
+    refund = (
+        "Your simulated payment was refunded in full."
+        if escrow is not None and escrow.status == "held"
+        else "No payment had been held."
+    )
+    return (
+        f'The boat owner cancelled booking #{booking.booking_id} ({booking.title}, {day}). Reason: "{reason}". '
+        f"{refund}"
+    )
+
+
+def pay_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
+    """Simulated payment: pending → held, and the booking pending → confirmed, together. Paying a booking that is
+    already paid changes nothing."""
+    with _locking_transaction(connection):
+        booking, escrow = _lock(connection, booking_id, CUSTOMER, user_id, listing_first=True)
+        if not (booking.status == "confirmed" and escrow is not None and escrow.status == "held"):
+            submitted = connection.execute(
+                "SELECT count(*) FROM passenger_info WHERE booking_id = %s", (booking_id,)
+            ).fetchone()[0]  # type: ignore[index]
+            _refuse(
+                pay_refusal(escrow, booking.status, booking.departure_at, submitted >= booking.seat_count, utc_now())
+            )
+            # The owner, boat or captain may have lost their verification since the booking was made.
+            listing = _find_listing(connection, booking.listing_id)
+            if listing is None or not listing.bookable:
+                raise EscrowRefused("trip_unavailable")
+            _set_payment(connection, booking_id, "payment_status = 'held'")
+            _set_status(connection, booking_id, "confirmed")
+    return _customer_view(connection, user_id, booking_id)
+
+
+def confirm_by_owner(connection: psycopg.Connection, owner_id: int, booking_id: int) -> int:
+    """The boat owner confirms the trip took place. It never releases the payment. Returns the listing."""
+    with _locking_transaction(connection):
+        booking, escrow = _lock(connection, booking_id, OWNER, owner_id, listing_first=False)
+        if escrow is None or escrow.owner_confirmed_at is None:
+            _refuse(owner_confirm_refusal(escrow, booking.status, utc_now()))
+            _set_payment(connection, booking_id, "owner_confirmed_at = statement_timestamp()")
+    return booking.listing_id
+
+
+def confirm_completion(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
+    """The customer confirms the trip after the owner did: held → released, and the booking → completed."""
+    with _locking_transaction(connection):
+        booking, escrow = _lock(connection, booking_id, CUSTOMER, user_id, listing_first=False)
+        if escrow is None or escrow.status != "released":
+            _refuse(customer_confirm_refusal(escrow, booking.status, utc_now()))
+            _set_payment(
+                connection, booking_id, "customer_confirmed_at = statement_timestamp(), release_status = 'released'"
+            )
+            _set_status(connection, booking_id, "completed")
+    return _customer_view(connection, user_id, booking_id)
+
+
+def dispute_completion(connection: psycopg.Connection, user_id: int, booking_id: int, reason: str) -> Booking:
+    """The customer disputes the trip: the payment stays held for review and can no longer be released."""
+    with _locking_transaction(connection):
+        booking, escrow = _lock(connection, booking_id, CUSTOMER, user_id, listing_first=False)
+        if escrow is None or escrow.disputed_at is None:
+            _refuse(dispute_refusal(escrow, booking.status, utc_now()))
+            _set_payment(connection, booking_id, "disputed_at = statement_timestamp(), dispute_reason = %s", (reason,))
+    return _customer_view(connection, user_id, booking_id)

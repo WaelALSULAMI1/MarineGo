@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
@@ -5,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from app import bookings, passengers
 from app.auth import ROLE_ERROR_RESPONSES, Connection, require_role
 from app.booking_strategies import BookingRuleError, DepartureUnavailable
-from app.bookings import Booking, BookingRequest
+from app.bookings import Booking, BookingRequest, Reason
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
+from app.escrow import EscrowRefused
 from app.passengers import BookingPassengers, PassengerListUpdate
 from app.routers.trips import BIGINT_MAX
 from app.users import UserAccount
@@ -30,6 +32,7 @@ BUSY = "This departure is busy right now. Please try again."
 CANNOT_CANCEL = "Only upcoming pending or confirmed bookings can be cancelled"
 PASSENGERS_LOCKED = "Passenger details can only be changed for upcoming bookings that are not cancelled"
 OUTDATED_LIST = "The passenger details were changed elsewhere. Reload them and try again."
+PASSENGERS_REQUIRED = "A paid booking must keep a passenger for every seat"
 UNKNOWN_PASSENGER = "A passenger in the list does not belong to this booking"
 DUPLICATE_ID = "Each passenger needs a different ID number"
 LIST_BUSY = "This booking is busy right now. Please try again."
@@ -119,6 +122,48 @@ def cancel_booking(booking_id: BookingId, customer: Customer, connection: Connec
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY) from error
 
 
+# --- Simulated payment protection (Issue #11) -----------------------------------------------------
+# Prototype only: no money moves. The client names an action, never a status.
+
+ESCROW_RESPONSES = {
+    **_error(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND),
+    **_error(status.HTTP_409_CONFLICT, "The booking or its simulated payment does not allow this action now"),
+    **_error(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY),
+}
+
+
+def run_escrow_action(action: Callable[[], Booking]) -> Booking:
+    try:
+        return action()
+    except bookings.BookingNotFound as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND) from error
+    except EscrowRefused as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
+    except bookings.DepartureBusy as error:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY) from error
+
+
+@router.post("/{booking_id}/pay", responses=ESCROW_RESPONSES)
+def pay_booking(booking_id: BookingId, customer: Customer, connection: Connection) -> Booking:
+    """Simulated payment: once every passenger's details are saved, the payment is held and the booking confirmed.
+    Nothing is charged. Paying again returns the confirmed booking."""
+    return run_escrow_action(lambda: bookings.pay_booking(connection, customer.user_id, booking_id))
+
+
+@router.post("/{booking_id}/confirm-completion", responses=ESCROW_RESPONSES)
+def confirm_completion(booking_id: BookingId, customer: Customer, connection: Connection) -> Booking:
+    """After the trip's scheduled end and the boat owner's confirmation, the customer confirms the trip took place.
+    This releases the simulated payment and completes the booking."""
+    return run_escrow_action(lambda: bookings.confirm_completion(connection, customer.user_id, booking_id))
+
+
+@router.post("/{booking_id}/dispute", responses=ESCROW_RESPONSES)
+def dispute_completion(booking_id: BookingId, body: Reason, customer: Customer, connection: Connection) -> Booking:
+    """After the trip's scheduled end, the customer reports that it did not take place as booked. The simulated
+    payment stays held for review: it is neither released nor refunded automatically."""
+    return run_escrow_action(lambda: bookings.dispute_completion(connection, customer.user_id, booking_id, body.reason))
+
+
 # --- Passenger details (Issue #9) -----------------------------------------------------------------
 # Only the booking's own customer can read or change its passengers. Owners see names through their manifest
 # (/owner/listings/{id}/manifest); administrators have no passenger access.
@@ -137,7 +182,11 @@ def read_passengers(booking_id: BookingId, customer: Customer, connection: Conne
     "/{booking_id}/passengers",
     responses={
         **_error(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND),
-        **_error(status.HTTP_409_CONFLICT, "Booking cancelled, completed or departed, or the list changed elsewhere"),
+        **_error(
+            status.HTTP_409_CONFLICT,
+            "Booking cancelled, completed or departed, the list changed elsewhere, or a paid booking would lose "
+            "a passenger",
+        ),
         **_error(status.HTTP_503_SERVICE_UNAVAILABLE, LIST_BUSY),
     },
 )
@@ -156,6 +205,8 @@ def save_passengers(
         raise HTTPException(status.HTTP_409_CONFLICT, PASSENGERS_LOCKED) from error
     except passengers.OutdatedList as error:
         raise HTTPException(status.HTTP_409_CONFLICT, OUTDATED_LIST) from error
+    except passengers.PassengersRequired as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, PASSENGERS_REQUIRED) from error
     except passengers.TooManyPassengers as error:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, f"This booking has room for {error.seat_count} passengers"

@@ -1390,7 +1390,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get bookingNoPaymentNote =>
-      'لن يُخصم أي مبلغ الآن. ستُحجز مقاعدك كحجز قيد الانتظار، وستُطلب بيانات الركاب والدفع في خطوة لاحقة.';
+      'لن يُخصم أي مبلغ الآن. ستُحجز مقاعدك كحجز قيد الانتظار، وبعد إضافة بيانات الركاب تدفع دفعًا تجريبيًا (محاكاة) يحتجزه MarineGo حتى تكتمل الرحلة.';
 
   @override
   String get bookingFailed => 'تعذّر إتمام الحجز.';
@@ -1433,10 +1433,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get bookingStatusPendingHint =>
-      'مقاعدك محجوزة. ستُطلب بيانات الركاب والدفع لاحقًا، ولم يُخصم أي مبلغ.';
+      'مقاعدك محجوزة. أضف بيانات جميع الركاب ثم أكمل الدفع التجريبي لتأكيد الحجز، ولم يُخصم أي مبلغ.';
 
   @override
-  String get bookingStatusConfirmedHint => 'حجزك مؤكد.';
+  String get bookingStatusConfirmedHint =>
+      'حجزك مؤكد، والمبلغ التجريبي محتجَز.';
 
   @override
   String get bookingStatusCancelledHint =>
@@ -1453,7 +1454,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get confirmCancelBody =>
-      'ستُتاح مقاعدك لعملاء آخرين، ولا يمكن التراجع عن ذلك.';
+      'ستُتاح مقاعدك لعملاء آخرين ويُسترد أي مبلغ تجريبي محتجَز كاملًا، ولا يمكن التراجع عن ذلك.';
 
   @override
   String get keepBooking => 'الإبقاء على الحجز';
@@ -1682,7 +1683,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get manifestIntro =>
-      'الرحلات القادمة وركابها. هذه القائمة تظهر لك وحدك، ولا تشمل الحجوزات الملغاة.';
+      'الرحلات القادمة، والرحلات السابقة التي تنتظر تأكيد إتمامها، مع ركابها. هذه القائمة تظهر لك وحدك، ولا تشمل الحجوزات الملغاة.';
 
   @override
   String get manifestEmptyTitle => 'لا توجد حجوزات قادمة بعد';
@@ -2325,4 +2326,174 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get demoSimulation => 'عرض تجريبي · محاكاة';
+
+  @override
+  String get paymentProtectionTitle => 'حماية الدفع';
+
+  @override
+  String paymentAmountLabel(String amount) {
+    return 'المبلغ: $amount';
+  }
+
+  @override
+  String get paymentStatusPending => 'بانتظار الدفع';
+
+  @override
+  String get paymentStatusHeld => 'محتجَز لدى MarineGo';
+
+  @override
+  String get paymentStatusReleased => 'حُوِّل إلى صاحب القارب';
+
+  @override
+  String get paymentStatusRefunded => 'مُسترَد';
+
+  @override
+  String get paymentStatusCancelled => 'لم يُخصم شيء';
+
+  @override
+  String get paymentPendingHint =>
+      'محاكاة: لا يُخصم أي مبلغ. بعد إضافة بيانات جميع الركاب، ادفع لتأكيد حجزك. يحتجز MarineGo المبلغ حينها ولا يُحوَّل إلى صاحب القارب.';
+
+  @override
+  String get paymentNeedsPassengers => 'أضف بيانات جميع الركاب قبل الدفع.';
+
+  @override
+  String get paymentHeldHint =>
+      'يحتجز MarineGo مبلغك التجريبي، ولا يحصل عليه صاحب القارب الآن: يُحوَّل إليه فقط بعد الرحلة، عندما يؤكد صاحب القارب ثم تؤكد أنت أنها تمت. وإذا أُلغيت الرحلة قبل موعد انطلاقها يُسترد إليك المبلغ كاملًا.';
+
+  @override
+  String paymentAfterTripHint(String time) {
+    return 'بعد انتهاء الرحلة ($time) يمكنك تأكيد أنها تمت أو الإبلاغ عن مشكلة.';
+  }
+
+  @override
+  String get paymentAwaitingOwnerHint =>
+      'بانتظار تأكيد صاحب القارب أن الرحلة تمت. إن لم تتم كما حُجزت فأبلغ عن مشكلة، ويبقى المبلغ محتجَزًا للمراجعة.';
+
+  @override
+  String get paymentOwnerConfirmedHint =>
+      'أكد صاحب القارب أن الرحلة تمت. أكّد أنت أيضًا ليُحوَّل المبلغ، أو أبلغ عن مشكلة إن لم تتم كما حُجزت.';
+
+  @override
+  String get paymentDisputedHint =>
+      'أبلغتَ عن مشكلة في هذه الرحلة. يبقى المبلغ التجريبي محتجَزًا للمراجعة، فلا يُحوَّل ولا يُسترد تلقائيًا.';
+
+  @override
+  String get paymentReleasedHint =>
+      'حُوِّل المبلغ إلى صاحب القارب بعد أن أكدتما كلاكما إتمام الرحلة (محاكاة).';
+
+  @override
+  String get paymentRefundedHint =>
+      'أُلغي الحجز قبل موعد الانطلاق، فاسترددت المبلغ التجريبي كاملًا.';
+
+  @override
+  String get paymentCancelledHint =>
+      'أُلغي الحجز قبل الدفع، فلم يُحتجز أي مبلغ ولم يُسترد شيء.';
+
+  @override
+  String get payNow => 'ادفع الآن (محاكاة)';
+
+  @override
+  String get payConfirmTitle => 'دفع تجريبي';
+
+  @override
+  String payConfirmBody(String amount) {
+    return 'هذا عرض تجريبي: لا تُستخدم أي بطاقة ولا يُخصم أي مبلغ. سيُسجَّل $amount محتجَزًا لدى MarineGo حتى تكتمل الرحلة.';
+  }
+
+  @override
+  String get payConfirm => 'احتجاز المبلغ';
+
+  @override
+  String get paymentHeldMessage => 'احتُجز المبلغ (محاكاة)، وتأكد حجزك.';
+
+  @override
+  String get confirmTripCompleted => 'تأكيد أن الرحلة تمت';
+
+  @override
+  String get confirmTripTitle => 'تأكيد أن الرحلة تمت؟';
+
+  @override
+  String get confirmTripBody =>
+      'سيُحوَّل المبلغ التجريبي إلى صاحب القارب، ولا يمكن التراجع عن ذلك.';
+
+  @override
+  String get confirmAndRelease => 'تأكيد وتحويل المبلغ';
+
+  @override
+  String get paymentReleasedMessage =>
+      'شكرًا لك. حُوِّل المبلغ التجريبي إلى صاحب القارب.';
+
+  @override
+  String get reportProblem => 'الإبلاغ عن مشكلة';
+
+  @override
+  String get disputeTitle => 'الإبلاغ عن مشكلة في هذه الرحلة';
+
+  @override
+  String get disputeHint =>
+      'أخبرنا بما حدث. يبقى المبلغ محتجَزًا للمراجعة، فلا يُحوَّل ولا يُسترد تلقائيًا.';
+
+  @override
+  String get disputeLabel => 'ماذا حدث؟';
+
+  @override
+  String get disputeSubmit => 'إرسال البلاغ';
+
+  @override
+  String get disputeSentMessage =>
+      'أُرسل البلاغ، ويبقى المبلغ محتجَزًا للمراجعة.';
+
+  @override
+  String get escrowActionFailed =>
+      'تعذّر إتمام الإجراء. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get escrowStateChanged =>
+      'تغيّر هذا الحجز في هذه الأثناء، وتظهر حالته الحالية.';
+
+  @override
+  String get ownerEscrowNote =>
+      'محاكاة: يحتجز MarineGo مدفوعات العملاء ولا تُحوَّل إليك مباشرة. بعد انتهاء الرحلة أكّد أنها تمت، ولا يُحوَّل المبلغ إلا عندما يؤكد العميل أيضًا، ولا يمكنك تحويله بنفسك. إلغاء حجز مدفوع يعيد المبلغ إلى العميل كاملًا.';
+
+  @override
+  String get ownerAwaitingCustomer =>
+      'أكدتَ إتمام الرحلة. يبقى المبلغ محتجَزًا حتى يؤكد العميل أيضًا.';
+
+  @override
+  String get ownerDisputed =>
+      'أبلغ العميل عن مشكلة في هذه الرحلة، ويبقى المبلغ محتجَزًا للمراجعة.';
+
+  @override
+  String get ownerConfirmTrip => 'تأكيد إتمام الرحلة';
+
+  @override
+  String get ownerConfirmTripTitle => 'تأكيد أن هذه الرحلة تمت؟';
+
+  @override
+  String get ownerConfirmTripBody =>
+      'سيُطلب من العميل التأكيد أيضًا. لا يُحوَّل المبلغ إلا بتأكيده، ولا يمكنك تحويله بنفسك.';
+
+  @override
+  String get ownerTripConfirmedMessage =>
+      'تم تأكيد الرحلة. يبقى المبلغ محتجَزًا حتى يؤكد العميل.';
+
+  @override
+  String get ownerCancelBooking => 'إلغاء الحجز';
+
+  @override
+  String get ownerCancelTitle => 'إلغاء حجز هذا العميل؟';
+
+  @override
+  String get ownerCancelHint =>
+      'سيُبلَّغ العميل بالسبب وتُتاح مقاعده، ويُسترد إليه أي مبلغ محتجَز كاملًا. لا يمكن التراجع عن ذلك.';
+
+  @override
+  String get ownerCancelLabel => 'السبب الذي سيصل إلى العميل';
+
+  @override
+  String get ownerBookingCancelledMessage => 'أُلغي الحجز وأُبلغ العميل.';
 }

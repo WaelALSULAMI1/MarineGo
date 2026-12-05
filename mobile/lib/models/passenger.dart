@@ -80,7 +80,10 @@ class ManifestBooking {
         complete = json['complete'] as bool,
         passengers = [
           for (final item in json['passengers'] as List) ManifestPassenger.fromJson(item as Map<String, dynamic>),
-        ];
+        ],
+        payment = json['payment'] == null ? null : SimulatedPayment.fromJson(json['payment'] as Map<String, dynamic>),
+        canConfirmCompletion = json['can_confirm_completion'] as bool,
+        canCancel = json['can_cancel'] as bool;
 
   final int bookingId;
   final BookingType bookingType;
@@ -89,6 +92,11 @@ class ManifestBooking {
   final int submitted;
   final bool complete;
   final List<ManifestPassenger> passengers;
+
+  /// The simulated payment as the owner sees it: no amount, no customer details.
+  final SimulatedPayment? payment;
+  final bool canConfirmCompletion;
+  final bool canCancel;
 
   int get missing => seatCount > submitted ? seatCount - submitted : 0;
 }
