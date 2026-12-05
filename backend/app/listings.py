@@ -256,8 +256,9 @@ def create_listing(connection: psycopg.Connection, owner_id: int, data: ListingI
 def update_listing(
     connection: psycopg.Connection, owner_id: int, listing_id: int, data: ListingInput
 ) -> OwnerListing | None:
-    """Saves the owner's changes to a draft. A published listing is unpublished first, so customers never see
-    a half-edited trip. A listing typed before the marina registry loses its typed marina once one is chosen."""
+    """Saves the owner's changes to a draft; returns None for any other status. A published listing must be
+    unpublished first, so customers never see a half-edited trip. A listing typed before the marina registry loses
+    its typed marina once one is chosen."""
     _check_references(connection, owner_id, data)
     return _write(
         connection,

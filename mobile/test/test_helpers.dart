@@ -570,6 +570,9 @@ class FakeBackend {
   /// Makes the weather requests that ask for the AI recommendation fail.
   bool weatherRecommendationFails = false;
 
+  /// Makes every weather request fail, as when the server cannot be reached or does not answer in time.
+  bool weatherFails = false;
+
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
     if (path.startsWith('/trips')) {
@@ -579,7 +582,8 @@ class FakeBackend {
       final segments = request.url.pathSegments;
       if (segments.length == 3 && segments[2] == 'weather') {
         weatherQueries.add(request.url.queryParameters);
-        if (weatherRecommendationFails && request.url.queryParameters['recommendation'] != 'false') {
+        if (weatherFails ||
+            (weatherRecommendationFails && request.url.queryParameters['recommendation'] != 'false')) {
           return jsonResponse({'detail': 'Service temporarily unavailable'}, 503);
         }
       }

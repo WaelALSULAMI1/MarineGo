@@ -29,10 +29,6 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
-import torch
-from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
-
 BASE_MODEL = "Qwen/Qwen3-8B"
 MODEL_NAME = "Qwen3-8B + MarineGo QLoRA v2"
 LABELS = ("LOWER_RISK", "CAUTION", "HIGH_RISK", "UNKNOWN")
@@ -84,7 +80,7 @@ UNSUPPORTED = {
         r"safe(ly|ty)?|guarantee\w*)\b",
         re.I,
     ),
-    "ar": re.compile(r"هادئ|هائج|مضطرب|صاف|مشمس|غائم|ضباب|عاصف|خفيف|غزير|رؤية|انقلاب|تماسك|آمن|مضمون|نضمن"),
+    "ar": re.compile(r"هادئ|هائج|مضطرب|متقلب|صاف|مشمس|غائم|ضباب|عاصف|خفيف|غزير|رؤية|انقلاب|تماسك|آمن|مضمون|نضمن"),
 }
 # What a note must say for these risk levels: postpone or review with the captain; not enough information.
 REQUIRED = {
@@ -108,6 +104,12 @@ class InvalidRequest(ValueError):
 
 class MarineAi:
     def __init__(self, adapter: str) -> None:
+        # The ML libraries are imported only where the model is used, so the request parsing and recommendation
+        # checks below can be tested without PyTorch or a GPU (backend/tests/test_marine_ai.py).
+        import torch
+        from peft import PeftModel
+        from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+
         self.tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL, local_files_only=True)
         self.tokenizer.padding_side = "left"
         quantization = BitsAndBytesConfig(
@@ -134,27 +136,30 @@ class MarineAi:
         )
 
     @lru_cache(maxsize=256)  # noqa: B019 - one model instance lives for the whole process
-    @torch.no_grad()
     def classify(self, hours_json: str) -> tuple[str, float]:
         """The most severe label over the trip's 4-hour windows, and the highest P(HIGH_RISK)."""
+        import torch
+
         hours = json.loads(hours_json)
         texts = [self._chat(CLASSIFIER_SYSTEM, window_prompt(window)) for window in windows(hours)]
         encoded = self.tokenizer(texts, return_tensors="pt", padding=True).to(0)
-        logits = self.model(**encoded).logits[:, -1, :].float()
+        with torch.no_grad():
+            logits = self.model(**encoded).logits[:, -1, :].float()
         probabilities = torch.softmax(torch.log_softmax(logits, dim=-1)[:, self.label_ids], dim=-1).tolist()
         decisions = [decide(dict(zip(LABELS, row, strict=True))) for row in probabilities]
         return max(decisions, key=SEVERITY.__getitem__), max(row[LABELS.index("HIGH_RISK")] for row in probabilities)
 
     @lru_cache(maxsize=256)  # noqa: B019
-    @torch.no_grad()
     def recommend(self, hours_json: str, risk: str, language: str) -> str | None:
         """A note in `language` from the base model (adapter off), or None when it fails validation; the app then
         shows its own localized text for the risk level."""
+        import torch
+
         facts, allowed = forecast_facts(json.loads(hours_json), risk, language)
         system = RECOMMENDATION_SYSTEM.format(guidance=GUIDANCE[risk], style=STYLE[language])
         encoded = self.tokenizer(self._chat(system, facts), return_tensors="pt").to(0)
         torch.manual_seed(0)  # the same forecast always gets the same note
-        with self.model.disable_adapter():
+        with torch.no_grad(), self.model.disable_adapter():
             output = self.model.generate(
                 **encoded, max_new_tokens=110, do_sample=True, temperature=0.5, top_p=0.9,
                 num_return_sequences=CANDIDATES,

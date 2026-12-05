@@ -94,6 +94,20 @@ void main() {
       expect(weather.range((hour) => hour.rainMm), (min: 0.0, max: 0.0));
     });
 
+    test('a weather request outlasts the server AI limit, and a timeout is reported as an ApiException', () async {
+      expect(ApiClient(baseUrl: testBaseUrl).weatherTimeout, greaterThan(const Duration(seconds: 25)));
+      final slow = ApiClient(
+        baseUrl: testBaseUrl,
+        weatherTimeout: const Duration(milliseconds: 10),
+        httpClient: MockClient((request) async {
+          await Future<void>.delayed(const Duration(seconds: 1));
+          return jsonResponse(weatherJson(request.url.queryParameters));
+        }),
+      );
+
+      await expectLater(slow.fetchTripWeather(1, language: 'en'), throwsA(isA<ApiException>()));
+    });
+
     test('an unavailable assessment has no AI part and an unknown risk', () {
       final weather = TripWeather.fromJson(weatherJson(const {}, status: 'AI_UNAVAILABLE', retryable: true));
 

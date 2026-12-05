@@ -443,25 +443,25 @@ abstract class AppLocalizations {
   /// No description provided for @weatherAdviceLower.
   ///
   /// In en, this message translates to:
-  /// **'The forecast looks calm for this trip. Follow the captain\'s instructions on board.'**
+  /// **'The AI assessment raises no particular concern for this forecast. Conditions can change, so follow the captain\'s instructions on board.'**
   String get weatherAdviceLower;
 
   /// No description provided for @weatherAdviceCaution.
   ///
   /// In en, this message translates to:
-  /// **'Conditions may be choppy. Take extra care, especially if you are prone to seasickness.'**
+  /// **'The AI assessment advises caution for this forecast. Review the hourly wind and wave values, and follow the captain\'s instructions on board.'**
   String get weatherAdviceCaution;
 
   /// No description provided for @weatherAdviceHigh.
   ///
   /// In en, this message translates to:
-  /// **'The AI assessment shows high risk for this trip. Consider another date or check with the trip operator.'**
+  /// **'The AI assessment recommends postponing this trip or reviewing the departure with the captain.'**
   String get weatherAdviceHigh;
 
   /// No description provided for @weatherAdviceUnknown.
   ///
   /// In en, this message translates to:
-  /// **'The risk could not be assessed. Check with the trip operator before departure.'**
+  /// **'There is not enough information to assess the risk of this trip. Confirm the departure with the captain.'**
   String get weatherAdviceUnknown;
 
   /// No description provided for @weatherLocationUnavailable.

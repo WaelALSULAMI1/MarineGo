@@ -42,7 +42,7 @@ class ApiClient {
     http.Client? httpClient,
     this.timeout = const Duration(seconds: 5),
     this.uploadTimeout = const Duration(seconds: 60),
-    this.weatherTimeout = const Duration(seconds: 60),
+    this.weatherTimeout = const Duration(seconds: 35),
   }) : _httpClient = httpClient ?? http.Client();
 
   final String baseUrl;
@@ -51,7 +51,9 @@ class ApiClient {
   /// Time allowed for sending or receiving a document file.
   final Duration uploadTimeout;
 
-  /// Time allowed for the weather assessment, which includes writing the AI recommendation.
+  /// Time allowed for the weather assessment, which includes writing the AI recommendation. Longer than the server's
+  /// 25-second limit for the AI service (MARINE_AI_TIMEOUT_SECONDS), so a slow AI is reported by the server as
+  /// AI_UNAVAILABLE rather than cut off here.
   final Duration weatherTimeout;
   final http.Client _httpClient;
 

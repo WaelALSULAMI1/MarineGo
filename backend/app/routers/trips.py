@@ -10,8 +10,8 @@ from app import bookings, trips
 from app.booking_strategies import BookingRuleError
 from app.database import get_connection
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
-from app.trips import BookingType, TripDetail, TripFilterOptions, TripSearch, TripSummary, TripType
 from app.marine_ai import Language
+from app.trips import BookingType, TripDetail, TripFilterOptions, TripSearch, TripSummary, TripType
 from app.weather import InvalidWeatherDate, WeatherAssessment, WeatherAssessmentService, get_weather_service
 
 BIGINT_MAX = 9_223_372_036_854_775_807

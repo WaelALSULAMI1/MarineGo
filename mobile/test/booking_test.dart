@@ -288,6 +288,22 @@ void main() {
       );
     });
 
+    testWidgets('a weather request that fails or times out shows why and can be retried', (tester) async {
+      final backend = await start(tester)..weatherFails = true;
+      await openTrip(tester);
+      final inCard = find.descendant(of: find.byType(WeatherCard), matching: find.text(arabic.retry));
+
+      expect(find.text(arabic.weatherLoadFailed), findsOneWidget);
+      expect(find.text(arabic.weatherRiskLower), findsNothing);
+      expect(find.text(arabic.weatherExperimental), findsOneWidget);
+
+      backend.weatherFails = false;
+      await tap(tester, inCard);
+
+      expect(find.text(arabic.weatherLoadFailed), findsNothing);
+      expect(find.text(arabic.weatherRiskLower), findsOneWidget);
+    });
+
     testWidgets('the recommendation follows the app language, and so does its fallback', (tester) async {
       const arabicNote = 'لا تُظهر التوقعات ما يدعو للقلق.';
       const englishNote = 'No notable concerns are forecast.';

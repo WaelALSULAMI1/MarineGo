@@ -29,14 +29,6 @@ BoatId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
 CaptainId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
 Storage = Annotated[DocumentStorage, Depends(get_document_storage)]
 
-
-def remove_file_quietly(storage: DocumentStorage, key: str) -> None:
-    """Deletes a file whose database row is already gone. A failure leaves an unreferenced file, never a broken row."""
-    try:
-        storage.delete(key)
-    except OSError:
-        pass
-
 NOT_FOUND = "Listing not found"
 SHOWCASE_READ_ONLY = "Showcase listings cannot be changed"
 WRONG_STATUS = "This action is not allowed for the listing's current status"
@@ -53,6 +45,14 @@ CHANGE_RESPONSES = {
     **NOT_FOUND_RESPONSE,
     status.HTTP_409_CONFLICT: {"model": ErrorResponse, "description": "Not allowed in the current status"},
 }
+
+
+def remove_file_quietly(storage: DocumentStorage, key: str) -> None:
+    """Deletes a file whose database row is already gone. A failure leaves an unreferenced file, never a broken row."""
+    try:
+        storage.delete(key)
+    except OSError:
+        pass
 
 
 def owner_id_of(owner: UserAccount) -> int:
