@@ -116,6 +116,10 @@ class TripDetails extends Trip {
         amenities = Amenity.listFromJson(json['amenities']),
         operatorName = json['operator_name'] as String,
         operatorNameEn = json['operator_name_en'] as String?,
+        operatorRatingAverage = json['operator_rating_average'] == null
+            ? null
+            : num.parse(json['operator_rating_average'] as String),
+        operatorRatingCount = json['operator_rating_count'] as int? ?? 0,
         marinaMapsUrl = json['marina_maps_url'] as String?,
         super.fromJson();
 
@@ -126,6 +130,10 @@ class TripDetails extends Trip {
   final List<Amenity> amenities;
   final String operatorName;
   final String? operatorNameEn;
+
+  /// The operator's average stars over all their rated completed trips, as calculated by the server.
+  final num? operatorRatingAverage;
+  final int operatorRatingCount;
   final String? marinaMapsUrl;
 
   String localizedOperator(String languageCode) => localized(operatorName, operatorNameEn, languageCode);

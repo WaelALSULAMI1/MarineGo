@@ -199,6 +199,28 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     }
   }
 
+  /// Asks for 1-5 stars and sends them once (Issue #12). The server decides whether the trip can be rated.
+  Future<void> _rate(Booking booking) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final stars = await showDialog<int>(context: context, builder: (context) => const _StarPickerDialog());
+    if (stars == null || !mounted) {
+      return;
+    }
+    try {
+      final rated = await widget.auth.authorized((api, idToken) => api.rateBooking(idToken, booking.id, stars));
+      if (mounted) {
+        setState(() => _booking = rated);
+        messenger.showSnackBar(SnackBar(content: Text(l10n.ratingThanks)));
+      }
+    } on Exception {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.ratingFailed)));
+      if (mounted) {
+        await _load();
+      }
+    }
+  }
+
   /// Opens the passenger form, then reloads the booking so its completion is current.
   Future<void> _openPassengers() async {
     await Navigator.of(context).push(
@@ -350,6 +372,29 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             onPay: () => _pay(booking),
             onConfirmTrip: () => _confirmTrip(booking),
             onDispute: () => _dispute(booking),
+          ),
+        ],
+        if (booking.canRate || booking.rating != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          AdminSurface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(
+                  icon: Icons.star_outline_rounded,
+                  title: booking.rating == null ? l10n.rateTrip : l10n.yourRating,
+                  subtitle: booking.rating == null ? l10n.rateTripHint : null,
+                ),
+                const SizedBox(height: AppSpacing.md - 4),
+                if (booking.rating != null) _Stars(count: booking.rating!),
+                if (booking.canRate)
+                  FilledButton.icon(
+                    onPressed: () => _rate(booking),
+                    icon: const Icon(Icons.star_rounded),
+                    label: Text(l10n.rateTrip),
+                  ),
+              ],
+            ),
           ),
         ],
         const SizedBox(height: AppSpacing.md),
@@ -549,6 +594,71 @@ class PassengerSummaryCard extends StatelessWidget {
           FilledButton.tonalIcon(onPressed: onOpen, icon: Icon(icon), label: Text(label)),
         ],
       ),
+    );
+  }
+}
+
+const _maxStars = 5;
+
+/// [count] filled stars out of five, read out as one label.
+class _Stars extends StatelessWidget {
+  const _Stars({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: AppLocalizations.of(context).starsOutOfFive(count),
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            for (var star = 1; star <= _maxStars; star++)
+              Icon(star <= count ? Icons.star_rounded : Icons.star_outline_rounded, color: AppColors.gold, size: 32),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Picks 1-5 stars; returns the choice, or null when dismissed.
+class _StarPickerDialog extends StatefulWidget {
+  const _StarPickerDialog();
+
+  @override
+  State<_StarPickerDialog> createState() => _StarPickerDialogState();
+}
+
+class _StarPickerDialogState extends State<_StarPickerDialog> {
+  int _selected = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.rateTrip, textAlign: TextAlign.center),
+      content: Wrap(
+        alignment: WrapAlignment.center,
+        children: [
+          for (var star = 1; star <= _maxStars; star++)
+            IconButton(
+              tooltip: l10n.starsOutOfFive(star),
+              iconSize: 36,
+              color: AppColors.gold,
+              icon: Icon(star <= _selected ? Icons.star_rounded : Icons.star_outline_rounded),
+              onPressed: () => setState(() => _selected = star),
+            ),
+        ],
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancel)),
+        FilledButton(
+          onPressed: _selected == 0 ? null : () => Navigator.of(context).pop(_selected),
+          child: Text(l10n.submitRating),
+        ),
+      ],
     );
   }
 }

@@ -215,7 +215,9 @@ class Booking {
         payment = json['payment'] == null ? null : SimulatedPayment.fromJson(json['payment'] as Map<String, dynamic>),
         canPay = json['can_pay'] as bool,
         canConfirmCompletion = json['can_confirm_completion'] as bool,
-        canDispute = json['can_dispute'] as bool;
+        canDispute = json['can_dispute'] as bool,
+        rating = json['rating'] as int?,
+        canRate = json['can_rate'] as bool? ?? false;
 
   final int id;
   final int tripId;
@@ -246,6 +248,10 @@ class Booking {
   final bool canPay;
   final bool canConfirmCompletion;
   final bool canDispute;
+
+  /// The customer's 1-5 stars for this completed trip (Issue #12); [canRate] is the server's decision.
+  final int? rating;
+  final bool canRate;
 
   bool get passengersComplete => passengersSubmitted >= seatCount;
 
