@@ -21,6 +21,7 @@ CPIT498 planning and system design are completed. CPIT499 implementation is in p
 MarineGo/
 ├── mobile/       # Flutter application
 ├── backend/      # Python FastAPI service
+├── ml/           # Local AI weather-risk service (model weights are kept outside Git)
 ├── database/     # Database setup, schema and migrations
 ├── docs/         # Project documentation
 └── .gitignore

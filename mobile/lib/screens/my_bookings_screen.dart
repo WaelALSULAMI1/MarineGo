@@ -151,7 +151,6 @@ class BookingTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final locale = l10n.localeName;
     final textTheme = Theme.of(context).textTheme;
     final total = booking.totalPriceSar;
     return Material(
@@ -180,7 +179,7 @@ class BookingTile extends StatelessWidget {
                     BookingStatusPill(status: booking.status),
                     const SizedBox(height: AppSpacing.sm - 2),
                     Text(
-                      booking.localizedTitle(locale),
+                      booking.tripTitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AppColors.ink),

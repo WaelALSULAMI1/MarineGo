@@ -18,6 +18,7 @@ import 'package:marinego/widgets/booking_panel.dart';
 import 'package:marinego/widgets/booking_widgets.dart';
 import 'package:marinego/widgets/language_button.dart';
 import 'package:marinego/widgets/trip_card.dart';
+import 'package:marinego/widgets/weather_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'test_helpers.dart';
@@ -120,11 +121,10 @@ void main() {
 
   group('search and filters', () {
     final catalogue = [
-      bookableTripJson(id: 1, title: 'رحلة غروب', titleEn: 'Sunset cruise', price: '150.00', capacity: 12),
+      bookableTripJson(id: 1, title: 'رحلة غروب', price: '150.00', capacity: 12),
       tripJson(
         id: 2,
         title: 'يخت خاص',
-        titleEn: 'Private yacht',
         price: '2400.00',
         capacity: 8,
         marina: 'مرسى الكورنيش',
@@ -132,22 +132,22 @@ void main() {
         isShowcase: false,
         bookingType: 'full_charter',
       ),
-      tripJson(id: 3, title: 'صيد', titleEn: 'Fishing', tripType: 'fishing', price: '300.00', capacity: 6,
+      tripJson(id: 3, title: 'صيد', tripType: 'fishing', price: '300.00', capacity: 6,
           isShowcase: false, bookingType: 'shared'),
     ];
 
     testWidgets('typing searches on the server after a short pause', (tester) async {
       final backend = await start(tester, trips: catalogue);
 
-      await tester.enterText(find.byType(TextField), 'yacht');
+      await tester.enterText(find.byType(TextField), 'يخت');
       await tester.pump(const Duration(milliseconds: 100));
       expect(backend.tripQueries.last, isEmpty, reason: 'no request for every keystroke');
       await tester.pump(searchDebounce);
       await tester.pumpAndSettle();
 
-      expect(backend.tripQueries.last, {'q': 'yacht'});
+      expect(backend.tripQueries.last, {'q': 'يخت'});
       expect(find.byType(TripCard), findsOneWidget);
-      expect(find.text(arabic.chipSearch('yacht')), findsOneWidget);
+      expect(find.text(arabic.chipSearch('يخت')), findsOneWidget);
 
       await tap(tester, find.byTooltip(arabic.removeFilter).first);
       expect(backend.tripQueries.last, isEmpty);
@@ -253,6 +253,89 @@ void main() {
       expect(find.text(formatDay(DateTime(2035, 12, 5), arabic)), findsOneWidget);
       expect(find.text(arabic.seatsLeft(10)), findsOneWidget);
       expect(buttonWith(tester, arabic.continueBooking).onPressed, isNotNull);
+    });
+
+    testWidgets('the weather card follows the selected departure date', (tester) async {
+      final backend = await start(tester);
+      await openTrip(tester);
+
+      expect(find.text(arabic.weatherRiskLower), findsOneWidget);
+      expect(find.text('لا تُظهر التوقعات ما يدعو للقلق.'), findsOneWidget);
+      expect(find.text(arabic.weatherExperimental), findsOneWidget);
+      expect(find.textContaining(formatDay(firstDay, arabic)), findsWidgets);
+      // The risk level comes first for the first bookable day, then the recommendation for that same date; the
+      // panel's identical date does not repeat them.
+      expect(backend.weatherQueries, [
+        {'language': 'ar', 'recommendation': 'false'},
+        {'date': isoDate(firstDay), 'language': 'ar'},
+      ]);
+
+      await tap(tester, find.text(arabic.changeDate));
+      await tap(tester, find.text('5'));
+      await tap(tester, find.text(MaterialLocalizations.of(tester.element(find.byType(Dialog))).okButtonLabel));
+
+      expect(backend.weatherQueries.sublist(2), [
+        {'date': '2035-12-05', 'language': 'ar', 'recommendation': 'false'},
+        {'date': '2035-12-05', 'language': 'ar'},
+      ]);
+      expect(
+        find.text(arabic.weatherForTrip(
+          formatDay(DateTime(2035, 12, 5), arabic),
+          formatSaudiTime(DateTime.utc(2035, 12, 5, 14), arabic),
+          formatSaudiTime(DateTime.utc(2035, 12, 5, 17), arabic),
+        )),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a weather request that fails or times out shows why and can be retried', (tester) async {
+      final backend = await start(tester)..weatherFails = true;
+      await openTrip(tester);
+      final inCard = find.descendant(of: find.byType(WeatherCard), matching: find.text(arabic.retry));
+
+      expect(find.text(arabic.weatherLoadFailed), findsOneWidget);
+      expect(find.text(arabic.weatherRiskLower), findsNothing);
+      expect(find.text(arabic.weatherExperimental), findsOneWidget);
+
+      backend.weatherFails = false;
+      await tap(tester, inCard);
+
+      expect(find.text(arabic.weatherLoadFailed), findsNothing);
+      expect(find.text(arabic.weatherRiskLower), findsOneWidget);
+    });
+
+    testWidgets('the recommendation follows the app language, and so does its fallback', (tester) async {
+      const arabicNote = 'لا تُظهر التوقعات ما يدعو للقلق.';
+      const englishNote = 'No notable concerns are forecast.';
+      final backend = await start(tester);
+      await openTrip(tester);
+      TextDirection direction() => Directionality.of(tester.element(find.byType(WeatherCard)));
+
+      expect(find.text(arabicNote), findsOneWidget);
+      expect(direction(), TextDirection.rtl);
+
+      await tap(tester, find.byType(LanguageButton).last);
+      expect(find.text(englishNote), findsOneWidget);
+      expect(find.text(arabicNote), findsNothing);
+      expect(find.text(english.weatherRiskLower), findsOneWidget);
+      expect(direction(), TextDirection.ltr);
+      expect(backend.weatherQueries.last, {'date': firstDayText, 'language': 'en'});
+
+      await tap(tester, find.byType(LanguageButton).last);
+      expect(find.text(arabicNote), findsOneWidget);
+      expect(find.text(englishNote), findsNothing);
+
+      backend.weatherRecommendationFails = true;
+      await tap(tester, find.text(arabic.changeDate));
+      await tap(tester, find.text('5'));
+      await tap(tester, find.text(MaterialLocalizations.of(tester.element(find.byType(Dialog))).okButtonLabel));
+      expect(find.text(arabic.weatherAdviceLower), findsOneWidget);
+      expect(backend.weatherQueries.last, {'date': '2035-12-05', 'language': 'ar'});
+
+      await tap(tester, find.byType(LanguageButton).last);
+      expect(find.text(english.weatherAdviceLower), findsOneWidget);
+      expect(find.text(arabic.weatherAdviceLower), findsNothing);
+      expect(backend.weatherQueries.last, {'date': '2035-12-05', 'language': 'en'});
     });
 
     testWidgets('a full charter is priced for the whole boat', (tester) async {

@@ -1,13 +1,18 @@
-from typing import Annotated, NoReturn
+from typing import Annotated, Any, NoReturn
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
-from app import listings, passengers, users
+from app import fleet, listings, marinas, passengers, users
 from app.auth import ROLE_ERROR_RESPONSES, Connection, require_role
 from app.document_storage import DocumentStorage, get_document_storage
+from app.eligibility import Blocker
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
-from app.listings import ListingInput, OwnerListing, StatusAction
+from app.fleet import Boat, BoatInput, Captain, CaptainInput, InUse, UnknownBoat, UnknownCaptain
+from app.listings import ListingInput, NotPublishable, OwnerListing, StatusAction
+from app.marinas import Marina, UnknownMarina
 from app.passengers import PassengerManifest
 from app.routers.trips import BIGINT_MAX
 from app.users import OwnerSummary, UserAccount
@@ -20,7 +25,26 @@ router = APIRouter(
 
 BoatOwner = Annotated[UserAccount, Depends(require_role("boat_owner"))]
 ListingId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
+BoatId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
+CaptainId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
 Storage = Annotated[DocumentStorage, Depends(get_document_storage)]
+
+NOT_FOUND = "Listing not found"
+SHOWCASE_READ_ONLY = "Showcase listings cannot be changed"
+WRONG_STATUS = "This action is not allowed for the listing's current status"
+HAS_BOOKINGS = "Listings with bookings cannot be deleted; archive it instead"
+BOAT_NOT_FOUND = "Boat not found"
+CAPTAIN_NOT_FOUND = "Captain not found"
+UNKNOWN_BOAT = "Choose one of your registered boats"
+UNKNOWN_CAPTAIN = "Choose one of your registered captains"
+IN_USE = "A published listing uses it; unpublish or archive that listing first"
+DUPLICATE = "You already registered this"
+
+NOT_FOUND_RESPONSE = {status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": NOT_FOUND}}
+CHANGE_RESPONSES = {
+    **NOT_FOUND_RESPONSE,
+    status.HTTP_409_CONFLICT: {"model": ErrorResponse, "description": "Not allowed in the current status"},
+}
 
 
 def remove_file_quietly(storage: DocumentStorage, key: str) -> None:
@@ -29,18 +53,6 @@ def remove_file_quietly(storage: DocumentStorage, key: str) -> None:
         storage.delete(key)
     except OSError:
         pass
-
-NOT_FOUND = "Listing not found"
-SHOWCASE_READ_ONLY = "Showcase listings cannot be changed"
-WRONG_STATUS = "This action is not allowed for the listing's current status"
-HAS_BOOKINGS = "Listings with bookings cannot be deleted; archive it instead"
-INCOMPLETE = "Complete the listing details and upload every required document before submitting"
-
-NOT_FOUND_RESPONSE = {status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": NOT_FOUND}}
-CHANGE_RESPONSES = {
-    **NOT_FOUND_RESPONSE,
-    status.HTTP_409_CONFLICT: {"model": ErrorResponse, "description": "Not allowed in the current status"},
-}
 
 
 def owner_id_of(owner: UserAccount) -> int:
@@ -62,6 +74,22 @@ def read_owner_summary(owner: BoatOwner, connection: Connection) -> OwnerSummary
     return users.owner_summary(connection, owner)
 
 
+class NotPublishableResponse(BaseModel):
+    detail: str
+    blockers: list[Blocker]
+
+
+def _reference_error(error: Exception) -> HTTPException:
+    messages = {UnknownMarina: str(error), UnknownBoat: UNKNOWN_BOAT, UnknownCaptain: UNKNOWN_CAPTAIN}
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, messages[type(error)])
+
+
+@router.get("/marinas")
+def list_marinas(owner: BoatOwner, connection: Connection) -> list[Marina]:
+    """The registered departure marinas a listing can use."""
+    return marinas.active_marinas(connection)
+
+
 @router.get("/listings")
 def list_own_listings(owner: BoatOwner, connection: Connection) -> list[OwnerListing]:
     return listings.list_listings(connection, owner_id_of(owner))
@@ -79,8 +107,11 @@ def read_passenger_manifest(listing_id: ListingId, owner: BoatOwner, connection:
 
 @router.post("/listings", status_code=status.HTTP_201_CREATED)
 def create_listing(body: ListingInput, owner: BoatOwner, connection: Connection) -> OwnerListing:
-    """Creates a draft. It stays private until submitted for review and approved by an administrator."""
-    return listings.create_listing(connection, owner_id_of(owner), body)
+    """Creates a draft. It stays private until the owner publishes it (POST .../publish)."""
+    try:
+        return listings.create_listing(connection, owner_id_of(owner), body)
+    except (UnknownMarina, UnknownBoat, UnknownCaptain) as error:
+        raise _reference_error(error) from error
 
 
 @router.get("/listings/{listing_id}", responses=NOT_FOUND_RESPONSE)
@@ -95,9 +126,12 @@ def read_own_listing(listing_id: ListingId, owner: BoatOwner, connection: Connec
 def update_listing(
     listing_id: ListingId, body: ListingInput, owner: BoatOwner, connection: Connection
 ) -> OwnerListing:
-    """Edits a draft or rejected listing. A rejected listing returns to draft."""
+    """Edits a draft. Unpublish a published listing first."""
     owner_id = owner_id_of(owner)
-    listing = listings.update_listing(connection, owner_id, listing_id, body)
+    try:
+        listing = listings.update_listing(connection, owner_id, listing_id, body)
+    except (UnknownMarina, UnknownBoat, UnknownCaptain) as error:
+        raise _reference_error(error) from error
     if listing is None:
         _refuse_change(connection, owner_id, listing_id)
     return listing
@@ -113,37 +147,43 @@ def _change_status(
     return listing
 
 
-@router.post("/listings/{listing_id}/submit", responses=CHANGE_RESPONSES)
-def submit_listing(listing_id: ListingId, owner: BoatOwner, connection: Connection) -> OwnerListing:
-    """Draft or rejected → pending_review, once the details and every required document are present.
+@router.post(
+    "/listings/{listing_id}/publish",
+    responses={**CHANGE_RESPONSES, status.HTTP_409_CONFLICT: {"model": NotPublishableResponse}},
+)
+def publish_listing(listing_id: ListingId, owner: BoatOwner, connection: Connection) -> Any:
+    """draft → published, immediately, when the account, boat and captain are verified and the details complete.
 
-    Only an administrator can then approve or reject it.
+    Otherwise 409 with `blockers`, the codes of what is missing. No administrator approval is needed per listing.
     """
     owner_id = owner_id_of(owner)
-    listing = listings.change_status(connection, owner_id, listing_id, "submit")
-    if listing is not None:
-        return listing
-    current = listings.get_listing(connection, owner_id, listing_id)
-    if current is not None and not current.is_showcase and current.status in listings.TRANSITIONS["submit"][0]:
-        raise HTTPException(status.HTTP_409_CONFLICT, INCOMPLETE)
-    _refuse_change(connection, owner_id, listing_id)
+    try:
+        listing = listings.publish(connection, owner_id, listing_id)
+    except NotPublishable as error:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": "The listing cannot be published yet", "blockers": error.blockers},
+        )
+    if listing is None:
+        _refuse_change(connection, owner_id, listing_id)
+    return listing
 
 
-@router.post("/listings/{listing_id}/withdraw", responses=CHANGE_RESPONSES)
-def withdraw_listing(listing_id: ListingId, owner: BoatOwner, connection: Connection) -> OwnerListing:
-    """pending_review → draft, so the owner can edit it again."""
-    return _change_status(connection, owner, listing_id, "withdraw")
+@router.post("/listings/{listing_id}/unpublish", responses=CHANGE_RESPONSES)
+def unpublish_listing(listing_id: ListingId, owner: BoatOwner, connection: Connection) -> OwnerListing:
+    """published → draft, hidden from customers so it can be edited. Existing bookings are kept."""
+    return _change_status(connection, owner, listing_id, "unpublish")
 
 
 @router.post("/listings/{listing_id}/archive", responses=CHANGE_RESPONSES)
 def archive_listing(listing_id: ListingId, owner: BoatOwner, connection: Connection) -> OwnerListing:
-    """Any status except archived → archived. Hides an approved listing from customers."""
+    """Draft or published → archived. Hides a published listing from customers; bookings are kept."""
     return _change_status(connection, owner, listing_id, "archive")
 
 
 @router.post("/listings/{listing_id}/restore", responses=CHANGE_RESPONSES)
 def restore_listing(listing_id: ListingId, owner: BoatOwner, connection: Connection) -> OwnerListing:
-    """archived → draft. It must be submitted and approved again before customers see it."""
+    """archived → draft. It must be published again before customers see it."""
     return _change_status(connection, owner, listing_id, "restore")
 
 
@@ -151,7 +191,7 @@ def restore_listing(listing_id: ListingId, owner: BoatOwner, connection: Connect
 def delete_listing(
     listing_id: ListingId, owner: BoatOwner, connection: Connection, storage: Storage
 ) -> Response:
-    """Permanently deletes a draft and its documents. Listings that were ever submitted should be archived."""
+    """Permanently deletes a draft. Listings with bookings cannot be deleted and should be archived."""
     owner_id = owner_id_of(owner)
     try:
         storage_keys = listings.delete_listing(connection, owner_id, listing_id)
@@ -161,4 +201,67 @@ def delete_listing(
         _refuse_change(connection, owner_id, listing_id)
     for key in storage_keys:
         remove_file_quietly(storage, key)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/boats")
+def list_boats(owner: BoatOwner, connection: Connection) -> list[Boat]:
+    """The owner's registered boats with their verification status."""
+    return fleet.list_boats(connection, owner_id_of(owner))
+
+
+@router.post("/boats", status_code=status.HTTP_201_CREATED, responses=CHANGE_RESPONSES)
+def register_boat(body: BoatInput, owner: BoatOwner, connection: Connection) -> Boat:
+    """Registers a boat for review. Upload its license and registration, then an administrator verifies it."""
+    try:
+        return fleet.create_boat(connection, owner_id_of(owner), body)
+    except psycopg.errors.UniqueViolation as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, DUPLICATE) from error
+
+
+@router.put("/boats/{boat_id}", responses=CHANGE_RESPONSES)
+def update_boat(boat_id: BoatId, body: BoatInput, owner: BoatOwner, connection: Connection) -> Boat:
+    """Changing the name, registration number or capacity sends the boat back to review; other details do not."""
+    try:
+        boat = fleet.update_boat(connection, owner_id_of(owner), boat_id, body)
+    except psycopg.errors.UniqueViolation as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, DUPLICATE) from error
+    if boat is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, BOAT_NOT_FOUND)
+    return boat
+
+
+@router.post("/boats/{boat_id}/archive", status_code=status.HTTP_204_NO_CONTENT, responses=CHANGE_RESPONSES)
+def archive_boat(boat_id: BoatId, owner: BoatOwner, connection: Connection) -> Response:
+    try:
+        archived = fleet.archive_boat(connection, owner_id_of(owner), boat_id)
+    except InUse as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, IN_USE) from error
+    if not archived:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, BOAT_NOT_FOUND)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/captains")
+def list_captains(owner: BoatOwner, connection: Connection) -> list[Captain]:
+    return fleet.list_captains(connection, owner_id_of(owner))
+
+
+@router.post("/captains", status_code=status.HTTP_201_CREATED, responses=CHANGE_RESPONSES)
+def register_captain(body: CaptainInput, owner: BoatOwner, connection: Connection) -> Captain:
+    """Registers a captain, or the owner as captain. Upload their license for an administrator to verify."""
+    try:
+        return fleet.create_captain(connection, owner_id_of(owner), owner.full_name, body)
+    except psycopg.errors.UniqueViolation as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, DUPLICATE) from error
+
+
+@router.post("/captains/{captain_id}/archive", status_code=status.HTTP_204_NO_CONTENT, responses=CHANGE_RESPONSES)
+def archive_captain(captain_id: CaptainId, owner: BoatOwner, connection: Connection) -> Response:
+    try:
+        archived = fleet.archive_captain(connection, owner_id_of(owner), captain_id)
+    except InUse as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, IN_USE) from error
+    if not archived:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, CAPTAIN_NOT_FOUND)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -50,6 +50,7 @@ from app.booking_strategies import (
     check_booking,
     strategy_for,
 )
+from app.eligibility import PUBLIC_LISTINGS, VISIBLE_TO_CUSTOMERS
 
 SAUDI_TIME = timezone(timedelta(hours=3), "AST")
 MIN_DAYS_AHEAD = 1
@@ -183,7 +184,6 @@ class Booking(BaseModel):
     id: int
     trip_id: int
     trip_title: str
-    trip_title_en: str | None
     marina_name: str
     marina_name_en: str | None
     cover_image: str | None
@@ -207,7 +207,6 @@ class _BookingRow:
     id: int
     trip_id: int
     trip_title: str
-    trip_title_en: str | None
     marina_name: str
     marina_name_en: str | None
     cover_image: str | None
@@ -230,7 +229,6 @@ class _BookingRow:
             id=self.id,
             trip_id=self.trip_id,
             trip_title=self.trip_title,
-            trip_title_en=self.trip_title_en,
             marina_name=self.marina_name,
             marina_name_en=self.marina_name_en,
             cover_image=self.cover_image,
@@ -252,11 +250,11 @@ class _BookingRow:
 
 # --- Queries --------------------------------------------------------------------------------------
 
-LISTING_COLUMNS = "listing_id, booking_type, price, capacity, start_time, end_time, is_showcase"
-# The same listings `GET /trips` shows: approved and with a schedule.
+LISTING_COLUMNS = "l.listing_id, l.booking_type, l.price, l.capacity, l.start_time, l.end_time, l.is_showcase"
+# The same listings `GET /trips` shows: published, scheduled, and still meeting the verification requirements.
 FIND_LISTING = f"""
-    SELECT {LISTING_COLUMNS} FROM trip_listings
-    WHERE listing_id = %s AND status = 'approved' AND start_time IS NOT NULL
+    SELECT {LISTING_COLUMNS} FROM {PUBLIC_LISTINGS}
+    WHERE l.listing_id = %s AND {VISIBLE_TO_CUSTOMERS}
 """
 
 OCCUPANCY = """
@@ -266,20 +264,22 @@ OCCUPANCY = """
 """
 
 BOOKING_COLUMNS = """
-    b.booking_id AS id, b.listing_id AS trip_id, l.title AS trip_title, l.title_en AS trip_title_en,
-    l.marina_location AS marina_name, l.marina_location_en AS marina_name_en, l.cover_image,
+    b.booking_id AS id, b.listing_id AS trip_id, l.title AS trip_title,
+    lm.marina_name, lm.marina_name_en, l.cover_image,
     b.booking_type, b.departure_at, l.end_time, b.seat_count, b.unit_price AS unit_price_sar,
     b.total_price AS total_price_sar, b.status, b.created_at, b.cancelled_at, b.request_id,
     (SELECT count(*) FROM passenger_info p WHERE p.booking_id = b.booking_id)::int AS passengers_submitted
 """
 SELECT_BOOKINGS = f"""
     SELECT {BOOKING_COLUMNS}
-    FROM bookings b JOIN trip_listings l ON l.listing_id = b.listing_id
+    FROM bookings b
+    JOIN trip_listings l ON l.listing_id = b.listing_id
+    JOIN listing_marinas lm ON lm.listing_id = l.listing_id
 """
 
 
 def _find_listing(connection: psycopg.Connection, trip_id: int, *, lock: bool = False) -> _Listing | None:
-    query = FIND_LISTING + (" FOR NO KEY UPDATE" if lock else "")
+    query = FIND_LISTING + (" FOR NO KEY UPDATE OF l" if lock else "")
     with connection.cursor(row_factory=class_row(_Listing)) as cursor:
         return cursor.execute(query, (trip_id,)).fetchone()
 
@@ -375,7 +375,10 @@ def create_booking(connection: psycopg.Connection, user_id: int, request: Bookin
     try:
         with connection.transaction():
             connection.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
-            listing = _find_listing(connection, request.trip_id, lock=True)
+            _find_listing(connection, request.trip_id, lock=True)
+            # Read again now that the lock is held: an owner, boat, document or listing decision that committed
+            # while this request waited (they lock the same rows) is seen, so a suspended trip is not booked.
+            listing = _find_listing(connection, request.trip_id)
             # A copy of the same request may have committed while this one waited for the lock.
             existing = _by_request(connection, user_id, request.request_id)
             if existing is not None:

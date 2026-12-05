@@ -7,6 +7,7 @@ import '../models/admin_review.dart';
 import '../models/owner_listing.dart';
 import '../models/trip.dart';
 import '../models/user_profile.dart';
+import '../models/verification.dart';
 import '../services/auth_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/admin_shell.dart';
@@ -14,32 +15,34 @@ import '../widgets/admin_ui.dart';
 import '../widgets/icon_label.dart';
 import '../widgets/listing_status_badge.dart';
 import '../widgets/role_gate.dart';
-import '../widgets/status_donut.dart';
 import '../widgets/status_message.dart';
 import 'account_screen.dart';
 import 'admin_listing_screen.dart';
+import 'admin_owner_screen.dart';
 
-/// The request "Start review" opens: the one waiting longest, as the server orders the queue.
-/// Requests without a submission date (not expected for pending ones) come last.
-QueueItem? oldestPending(List<QueueItem> items) {
-  final pending = [for (final item in items) if (item.status == ListingStatus.pendingReview) item];
-  if (pending.isEmpty) {
-    return null;
-  }
-  pending.sort((a, b) {
-    final aDate = a.submittedAt;
-    final bDate = b.submittedAt;
-    if (aDate == null || bDate == null) {
-      return aDate == bDate ? a.id.compareTo(b.id) : (aDate == null ? 1 : -1);
-    }
-    final byDate = aDate.compareTo(bDate);
-    return byDate != 0 ? byDate : a.id.compareTo(b.id);
-  });
-  return pending.first;
+/// The parts of the administrator dashboard.
+enum AdminSection {
+  overview(Icons.space_dashboard_outlined),
+  requests(Icons.rate_review_outlined),
+  owners(Icons.storefront_outlined),
+  boats(Icons.directions_boat_outlined),
+  trips(Icons.sailing_outlined);
+
+  const AdminSection(this.icon);
+
+  final IconData icon;
+
+  String label(AppLocalizations l10n) => switch (this) {
+        AdminSection.overview => l10n.adminSectionOverview,
+        AdminSection.requests => l10n.adminSectionRequests,
+        AdminSection.owners => l10n.adminSectionOwners,
+        AdminSection.boats => l10n.adminSectionBoats,
+        AdminSection.trips => l10n.adminSectionTrips,
+      };
 }
 
-/// The administrator's home: a welcome with the next request to review, the listing status chart and
-/// counts from `GET /admin/summary`, and the filterable review queue from `GET /admin/listings`.
+/// The administrator's home: a welcome with the next verification request, the counts from
+/// `GET /admin/summary`, and the verification requests, boat owners, registered boats and trips.
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key, required this.auth, required this.onToggleLanguage});
 
@@ -51,79 +54,52 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  static const _defaultStatus = ListingStatus.pendingReview;
+  AdminSection _section = AdminSection.overview;
 
-  ListingStatus? _status = _defaultStatus;
-  DocumentFilter? _documents;
-  late Future<AdminSummary> _summary = _loadSummary();
-  late Future<List<QueueItem>> _queue = _loadQueue();
+  // Loaded when first shown, so nothing is requested while the role gate hides the dashboard.
+  late Future<AdminSummary> _summary = _fetchSummary();
+  late Future<List<VerificationRequest>> _requests = _fetchRequests();
+  Future<List<OwnerOverview>>? _owners;
+  Future<List<AdminBoat>>? _boats;
+  Future<List<ModerationItem>>? _trips;
 
-  /// Every waiting request, independent of the filters, for "Start review". While the queue shows exactly
-  /// the waiting requests, it is the same request.
-  late Future<List<QueueItem>> _pending = _queue;
+  Future<AdminSummary> _fetchSummary() => widget.auth.authorized((api, idToken) => api.fetchAdminSummary(idToken));
 
-  bool get _showsAllPending => _status == ListingStatus.pendingReview && _documents == null;
-
-  Future<AdminSummary> _loadSummary() => widget.auth.authorized((api, idToken) => api.fetchAdminSummary(idToken));
-
-  Future<List<QueueItem>> _loadQueue() => widget.auth.authorized(
-        (api, idToken) => api.fetchReviewQueue(idToken, status: _status, documents: _documents),
-      );
-
-  Future<List<QueueItem>> _loadPending() => widget.auth.authorized(
-        (api, idToken) => api.fetchReviewQueue(idToken, status: ListingStatus.pendingReview),
-      );
+  Future<List<VerificationRequest>> _fetchRequests() =>
+      widget.auth.authorized((api, idToken) => api.fetchVerificationRequests(idToken));
 
   void _reload() {
     setState(() {
-      _summary = _loadSummary();
-      _queue = _loadQueue();
-      _pending = _showsAllPending ? _queue : _loadPending();
+      _summary = _fetchSummary();
+      _requests = _fetchRequests();
+      _owners = _boats = _trips = null;
     });
   }
 
   Future<void> _refresh() async {
     _reload();
     try {
-      await Future.wait([_summary, _queue, _pending]);
+      await Future.wait<Object>([_summary, _requests, ...[_owners, _boats, _trips].nonNulls]);
     } on Object {
       // Errors are shown by the FutureBuilders.
     }
   }
 
-  void _setFilters(ListingStatus? status, DocumentFilter? documents) {
-    if (status == _status && documents == _documents) {
-      return;
-    }
-    setState(() {
-      _status = status;
-      _documents = documents;
-      _queue = _loadQueue();
-    });
-  }
+  void _show(AdminSection section) => setState(() => _section = section);
 
-  /// The chart and its legend select a status; selecting the shown status again shows every status.
-  void _toggleStatus(ListingStatus status) => _setFilters(_status == status ? null : status, _documents);
-
-  void _toggleDocuments(DocumentFilter documents) => _documents == documents
-      ? _setFilters(_status, null)
-      : _setFilters(ListingStatus.pendingReview, documents);
-
-  Future<void> _open(QueueItem item) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (context) => AdminListingScreen(
-          auth: widget.auth,
-          listingId: item.id,
-          onToggleLanguage: widget.onToggleLanguage,
-        ),
-      ),
-    );
-    // The request may have been decided, withdrawn or changed meanwhile.
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (context) => screen));
+    // Decisions taken there change the counts and lists.
     if (mounted) {
       _reload();
     }
   }
+
+  void _openOwner(int ownerId) =>
+      _push(AdminOwnerScreen(auth: widget.auth, ownerId: ownerId, onToggleLanguage: widget.onToggleLanguage));
+
+  void _openListing(int listingId) =>
+      _push(AdminListingScreen(auth: widget.auth, listingId: listingId, onToggleLanguage: widget.onToggleLanguage));
 
   void _browseTrips() => Navigator.of(context).popUntil((route) => route.isFirst);
 
@@ -158,29 +134,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     _WelcomeHero(
                       name: widget.auth.profile!.firstName,
                       summary: _summary,
-                      pending: _pending,
-                      onOpen: _open,
+                      requests: _requests,
+                      onOpen: (request) => _openOwner(request.ownerId),
                       onRetry: _reload,
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    _Overview(
-                      summary: _summary,
-                      status: _status,
-                      documents: _documents,
-                      onRetry: _reload,
-                      onStatus: _toggleStatus,
-                      onDocuments: _toggleDocuments,
-                      onShowAll: () => _setFilters(null, _documents),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [
+                        for (final section in AdminSection.values)
+                          FilterPill(
+                            label: section.label(l10n),
+                            icon: section.icon,
+                            selected: _section == section,
+                            onSelected: () => _show(section),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: AppSpacing.xl),
-                    _QueueSection(
-                      queue: _queue,
-                      status: _status,
-                      documents: _documents,
-                      onFilters: _setFilters,
-                      onRetry: _reload,
-                      onOpen: _open,
-                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    _sectionBody(l10n),
                   ],
                 ),
               ),
@@ -190,6 +163,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
   }
+
+  Widget _sectionBody(AppLocalizations l10n) {
+    return switch (_section) {
+      AdminSection.overview => _Overview(summary: _summary, onRetry: _reload, onShow: _show),
+      AdminSection.requests => _FilteredList<VerificationRequest, void>(
+          items: _requests,
+          onRetry: _reload,
+          emptyTitle: l10n.requestsEmpty,
+          emptyMessage: l10n.requestsEmptyHint,
+          itemBuilder: (request) => _RequestCard(request: request, onTap: () => _openOwner(request.ownerId)),
+        ),
+      AdminSection.owners => _FilteredList<OwnerOverview, OwnerStatus>(
+          items: _owners ??= widget.auth.authorized((api, idToken) => api.fetchOwners(idToken)),
+          onRetry: _reload,
+          emptyTitle: l10n.ownersEmpty,
+          filters: [for (final status in OwnerStatus.values) (status, status.label(l10n))],
+          statusOf: (owner) => owner.status,
+          itemBuilder: (owner) => _OwnerCard(owner: owner, onTap: () => _openOwner(owner.id)),
+        ),
+      AdminSection.boats => _FilteredList<AdminBoat, BoatStatus>(
+          items: _boats ??= widget.auth.authorized((api, idToken) => api.fetchAdminBoats(idToken)),
+          onRetry: _reload,
+          emptyTitle: l10n.boatsEmpty,
+          filters: [
+            for (final status in BoatStatus.values)
+              if (status != BoatStatus.archived) (status, status.label(l10n)),
+          ],
+          statusOf: (boat) => boat.status,
+          itemBuilder: (boat) => _BoatCard(boat: boat, onTap: () => _openOwner(boat.ownerId)),
+        ),
+      AdminSection.trips => _FilteredList<ModerationItem, ListingStatus>(
+          items: _trips ??= widget.auth.authorized((api, idToken) => api.fetchModerationListings(idToken)),
+          onRetry: _reload,
+          emptyTitle: l10n.tripsEmpty,
+          filters: [for (final status in ListingStatus.values) (status, status.label(l10n))],
+          statusOf: (item) => item.status,
+          itemBuilder: (item) => _TripCard(item: item, onTap: () => _openListing(item.id)),
+        ),
+    };
+  }
 }
 
 /// The greeting and the next action: how many requests wait, which one is next, and a button that opens it.
@@ -197,15 +210,15 @@ class _WelcomeHero extends StatelessWidget {
   const _WelcomeHero({
     required this.name,
     required this.summary,
-    required this.pending,
+    required this.requests,
     required this.onOpen,
     required this.onRetry,
   });
 
   final String name;
   final Future<AdminSummary> summary;
-  final Future<List<QueueItem>> pending;
-  final ValueChanged<QueueItem> onOpen;
+  final Future<List<VerificationRequest>> requests;
+  final ValueChanged<VerificationRequest> onOpen;
   final VoidCallback onRetry;
 
   @override
@@ -214,67 +227,63 @@ class _WelcomeHero extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     return Semantics(
       container: true,
-      child: _panel(l10n, textTheme),
-    );
-  }
-
-  Widget _panel(AppLocalizations l10n, TextTheme textTheme) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.lg + 4),
-        gradient: const LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [AppColors.navy, Color(0xFF0F3550)],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.lg + 4),
+          gradient: const LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [AppColors.navy, Color(0xFF0F3550)],
+          ),
         ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 760;
-          final greeting = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                l10n.adminWelcome(name),
-                style: (wide ? textTheme.headlineMedium : textTheme.headlineSmall)
-                    ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                l10n.adminSubtitleDefault,
-                style: textTheme.titleMedium?.copyWith(color: Colors.white.withValues(alpha: 0.82)),
-              ),
-            ],
-          );
-          final next = _NextReview(summary: summary, pending: pending, onOpen: onOpen, onRetry: onRetry);
-          return Padding(
-            padding: EdgeInsets.all(wide ? AppSpacing.lg + 4 : AppSpacing.md + 4),
-            child: wide
-                ? Row(
-                    children: [
-                      Expanded(child: greeting),
-                      const SizedBox(width: AppSpacing.lg),
-                      SizedBox(width: 400, child: next),
-                    ],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [greeting, const SizedBox(height: AppSpacing.md + 4), next],
-                  ),
-          );
-        },
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 760;
+            final greeting = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.adminWelcome(name),
+                  style: (wide ? textTheme.headlineMedium : textTheme.headlineSmall)
+                      ?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  l10n.adminSubtitleDefault,
+                  style: textTheme.titleMedium?.copyWith(color: Colors.white.withValues(alpha: 0.82)),
+                ),
+              ],
+            );
+            final next = _NextRequest(summary: summary, requests: requests, onOpen: onOpen, onRetry: onRetry);
+            return Padding(
+              padding: EdgeInsets.all(wide ? AppSpacing.lg + 4 : AppSpacing.md + 4),
+              child: wide
+                  ? Row(
+                      children: [
+                        Expanded(child: greeting),
+                        const SizedBox(width: AppSpacing.lg),
+                        SizedBox(width: 400, child: next),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [greeting, const SizedBox(height: AppSpacing.md + 4), next],
+                    ),
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-class _NextReview extends StatelessWidget {
-  const _NextReview({required this.summary, required this.pending, required this.onOpen, required this.onRetry});
+class _NextRequest extends StatelessWidget {
+  const _NextRequest({required this.summary, required this.requests, required this.onOpen, required this.onRetry});
 
   final Future<AdminSummary> summary;
-  final Future<List<QueueItem>> pending;
-  final ValueChanged<QueueItem> onOpen;
+  final Future<List<VerificationRequest>> requests;
+  final ValueChanged<VerificationRequest> onOpen;
   final VoidCallback onRetry;
 
   @override
@@ -298,8 +307,8 @@ class _NextReview extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md + 2),
-        child: FutureBuilder<List<QueueItem>>(
-          future: pending,
+        child: FutureBuilder<List<VerificationRequest>>(
+          future: requests,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
               return Column(
@@ -338,21 +347,17 @@ class _NextReview extends StatelessWidget {
                 ],
               );
             }
-            final next = oldestPending(snapshot.requireData);
+            // The server lists the oldest request first.
+            final next = snapshot.requireData.firstOrNull;
             if (next == null) {
               return Row(
                 children: [
                   const Icon(Icons.task_alt, color: AppColors.mint, size: 32),
                   const SizedBox(width: AppSpacing.md - 4),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.heroAllClear,
-                          style: textTheme.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
-                        ),
-                      ],
+                    child: Text(
+                      l10n.heroAllClear,
+                      style: textTheme.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -361,11 +366,7 @@ class _NextReview extends StatelessWidget {
             return FutureBuilder<AdminSummary>(
               future: summary,
               builder: (context, summarySnapshot) {
-                // The summary count is authoritative; the queue list is capped by the server.
-                final count = summarySnapshot.hasData
-                    ? summarySnapshot.requireData.listingsPendingReview
-                    : snapshot.requireData.where((item) => item.status == ListingStatus.pendingReview).length;
-                final submitted = next.submittedAt;
+                final count = summarySnapshot.data?.verificationRequests ?? snapshot.requireData.length;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -391,16 +392,15 @@ class _NextReview extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.md - 4),
                     Text(
-                      l10n.nextRequest(localized(next.title, next.titleEn, l10n.localeName)),
+                      l10n.nextRequest('${next.kind.label(l10n)} · ${next.businessName}'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: onDark?.copyWith(fontWeight: FontWeight.w600),
                     ),
-                    if (submitted != null)
-                      Text(
-                        l10n.submittedOn(DateFormat.yMMMd(l10n.localeName).format(submitted.toLocal())),
-                        style: textTheme.bodyMedium?.copyWith(color: Colors.white70),
-                      ),
+                    Text(
+                      l10n.submittedOn(DateFormat.yMMMd(l10n.localeName).format(next.submittedAt.toLocal())),
+                      style: textTheme.bodyMedium?.copyWith(color: Colors.white70),
+                    ),
                     const SizedBox(height: AppSpacing.md - 2),
                     FilledButton.icon(
                       onPressed: () => onOpen(next),
@@ -419,26 +419,13 @@ class _NextReview extends StatelessWidget {
   }
 }
 
-/// The status chart with its legend, and the other counts. Every interactive part filters the queue and
-/// shows the filter it stands for as selected.
+/// The counts, each opening the section it is about.
 class _Overview extends StatelessWidget {
-  const _Overview({
-    required this.summary,
-    required this.status,
-    required this.documents,
-    required this.onRetry,
-    required this.onStatus,
-    required this.onDocuments,
-    required this.onShowAll,
-  });
+  const _Overview({required this.summary, required this.onRetry, required this.onShow});
 
   final Future<AdminSummary> summary;
-  final ListingStatus? status;
-  final DocumentFilter? documents;
   final VoidCallback onRetry;
-  final ValueChanged<ListingStatus> onStatus;
-  final ValueChanged<DocumentFilter> onDocuments;
-  final VoidCallback onShowAll;
+  final ValueChanged<AdminSection> onShow;
 
   @override
   Widget build(BuildContext context) {
@@ -459,281 +446,46 @@ class _Overview extends StatelessWidget {
           );
         }
         final data = snapshot.connectionState == ConnectionState.done ? snapshot.data : null;
-        final List<Widget>? metrics = data == null
-            ? null
+        final cards = data == null
+            ? [for (var index = 0; index < 8; index++) const AdminSurface(child: _MetricSkeleton())]
             : [
-                MetricCard(
-                  label: l10n.adminCountDocuments,
-                  caption: l10n.metricDocumentsHint,
-                  count: data.documentsPendingReview,
-                  icon: Icons.description_outlined,
-                  color: AppColors.teal,
-                  selected: documents == DocumentFilter.awaitingReview,
-                  onTap: () => onDocuments(DocumentFilter.awaitingReview),
-                  compact: true,
-                ),
-                MetricCard(
-                  label: l10n.adminBoatOwners,
-                  caption: l10n.metricOwnersHint,
-                  count: data.usersByRole['boat_owner'] ?? 0,
-                  icon: Icons.directions_boat_outlined,
-                  color: AppColors.navyLight,
-                  compact: true,
-                ),
-                MetricCard(
-                  label: l10n.adminCustomers,
-                  caption: l10n.metricCustomersHint,
-                  count: data.usersByRole['customer'] ?? 0,
-                  icon: Icons.groups_outlined,
-                  color: AppColors.ocean,
-                  compact: true,
-                ),
+                for (final (label, count, icon, color, section) in [
+                  (l10n.adminCountPending, data.verificationRequests, Icons.rate_review_outlined, AppColors.gold,
+                      AdminSection.requests),
+                  (l10n.metricVerifiedOwners, data.verifiedOwners, Icons.verified_outlined, AppColors.success,
+                      AdminSection.owners),
+                  (l10n.metricSuspendedOwners, data.suspendedOwners, Icons.pause_circle_outline, AppColors.error,
+                      AdminSection.owners),
+                  (l10n.metricRegisteredBoats, data.registeredBoats, Icons.directions_boat_outlined, AppColors.navyLight,
+                      AdminSection.boats),
+                  (l10n.metricBoatsAwaiting, data.boatsAwaitingApproval, Icons.hourglass_top, AppColors.gold,
+                      AdminSection.boats),
+                  (l10n.metricPublishedTrips, data.publishedListings, Icons.public, AppColors.teal, AdminSection.trips),
+                  (l10n.metricSuspendedTrips, data.suspendedListings, Icons.pause_circle_outline, AppColors.error,
+                      AdminSection.trips),
+                  (l10n.adminCustomers, data.usersByRole['customer'] ?? 0, Icons.groups_outlined, AppColors.ocean, null),
+                ])
+                  MetricCard(
+                    label: label,
+                    count: count,
+                    icon: icon,
+                    color: color,
+                    compact: true,
+                    onTap: section == null ? null : () => onShow(section),
+                  ),
               ];
-        final chart = AdminSurface(
-          child: data == null
-              ? const _ChartSkeleton()
-              : _StatusChart(summary: data, selected: status, onSelect: onStatus, onShowAll: onShowAll),
-        );
         return LayoutBuilder(
           builder: (context, constraints) {
-            final side =
-                metrics ?? [for (var index = 0; index < 3; index++) const AdminSurface(child: _MetricSkeleton())];
-            if (constraints.maxWidth >= 860) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 3, child: chart),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(flex: 2, child: _Stack(children: side)),
-                ],
-              );
-            }
-            if (constraints.maxWidth >= 600) {
-              final width = ((constraints.maxWidth - AppSpacing.md) / 2).floorToDouble();
-              return _Stack(
-                children: [
-                  chart,
-                  Wrap(
-                    spacing: AppSpacing.md,
-                    runSpacing: AppSpacing.md - 4,
-                    children: [for (final card in side) SizedBox(width: width, child: card)],
-                  ),
-                ],
-              );
-            }
-            return _Stack(children: [chart, ...side]);
+            final columns = constraints.maxWidth >= 860 ? 4 : (constraints.maxWidth >= 560 ? 2 : 1);
+            final width = ((constraints.maxWidth - AppSpacing.md * (columns - 1)) / columns).floorToDouble();
+            return Wrap(
+              spacing: AppSpacing.md,
+              runSpacing: AppSpacing.md - 4,
+              children: [for (final card in cards) SizedBox(width: width, child: card)],
+            );
           },
         );
       },
-    );
-  }
-}
-
-class _Stack extends StatelessWidget {
-  const _Stack({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (index, child) in children.indexed) ...[
-          if (index > 0) const SizedBox(height: AppSpacing.md - 4),
-          child,
-        ],
-      ],
-    );
-  }
-}
-
-class _StatusChart extends StatelessWidget {
-  const _StatusChart({required this.summary, required this.selected, required this.onSelect, required this.onShowAll});
-
-  final AdminSummary summary;
-  final ListingStatus? selected;
-  final ValueChanged<ListingStatus> onSelect;
-  final VoidCallback onShowAll;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final segments = [
-      for (final (status, value) in [
-        (ListingStatus.pendingReview, summary.listingsPendingReview),
-        (ListingStatus.approved, summary.listingsApproved),
-        (ListingStatus.rejected, summary.listingsRejected),
-      ])
-        DonutSegment(
-          id: status,
-          label: status.label(l10n),
-          value: value,
-          color: switch (status) {
-            ListingStatus.pendingReview => AppColors.gold,
-            ListingStatus.approved => AppColors.teal,
-            _ => AppColors.error,
-          },
-        ),
-    ];
-    final total = segments.fold(0, (sum, segment) => sum + segment.value);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          title: l10n.chartTitle,
-          subtitle: l10n.chartHint,
-          trailing: selected == null
-              ? null
-              : TextButton.icon(
-                  onPressed: onShowAll,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
-                  icon: const Icon(Icons.restart_alt),
-                  label: Text(l10n.chartShowAll),
-                ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final row = constraints.maxWidth >= 460;
-            final donut = StatusDonut<ListingStatus>(
-              segments: segments,
-              selected: selected,
-              onSelect: onSelect,
-              size: row ? 200 : 176,
-              totalLabel: l10n.chartTotal,
-              percentLabel: l10n.chartPercent,
-              semanticLabel: l10n.chartSemantics(
-                summary.listingsPendingReview,
-                summary.listingsApproved,
-                summary.listingsRejected,
-                total,
-              ),
-            );
-            final legend = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (total == 0)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: Text(
-                      l10n.chartEmpty,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AppColors.muted),
-                    ),
-                  ),
-                for (final segment in segments)
-                  _LegendItem(
-                    segment: segment,
-                    total: total,
-                    selected: segment.id == selected,
-                    onTap: () => onSelect(segment.id),
-                  ),
-              ],
-            );
-            return row
-                ? Row(
-                    children: [donut, const SizedBox(width: AppSpacing.lg), Expanded(child: legend)],
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [Center(child: donut), const SizedBox(height: AppSpacing.md), legend],
-                  );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// A chart status as a button: colour key, name, count and share. Selected when the queue shows that status.
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({required this.segment, required this.total, required this.selected, required this.onTap});
-
-  final DonutSegment<ListingStatus> segment;
-  final int total;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    final percent = l10n.chartPercent(percentOf(segment.value, total));
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs + 2),
-      child: Semantics(
-        container: true,
-        button: true,
-        selected: selected,
-        label: '${segment.label}: ${segment.value}, $percent',
-        excludeSemantics: true,
-        child: Material(
-          color: selected ? segment.color.withValues(alpha: 0.1) : Colors.transparent,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            side: BorderSide(color: selected ? segment.color : AppColors.outline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md - 4, vertical: AppSpacing.sm),
-                child: Row(
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(color: segment.color, borderRadius: BorderRadius.circular(4)),
-                      child: const SizedBox.square(dimension: 14),
-                    ),
-                    const SizedBox(width: AppSpacing.md - 4),
-                    Expanded(
-                      child: Text(
-                        segment.label,
-                        style: textTheme.titleSmall?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      '${segment.value}',
-                      style: textTheme.titleMedium?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    SizedBox(
-                      width: 48,
-                      child: Text(
-                        percent,
-                        textAlign: TextAlign.end,
-                        style: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
-                      ),
-                    ),
-                    if (selected) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      Icon(Icons.check_circle, size: 18, color: segment.color),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ChartSkeleton extends StatelessWidget {
-  const _ChartSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SkeletonBox(width: 180, height: 20),
-        SizedBox(height: AppSpacing.md),
-        Center(child: SkeletonBox(width: 160, height: 160)),
-      ],
     );
   }
 }
@@ -756,82 +508,85 @@ class _MetricSkeleton extends StatelessWidget {
   }
 }
 
-class _QueueSection extends StatelessWidget {
-  const _QueueSection({
-    required this.queue,
-    required this.status,
-    required this.documents,
-    required this.onFilters,
+/// A loaded list with optional status filters, its loading, error and empty states.
+class _FilteredList<T, S> extends StatefulWidget {
+  const _FilteredList({
+    super.key,
+    required this.items,
     required this.onRetry,
-    required this.onOpen,
+    required this.emptyTitle,
+    required this.itemBuilder,
+    this.emptyMessage,
+    this.filters = const [],
+    this.statusOf,
   });
 
-  final Future<List<QueueItem>> queue;
-  final ListingStatus? status;
-  final DocumentFilter? documents;
-  final void Function(ListingStatus? status, DocumentFilter? documents) onFilters;
+  final Future<List<T>> items;
   final VoidCallback onRetry;
-  final ValueChanged<QueueItem> onOpen;
+  final String emptyTitle;
+  final String? emptyMessage;
+  final List<(S, String)> filters;
+  final S Function(T item)? statusOf;
+  final Widget Function(T item) itemBuilder;
+
+  @override
+  State<_FilteredList<T, S>> createState() => _FilteredListState<T, S>();
+}
+
+class _FilteredListState<T, S> extends State<_FilteredList<T, S>> {
+  S? _status;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return FutureBuilder<List<QueueItem>>(
-      future: queue,
+    return FutureBuilder<List<T>>(
+      future: widget.items,
       builder: (context, snapshot) {
-        final done = snapshot.connectionState == ConnectionState.done;
-        final items = done && !snapshot.hasError ? snapshot.data : null;
-        final Widget content;
-        if (!done) {
-          content = StatusMessage.loading(message: l10n.loadingQueue);
-        } else if (snapshot.hasError) {
-          content = StatusMessage(
+        if (snapshot.connectionState != ConnectionState.done) {
+          return StatusMessage.loading(message: l10n.loadingQueue);
+        }
+        if (snapshot.hasError) {
+          return StatusMessage(
             icon: Icons.cloud_off_outlined,
             title: l10n.queueLoadFailed,
             message: reviewFailureText(snapshot.error!, l10n),
             actionLabel: l10n.retry,
-            onAction: onRetry,
+            onAction: widget.onRetry,
           );
-        } else if (items!.isEmpty) {
-          final caughtUp = status == ListingStatus.pendingReview && documents == null;
-          content = AdminSurface(
-            child: StatusMessage(
-              icon: caughtUp ? Icons.task_alt : Icons.filter_alt_off_outlined,
-              title: caughtUp ? l10n.queueAllCaughtUp : l10n.queueEmpty,
-              message: caughtUp ? l10n.queueAllCaughtUpHint : l10n.queueEmptyHint,
-              actionLabel: caughtUp ? null : l10n.clearFilters,
-              onAction: caughtUp ? null : () => onFilters(null, null),
-            ),
-          );
-        } else {
-          content = _QueueGrid(items: items, onOpen: onOpen);
         }
+        final status = _status;
+        final items = [
+          for (final item in snapshot.requireData)
+            if (status == null || widget.statusOf!(item) == status) item,
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SectionHeader(
-              title: l10n.reviewQueueTitle,
-              trailing: items == null
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: StatusPill(
-                        label: l10n.queueResultCount(items.length),
-                        icon: Icons.layers_outlined,
-                        color: AppColors.navyLight,
-                      ),
-                    ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _Filters(
-              status: status,
-              documents: documents,
-              onStatus: (value) => onFilters(value, documents),
-              onDocuments: (value) => onFilters(status, value),
-              onClear: () => onFilters(null, null),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            content,
+            if (widget.filters.isNotEmpty) ...[
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  FilterPill(label: l10n.categoryAll, selected: status == null, onSelected: () => setState(() => _status = null)),
+                  for (final (value, label) in widget.filters)
+                    FilterPill(label: label, selected: status == value, onSelected: () => setState(() => _status = value)),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+            if (items.isEmpty)
+              AdminSurface(
+                child: StatusMessage(
+                  icon: status == null ? Icons.task_alt : Icons.filter_alt_off_outlined,
+                  title: status == null ? widget.emptyTitle : l10n.queueEmpty,
+                  message: status == null ? widget.emptyMessage : l10n.queueEmptyHint,
+                ),
+              )
+            else
+              for (final (index, item) in items.indexed) ...[
+                if (index > 0) const SizedBox(height: AppSpacing.md - 4),
+                widget.itemBuilder(item),
+              ],
           ],
         );
       },
@@ -839,397 +594,167 @@ class _QueueSection extends StatelessWidget {
   }
 }
 
-/// The two filter groups, side by side with a divider on wide screens and stacked on phones, with a
-/// reset button while any filter is applied.
-class _Filters extends StatelessWidget {
-  const _Filters({
+/// A tappable row card: icon, title, detail lines and a status pill.
+class _ItemCard extends StatelessWidget {
+  const _ItemCard({
+    required this.icon,
+    required this.title,
+    required this.lines,
     required this.status,
-    required this.documents,
-    required this.onStatus,
-    required this.onDocuments,
-    required this.onClear,
-  });
-
-  final ListingStatus? status;
-  final DocumentFilter? documents;
-  final ValueChanged<ListingStatus?> onStatus;
-  final ValueChanged<DocumentFilter?> onDocuments;
-  final VoidCallback onClear;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    Widget group<T>(String title, IconData icon, List<(T?, String)> options, T? selected, ValueChanged<T?> onSelected) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconLabel(
-            icon: icon,
-            text: title,
-            style: textTheme.titleSmall?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: AppSpacing.sm + 2),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final (value, label) in options)
-                FilterPill(label: label, selected: selected == value, onSelected: () => onSelected(value)),
-            ],
-          ),
-        ],
-      );
-    }
-
-    final statusGroup = group<ListingStatus>(
-      l10n.filterListingStatus,
-      Icons.flag_outlined,
-      [(null, l10n.categoryAll), for (final value in reviewableStatuses) (value, value.label(l10n))],
-      status,
-      onStatus,
-    );
-    final documentsGroup = group<DocumentFilter>(
-      l10n.filterDocuments,
-      Icons.folder_open_outlined,
-      [(null, l10n.categoryAll), for (final value in DocumentFilter.values) (value, value.label(l10n))],
-      documents,
-      onDocuments,
-    );
-    final filtered = status != null || documents != null;
-    return AdminSurface(
-      padding: const EdgeInsets.all(AppSpacing.md + 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Wraps so the reset button moves under the title on narrow phones.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.sm,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.tune, color: AppColors.teal),
-                    const SizedBox(width: AppSpacing.sm),
-                    Flexible(
-                      child: Text(
-                        l10n.filtersTitle,
-                        style: textTheme.titleMedium?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (filtered)
-                TextButton.icon(
-                  onPressed: onClear,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
-                  icon: const Icon(Icons.filter_alt_off_outlined),
-                  label: Text(l10n.clearFilters),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md - 4),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth >= 760) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: statusGroup),
-                    Container(
-                      width: 1,
-                      height: 96,
-                      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                      color: AppColors.outline,
-                    ),
-                    Expanded(child: documentsGroup),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [statusGroup, const Divider(height: AppSpacing.xl), documentsGroup],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Two equal-height cards per row only when there are several requests and enough width; a single request
-/// gets a full-width card laid out horizontally on wide screens instead of a narrow card beside empty space.
-class _QueueGrid extends StatelessWidget {
-  const _QueueGrid({required this.items, required this.onOpen});
-
-  final List<QueueItem> items;
-  final ValueChanged<QueueItem> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns = items.length > 1 && constraints.maxWidth >= 820 ? 2 : 1;
-        final horizontal = columns == 1 && constraints.maxWidth >= 700;
-        final rows = <Widget>[];
-        for (var start = 0; start < items.length; start += columns) {
-          final row = items.skip(start).take(columns).toList();
-          rows.add(
-            columns == 1
-                ? QueueCard(item: row.single, onTap: () => onOpen(row.single), horizontal: horizontal)
-                : IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var index = 0; index < columns; index++) ...[
-                          if (index > 0) const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: index < row.length
-                                ? QueueCard(item: row[index], onTap: () => onOpen(row[index]), fillHeight: true)
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-          );
-        }
-        return _Stack(children: rows);
-      },
-    );
-  }
-}
-
-/// A request in the queue: what it is, who runs it, where, when, how far its documents are, and a clear
-/// action to open it.
-class QueueCard extends StatefulWidget {
-  const QueueCard({
-    super.key,
-    required this.item,
     required this.onTap,
-    this.fillHeight = false,
-    this.horizontal = false,
   });
 
-  final QueueItem item;
+  final IconData icon;
+  final String title;
+  final List<(IconData, String)> lines;
+  final Widget status;
   final VoidCallback onTap;
 
-  /// Pushes the action button to the bottom when the card is stretched to match its neighbour.
-  final bool fillHeight;
-
-  /// Details on the start side, documents and action on the end side, for a lone card on a wide screen.
-  final bool horizontal;
-
-  @override
-  State<QueueCard> createState() => _QueueCardState();
-}
-
-class _QueueCardState extends State<QueueCard> {
-  bool _highlighted = false;
-
   @override
   Widget build(BuildContext context) {
-    final item = widget.item;
-    final l10n = AppLocalizations.of(context);
-    final locale = l10n.localeName;
     final textTheme = Theme.of(context).textTheme;
-    final dateFormat = DateFormat.yMMMd(locale);
-    final submitted = item.submittedAt;
-    final reviewed = item.reviewedAt;
-    final pending = item.status == ListingStatus.pendingReview;
-    final when = pending || reviewed == null
-        ? (submitted == null ? null : l10n.submittedOn(dateFormat.format(submitted.toLocal())))
-        : l10n.reviewedOn(dateFormat.format(reviewed.toLocal()));
     final metaStyle = textTheme.bodyLarge?.copyWith(color: AppColors.muted, fontSize: 15);
-    final buttonText = textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
-    final action = pending
-        ? FilledButton.icon(
-            onPressed: widget.onTap,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.teal,
-              minimumSize: const Size.fromHeight(50),
-              textStyle: buttonText,
-            ),
-            icon: const Icon(Icons.rate_review_outlined),
-            label: Text(l10n.reviewRequest),
-          )
-        : OutlinedButton.icon(
-            onPressed: widget.onTap,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.navy,
-              minimumSize: const Size.fromHeight(50),
-              textStyle: buttonText,
-            ),
-            icon: const Icon(Icons.visibility_outlined),
-            label: Text(l10n.viewRequest),
-          );
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Flexible(child: ListingStatusBadge(status: item.status)),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                item.category.label(l10n),
-                textAlign: widget.horizontal ? TextAlign.start : TextAlign.end,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.titleSmall?.copyWith(color: AppColors.muted),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.md - 4),
-        Text(
-          localized(item.title, item.titleEn, locale),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: (widget.horizontal ? textTheme.headlineSmall : textTheme.titleLarge)
-              ?.copyWith(fontWeight: FontWeight.w700, color: AppColors.ink, height: 1.3),
-        ),
-        const SizedBox(height: AppSpacing.sm + 2),
-        IconLabel(
-          icon: Icons.storefront_outlined,
-          text: localized(item.businessName, item.businessNameEn, locale),
-          style: textTheme.titleMedium?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 6),
-        IconLabel(icon: Icons.person_outline, text: item.ownerName, style: metaStyle),
-        const SizedBox(height: 6),
-        IconLabel(icon: Icons.place_outlined, text: localized(item.marinaName, item.marinaNameEn, locale), style: metaStyle),
-        if (when != null) ...[
-          const SizedBox(height: 6),
-          IconLabel(icon: Icons.event_outlined, text: when, style: metaStyle),
-        ],
-      ],
-    );
-    final Widget body;
-    if (widget.horizontal) {
-      body = Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: details),
-          const SizedBox(width: AppSpacing.lg),
-          SizedBox(
-            width: 340,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [_DocumentProgress(item: item), const SizedBox(height: AppSpacing.md), action],
-            ),
-          ),
-        ],
-      );
-    } else {
-      body = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          details,
-          const SizedBox(height: AppSpacing.md),
-          _DocumentProgress(item: item),
-          if (widget.fillHeight) const Spacer() else const SizedBox(height: AppSpacing.md),
-          if (widget.fillHeight) const SizedBox(height: AppSpacing.md),
-          action,
-        ],
-      );
-    }
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: BorderSide(color: _highlighted ? AppColors.teal : AppColors.outline, width: _highlighted ? 1.5 : 1),
+        side: const BorderSide(color: AppColors.outline),
       ),
-      elevation: _highlighted ? 3 : 0,
-      shadowColor: const Color(0x330A1628),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: widget.onTap,
-        onHover: (value) => setState(() => _highlighted = value),
-        onFocusChange: (value) => setState(() => _highlighted = value),
-        child: Padding(padding: const EdgeInsets.all(AppSpacing.md + 4), child: body),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md + 2),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(color: AppColors.tealSoft, borderRadius: BorderRadius.circular(12)),
+                child: SizedBox.square(dimension: 44, child: Icon(icon, color: AppColors.teal)),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AppColors.ink),
+                    ),
+                    for (final (lineIcon, text) in lines) ...[
+                      const SizedBox(height: 4),
+                      IconLabel(icon: lineIcon, text: text, style: metaStyle),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                    status,
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.muted),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// How many of the request's documents are approved, and which ones still need something.
-class _DocumentProgress extends StatelessWidget {
-  const _DocumentProgress({required this.item});
+class _RequestCard extends StatelessWidget {
+  const _RequestCard({required this.request, required this.onTap});
 
-  final QueueItem item;
+  final VerificationRequest request;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final textTheme = Theme.of(context).textTheme;
-    final total = item.documentsApproved + item.documentsPending + item.documentsRejected + item.documentsMissing;
-    final complete = total > 0 && item.documentsApproved == total;
-    final flags = [
-      if (item.documentsPending > 0)
-        (l10n.queueDocsPending(item.documentsPending), Icons.hourglass_top, AppColors.gold),
-      if (item.documentsRejected > 0)
-        (l10n.queueDocsRejected(item.documentsRejected), Icons.block, AppColors.error),
-      if (item.documentsMissing > 0)
-        (l10n.queueDocsMissing(item.documentsMissing), Icons.report_gmailerrorred_outlined, AppColors.error),
-    ];
-    return DecoratedBox(
-      decoration: BoxDecoration(color: AppColors.surfaceMuted, borderRadius: BorderRadius.circular(AppRadius.md)),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md - 2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  complete ? Icons.task_alt : Icons.description_outlined,
-                  size: 20,
-                  color: complete ? AppColors.success : AppColors.navyLight,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    l10n.queueDocsApproved(item.documentsApproved, total),
-                    style: textTheme.titleSmall?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            ProgressTrack(value: total == 0 ? 0 : item.documentsApproved / total),
-            if (flags.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.sm + 2),
-              Wrap(
-                spacing: AppSpacing.md - 4,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  for (final (label, icon, color) in flags)
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(icon, size: 18, color: color),
-                        const SizedBox(width: AppSpacing.xs),
-                        Flexible(
-                          child: Text(
-                            label,
-                            style: textTheme.bodyLarge?.copyWith(color: color, fontWeight: FontWeight.w600, fontSize: 15),
-                          ),
-                        ),
-                      ],
-                    ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
+    final subject = request.boatName ?? request.captainName;
+    final type = request.documentType;
+    return _ItemCard(
+      icon: request.kind.icon,
+      title: subject == null ? request.kind.label(l10n) : '${request.kind.label(l10n)} · $subject',
+      lines: [
+        (Icons.storefront_outlined, request.businessName),
+        (Icons.person_outline, request.ownerName),
+        if (type != null) (Icons.description_outlined, type.label(l10n)),
+        (Icons.event_outlined, l10n.submittedOn(DateFormat.yMMMd(l10n.localeName).format(request.submittedAt.toLocal()))),
+      ],
+      status: request.isRenewal
+          ? StatusPill(label: l10n.documentRenewal, icon: Icons.autorenew, color: AppColors.navyLight)
+          : StatusPill(label: l10n.verificationPending, icon: Icons.hourglass_top, color: AppColors.gold),
+      onTap: onTap,
+    );
+  }
+}
+
+class _OwnerCard extends StatelessWidget {
+  const _OwnerCard({required this.owner, required this.onTap});
+
+  final OwnerOverview owner;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final (icon, color) = owner.status.style;
+    return _ItemCard(
+      icon: Icons.storefront_outlined,
+      title: localized(owner.businessName, owner.businessNameEn, l10n.localeName),
+      lines: [
+        (Icons.person_outline, owner.ownerName),
+        (Icons.inventory_2_outlined, l10n.ownerCounts(owner.boats, owner.captains, owner.publishedListings)),
+      ],
+      status: StatusPill(label: owner.status.label(l10n), icon: icon, color: color),
+      onTap: onTap,
+    );
+  }
+}
+
+class _BoatCard extends StatelessWidget {
+  const _BoatCard({required this.boat, required this.onTap});
+
+  final AdminBoat boat;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final (icon, color) = boat.status.style;
+    return _ItemCard(
+      icon: Icons.directions_boat_outlined,
+      title: boat.name,
+      lines: [
+        (Icons.storefront_outlined, boat.businessName),
+        (Icons.tag, boat.registrationNumber),
+        (Icons.people_outline, l10n.passengers(boat.capacity)),
+      ],
+      status: StatusPill(label: boat.status.label(l10n), icon: icon, color: color),
+      onTap: onTap,
+    );
+  }
+}
+
+class _TripCard extends StatelessWidget {
+  const _TripCard({required this.item, required this.onTap});
+
+  final ModerationItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _ItemCard(
+      icon: Icons.sailing_outlined,
+      title: item.title,
+      lines: [
+        (Icons.storefront_outlined, item.businessName),
+        (Icons.category_outlined, item.category.label(l10n)),
+        if (item.boatName != null) (Icons.directions_boat_outlined, item.boatName!),
+      ],
+      status: Align(alignment: AlignmentDirectional.centerStart, child: ListingStatusBadge(status: item.status)),
+      onTap: onTap,
     );
   }
 }

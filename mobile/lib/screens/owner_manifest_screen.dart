@@ -100,7 +100,7 @@ class _OwnerManifestScreenState extends State<OwnerManifestScreen> {
       children: [
         SectionHeader(
           icon: Icons.assignment_ind_outlined,
-          title: manifest.localizedTitle(l10n.localeName),
+          title: manifest.title,
           subtitle: l10n.manifestIntro,
         ),
         const SizedBox(height: AppSpacing.lg),
