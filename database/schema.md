@@ -155,10 +155,12 @@ Prototype only: `payment_protections` holds simulated states and stores no card,
 | `payment_protections_release_requires_both_confirmations` | `released` only with both confirmations and no dispute. |
 | `payment_protections_confirmations_only_while_held` | Confirmations and disputes only on a `held` payment. |
 | `payment_protections_customer_confirms_after_owner`, `payment_protections_confirm_or_dispute`, `payment_protections_dispute_has_reason` | The customer confirms only after the owner, cannot both confirm and dispute, and a dispute always has its reason. |
+| `payment_protections_confirmed_after_trip_end` | Neither confirmation can be dated before `trip_ends_at`. |
+| `payment_protections_enforce_trip_end` (trigger, insert and update) | Compares every newly recorded confirmation, and every release, with the database's own clock (`clock_timestamp()`): the trip must have a `trip_ends_at` and it must have passed, and no confirmation may be dated in the future. Rows already confirmed or released are not re-checked. |
 | `payment_protections_enforce_transitions` (trigger) | Refuses any other change: the booking, amount and trip end never change; a released payment is final; the status moves only `pending → held/cancelled` or `held → refunded`; a recorded confirmation or dispute never changes. |
 | `notifications.notification_type` | Adds `booking_cancelled`, sent to the customer, with the reason, when the boat owner cancels their booking. |
 
-**Existing data.** Bookings made through the API before this migration get a `pending` payment, or a `cancelled` one if already cancelled, with the trip end from the listing's current schedule. A demo payment that was already released counts as confirmed by both sides at its creation time. Other existing payments, and all bookings, are unchanged.
+**Existing data.** Bookings made through the API before this migration get a `pending` payment, or a `cancelled` one if already cancelled, with the trip end from the listing's current schedule. A demo payment that was already released counts as confirmed by both sides at its creation time, or at its trip's end if that is later. Other existing payments, and all bookings, are unchanged.
 
 ## Accounts and roles (Issue #5)
 
@@ -215,7 +217,7 @@ All primary keys are `bigint` identity columns. Every foreign key column is inde
 | Role tables match the user's role | Composite foreign key `(user_id, role)` |
 | Approved or rejected documents record the reviewing admin and time | `documents_review_recorded` check |
 | Mock payment can only be released while held; one per booking | Check constraint, unique `booking_id` |
-| Release needs both completion confirmations and no dispute; no forbidden payment transition (migration 0012) | Check constraints, `payment_protections_enforce_transitions` trigger |
+| Release needs both completion confirmations, after the trip's scheduled end by the database's clock, and no dispute; no confirmation dated in the future; no forbidden payment transition (migration 0012) | Check constraints, `payment_protections_enforce_trip_end` and `payment_protections_enforce_transitions` triggers |
 
 Violations raise SQLSTATE `23514` (`check_violation`) with a descriptive message, so the API layer can map them to a `409`/`422` response.
 

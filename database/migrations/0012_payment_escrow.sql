@@ -19,15 +19,17 @@ COMMENT ON COLUMN payment_protections.trip_ends_at IS
     'Scheduled end of the booked trip, fixed when the booking is made, so a later schedule edit cannot bring '
     'completion forward. NULL only for bookings of listings without a schedule (demo seed rows).';
 
--- Existing rows: a demo payment that was already released counts as confirmed by both sides when it was created.
-UPDATE payment_protections
-SET owner_confirmed_at = created_at, customer_confirmed_at = created_at
-WHERE release_status = 'released';
-
 UPDATE payment_protections p
 SET trip_ends_at = ((b.departure_at AT TIME ZONE 'Asia/Riyadh')::date + l.end_time) AT TIME ZONE 'Asia/Riyadh'
 FROM bookings b JOIN trip_listings l ON l.listing_id = b.listing_id
 WHERE b.booking_id = p.booking_id AND l.end_time IS NOT NULL;
+
+-- Existing rows: a demo payment that was already released counts as confirmed by both sides when it was created,
+-- or at its trip's end if that came later (so the confirmed-after-trip-end check below holds for it).
+UPDATE payment_protections
+SET owner_confirmed_at = greatest(created_at, coalesce(trip_ends_at, created_at)),
+    customer_confirmed_at = greatest(created_at, coalesce(trip_ends_at, created_at))
+WHERE release_status = 'released';
 
 -- Bookings made through the API before this migration have no payment yet: a pending one gets a pending payment,
 -- a cancelled one a cancelled payment (nothing was ever held). No other status can exist without a payment.
@@ -55,7 +57,46 @@ ALTER TABLE payment_protections
     ADD CONSTRAINT payment_protections_confirm_or_dispute CHECK (
         customer_confirmed_at IS NULL OR disputed_at IS NULL
     ),
-    ADD CONSTRAINT payment_protections_dispute_has_reason CHECK ((disputed_at IS NULL) = (dispute_reason IS NULL));
+    ADD CONSTRAINT payment_protections_dispute_has_reason CHECK ((disputed_at IS NULL) = (dispute_reason IS NULL)),
+    ADD CONSTRAINT payment_protections_confirmed_after_trip_end CHECK (
+        trip_ends_at IS NULL
+        OR ((owner_confirmed_at IS NULL OR owner_confirmed_at >= trip_ends_at)
+            AND (customer_confirmed_at IS NULL OR customer_confirmed_at >= trip_ends_at))
+    );
+
+-- The checks above cannot read the clock. This trigger compares every newly recorded confirmation, and every
+-- release, with the database's own current time: the trip must have a scheduled end, that end must have passed,
+-- and no confirmation may be dated in the future. Rows already confirmed or released are not re-checked, so
+-- existing demo records stay valid.
+CREATE FUNCTION payment_protections_enforce_trip_end() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    current_moment timestamptz := clock_timestamp();
+    newly_owner boolean := NEW.owner_confirmed_at IS NOT NULL
+        AND NEW.owner_confirmed_at IS DISTINCT FROM OLD.owner_confirmed_at;
+    newly_customer boolean := NEW.customer_confirmed_at IS NOT NULL
+        AND NEW.customer_confirmed_at IS DISTINCT FROM OLD.customer_confirmed_at;
+    newly_released boolean := NEW.release_status = 'released' AND OLD.release_status IS DISTINCT FROM 'released';
+BEGIN
+    IF NOT (newly_owner OR newly_customer OR newly_released) THEN
+        RETURN NEW;
+    END IF;
+    IF NEW.trip_ends_at IS NULL OR NEW.trip_ends_at > current_moment THEN
+        RAISE EXCEPTION 'A trip can be confirmed as completed, and its payment released, only after its scheduled end'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'payment_protections_completed_after_trip_end';
+    END IF;
+    IF (newly_owner AND NEW.owner_confirmed_at > current_moment)
+        OR (newly_customer AND NEW.customer_confirmed_at > current_moment) THEN
+        RAISE EXCEPTION 'A completion confirmation cannot be dated in the future'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'payment_protections_confirmed_in_future';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER payment_protections_enforce_trip_end
+    BEFORE INSERT OR UPDATE ON payment_protections
+    FOR EACH ROW EXECUTE FUNCTION payment_protections_enforce_trip_end();
 
 -- Transitions the checks above cannot see, because they need the previous row.
 CREATE FUNCTION payment_protections_enforce_transitions() RETURNS trigger
