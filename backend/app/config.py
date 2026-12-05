@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     weather_http_timeout_seconds: float = Field(default=8.0, gt=0, le=30)
     # Local MarineGo AI service (ml/marine_ai_service.py). Writing the recommendation takes a few seconds.
     marine_ai_url: str = Field(default="http://127.0.0.1:8765", pattern=r"^https?://[A-Za-z0-9.-]+(:\d{2,5})?$")
-    marine_ai_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
+    marine_ai_timeout_seconds: float = Field(default=25.0, gt=0, le=120)
 
     @model_validator(mode="after")
     def emulator_only_in_development(self) -> Self:

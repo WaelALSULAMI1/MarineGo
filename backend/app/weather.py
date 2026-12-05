@@ -224,13 +224,16 @@ def load_cached_forecast(connection: psycopg.Connection, location_key: str) -> F
         return None
 
 
-def save_cached_forecast(connection: psycopg.Connection, location_key: str, forecast: Forecast) -> None:
+def save_cached_forecast(
+    connection: psycopg.Connection, location_key: str, forecast: Forecast, now: datetime
+) -> None:
     connection.execute(
         SAVE_FORECAST,
         (location_key, forecast.retrieved_at, forecast.hours[-1].time, Jsonb(forecast.model_dump(mode="json"))),
     )
-    # One row per location, replaced on refresh; rows whose forecast has fully passed are dropped here.
-    connection.execute("DELETE FROM weather_forecasts WHERE last_hour < now() - interval '1 day'")
+    # One row per location, replaced on refresh; rows whose forecast has fully passed are dropped here. `now` is the
+    # service clock, the same one that decides whether a cached copy is fresh.
+    connection.execute("DELETE FROM weather_forecasts WHERE last_hour < %s - interval '1 day'", (now,))
 
 
 # Single-flight per forecast location within this process: concurrent requests wait for the one fetch in progress,
@@ -359,7 +362,7 @@ class WeatherAssessmentService:
                 logger.warning("Weather forecast for %s unavailable: %s", location.key, error)
                 usable = cached is not None and now - cached.retrieved_at <= STALE_LIMIT
                 return _Retrieved(cached if usable else None, provider_failed=True)
-            save_cached_forecast(connection, location.key, fresh)
+            save_cached_forecast(connection, location.key, fresh, now)
             return _Retrieved(fresh, provider_failed=False)
 
     def _can_serve(self, cached: Forecast | None, expected: Sequence[datetime], now: datetime) -> bool:

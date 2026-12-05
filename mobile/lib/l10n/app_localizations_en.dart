@@ -238,19 +238,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get weatherAdviceLower =>
-      'The forecast looks calm for this trip. Follow the captain\'s instructions on board.';
+      'The AI assessment raises no particular concern for this forecast. Conditions can change, so follow the captain\'s instructions on board.';
 
   @override
   String get weatherAdviceCaution =>
-      'Conditions may be choppy. Take extra care, especially if you are prone to seasickness.';
+      'The AI assessment advises caution for this forecast. Review the hourly wind and wave values, and follow the captain\'s instructions on board.';
 
   @override
   String get weatherAdviceHigh =>
-      'The AI assessment shows high risk for this trip. Consider another date or check with the trip operator.';
+      'The AI assessment recommends postponing this trip or reviewing the departure with the captain.';
 
   @override
   String get weatherAdviceUnknown =>
-      'The risk could not be assessed. Check with the trip operator before departure.';
+      'There is not enough information to assess the risk of this trip. Confirm the departure with the captain.';
 
   @override
   String get weatherLocationUnavailable =>

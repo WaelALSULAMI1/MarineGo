@@ -638,7 +638,7 @@ def test_saving_drops_forecasts_that_have_ended(db: psycopg.Connection, provider
     )
     location = ForecastLocation(RED_SEA_KEY, "Red Sea Marina", 21.7, 39.1)
 
-    save_cached_forecast(db, RED_SEA_KEY, provider.fetch_forecast(location))
+    save_cached_forecast(db, RED_SEA_KEY, provider.fetch_forecast(location), NOW)
 
     assert db.execute("SELECT location_key FROM weather_forecasts").fetchall() == [(RED_SEA_KEY,)]
 
@@ -648,8 +648,8 @@ def test_an_older_download_never_replaces_a_newer_one(db: psycopg.Connection, pr
     newer = provider.fetch_forecast(location)
     older = newer.model_copy(update={"retrieved_at": NOW - HOUR})
 
-    save_cached_forecast(db, RED_SEA_KEY, newer)
-    save_cached_forecast(db, RED_SEA_KEY, older)
+    save_cached_forecast(db, RED_SEA_KEY, newer, NOW)
+    save_cached_forecast(db, RED_SEA_KEY, older, NOW)
 
     cached = load_cached_forecast(db, RED_SEA_KEY)
     assert cached is not None and cached.retrieved_at == NOW

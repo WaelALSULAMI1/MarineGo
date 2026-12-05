@@ -52,7 +52,7 @@ from app.booking_strategies import (
 )
 from app.eligibility import PUBLIC_LISTINGS, VISIBLE_TO_CUSTOMERS
 
-SAUDI_TIME =timezone(timedelta(hours=3), "AST")
+SAUDI_TIME = timezone(timedelta(hours=3), "AST")
 MIN_DAYS_AHEAD = 1
 BOOKING_WINDOW_DAYS = 60
 BIGINT_MAX = 9_223_372_036_854_775_807
