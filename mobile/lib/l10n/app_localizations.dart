@@ -2411,7 +2411,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookingNoPaymentNote.
   ///
   /// In en, this message translates to:
-  /// **'No payment is taken now. Your seats are held as a pending booking; passenger details and payment will be requested in a later step.'**
+  /// **'No payment is taken now. Your seats are held as a pending booking. After adding the passengers\' details you make a simulated payment (demo), which MarineGo holds until the trip is completed.'**
   String get bookingNoPaymentNote;
 
   /// No description provided for @bookingFailed.
@@ -2489,13 +2489,13 @@ abstract class AppLocalizations {
   /// No description provided for @bookingStatusPendingHint.
   ///
   /// In en, this message translates to:
-  /// **'Your seats are reserved. Passenger details and payment will be requested later; nothing has been charged.'**
+  /// **'Your seats are reserved. Add every passenger\'s details, then make the simulated payment to confirm. Nothing has been charged.'**
   String get bookingStatusPendingHint;
 
   /// No description provided for @bookingStatusConfirmedHint.
   ///
   /// In en, this message translates to:
-  /// **'Your booking is confirmed.'**
+  /// **'Your booking is confirmed and its simulated payment is held.'**
   String get bookingStatusConfirmedHint;
 
   /// No description provided for @bookingStatusCancelledHint.
@@ -2525,7 +2525,7 @@ abstract class AppLocalizations {
   /// No description provided for @confirmCancelBody.
   ///
   /// In en, this message translates to:
-  /// **'Your seats will be released for other customers. This cannot be undone.'**
+  /// **'Your seats will be released for other customers and a held simulated payment is refunded in full. This cannot be undone.'**
   String get confirmCancelBody;
 
   /// No description provided for @keepBooking.
@@ -2873,7 +2873,7 @@ abstract class AppLocalizations {
   /// No description provided for @manifestIntro.
   ///
   /// In en, this message translates to:
-  /// **'Upcoming departures and their passengers. Only you can see this list; cancelled bookings are not shown.'**
+  /// **'Upcoming departures, and earlier trips waiting for completion, with their passengers. Only you can see this list; cancelled bookings are not shown.'**
   String get manifestIntro;
 
   /// No description provided for @manifestEmptyTitle.
@@ -3961,6 +3961,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 waiting} other{{count} waiting}}'**
   String waitingCount(int count);
+
+  /// No description provided for @demoSimulation.
+  ///
+  /// In en, this message translates to:
+  /// **'DEMO · SIMULATION'**
+  String get demoSimulation;
+
+  /// No description provided for @paymentProtectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment protection'**
+  String get paymentProtectionTitle;
+
+  /// No description provided for @paymentAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount: {amount}'**
+  String paymentAmountLabel(String amount);
+
+  /// No description provided for @paymentStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting payment'**
+  String get paymentStatusPending;
+
+  /// No description provided for @paymentStatusHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Held by MarineGo'**
+  String get paymentStatusHeld;
+
+  /// No description provided for @paymentStatusReleased.
+  ///
+  /// In en, this message translates to:
+  /// **'Released to the owner'**
+  String get paymentStatusReleased;
+
+  /// No description provided for @paymentStatusRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded'**
+  String get paymentStatusRefunded;
+
+  /// No description provided for @paymentStatusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing charged'**
+  String get paymentStatusCancelled;
+
+  /// No description provided for @paymentPendingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulation: no money is charged. Once every passenger\'s details are added, pay to confirm your booking. The payment is then held by MarineGo, not passed to the boat owner.'**
+  String get paymentPendingHint;
+
+  /// No description provided for @paymentNeedsPassengers.
+  ///
+  /// In en, this message translates to:
+  /// **'Add every passenger\'s details before paying.'**
+  String get paymentNeedsPassengers;
+
+  /// No description provided for @paymentHeldHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your simulated payment is held by MarineGo. The boat owner does not receive it now: it is released only after the trip, once the owner and then you confirm it took place. If the trip is cancelled before departure, it is refunded to you in full.'**
+  String get paymentHeldHint;
+
+  /// No description provided for @paymentAfterTripHint.
+  ///
+  /// In en, this message translates to:
+  /// **'After the trip ends ({time}), you can confirm it took place or report a problem.'**
+  String paymentAfterTripHint(String time);
+
+  /// No description provided for @paymentAwaitingOwnerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the boat owner to confirm the trip. If it did not take place as booked, report a problem: the payment then stays held for review.'**
+  String get paymentAwaitingOwnerHint;
+
+  /// No description provided for @paymentOwnerConfirmedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The boat owner confirmed the trip took place. Confirm too to release the payment, or report a problem if it did not happen as booked.'**
+  String get paymentOwnerConfirmedHint;
+
+  /// No description provided for @paymentDisputedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You reported a problem with this trip. The simulated payment stays held for review: it is neither released nor refunded automatically.'**
+  String get paymentDisputedHint;
+
+  /// No description provided for @paymentReleasedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Released to the boat owner after both of you confirmed the trip (simulation).'**
+  String get paymentReleasedHint;
+
+  /// No description provided for @paymentRefundedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The booking was cancelled before departure, so the simulated payment was refunded to you in full.'**
+  String get paymentRefundedHint;
+
+  /// No description provided for @paymentCancelledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The booking was cancelled before payment, so nothing was held or refunded.'**
+  String get paymentCancelledHint;
+
+  /// No description provided for @payNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay now (simulation)'**
+  String get payNow;
+
+  /// No description provided for @payConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulated payment'**
+  String get payConfirmTitle;
+
+  /// No description provided for @payConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a demo: no card is used and no money is charged. {amount} will be marked as held by MarineGo until the trip is completed.'**
+  String payConfirmBody(String amount);
+
+  /// No description provided for @payConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the payment'**
+  String get payConfirm;
+
+  /// No description provided for @paymentHeldMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment held (simulation). Your booking is confirmed.'**
+  String get paymentHeldMessage;
+
+  /// No description provided for @confirmTripCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the trip took place'**
+  String get confirmTripCompleted;
+
+  /// No description provided for @confirmTripTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the trip took place?'**
+  String get confirmTripTitle;
+
+  /// No description provided for @confirmTripBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This releases the simulated payment to the boat owner. It cannot be undone.'**
+  String get confirmTripBody;
+
+  /// No description provided for @confirmAndRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm and release'**
+  String get confirmAndRelease;
+
+  /// No description provided for @paymentReleasedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Thank you. The simulated payment was released to the boat owner.'**
+  String get paymentReleasedMessage;
+
+  /// No description provided for @reportProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get reportProblem;
+
+  /// No description provided for @disputeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem with this trip'**
+  String get disputeTitle;
+
+  /// No description provided for @disputeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what went wrong. The payment stays held for review; it is not released or refunded automatically.'**
+  String get disputeHint;
+
+  /// No description provided for @disputeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened?'**
+  String get disputeLabel;
+
+  /// No description provided for @disputeSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Send report'**
+  String get disputeSubmit;
+
+  /// No description provided for @disputeSentMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Report sent. The payment stays held for review.'**
+  String get disputeSentMessage;
+
+  /// No description provided for @escrowActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The action could not be completed. Please try again.'**
+  String get escrowActionFailed;
+
+  /// No description provided for @escrowStateChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This booking changed in the meantime. Its current state is shown.'**
+  String get escrowStateChanged;
+
+  /// No description provided for @ownerEscrowNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulation: customers\' payments are held by MarineGo, not paid to you. After a trip ends, confirm it took place; the payment is released only when the customer confirms too. You cannot release it yourself. Cancelling a paid booking refunds the customer in full.'**
+  String get ownerEscrowNote;
+
+  /// No description provided for @ownerAwaitingCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'You confirmed the trip. The payment stays held until the customer confirms too.'**
+  String get ownerAwaitingCustomer;
+
+  /// No description provided for @ownerDisputed.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer disputed this trip. The payment stays held for review.'**
+  String get ownerDisputed;
+
+  /// No description provided for @ownerConfirmTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm trip completed'**
+  String get ownerConfirmTrip;
+
+  /// No description provided for @ownerConfirmTripTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm this trip took place?'**
+  String get ownerConfirmTripTitle;
+
+  /// No description provided for @ownerConfirmTripBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer is then asked to confirm too. Only their confirmation releases the payment; you cannot release it yourself.'**
+  String get ownerConfirmTripBody;
+
+  /// No description provided for @ownerTripConfirmedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip confirmed. The payment stays held until the customer confirms.'**
+  String get ownerTripConfirmedMessage;
+
+  /// No description provided for @ownerCancelBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel booking'**
+  String get ownerCancelBooking;
+
+  /// No description provided for @ownerCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this customer\'s booking?'**
+  String get ownerCancelTitle;
+
+  /// No description provided for @ownerCancelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer is told your reason and their seats are released. A held payment is refunded to them in full. This cannot be undone.'**
+  String get ownerCancelHint;
+
+  /// No description provided for @ownerCancelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for the customer'**
+  String get ownerCancelLabel;
+
+  /// No description provided for @ownerBookingCancelledMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking cancelled. The customer was notified.'**
+  String get ownerBookingCancelledMessage;
 }
 
 class _AppLocalizationsDelegate

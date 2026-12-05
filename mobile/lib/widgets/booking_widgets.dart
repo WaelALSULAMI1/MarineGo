@@ -43,6 +43,74 @@ class BookingStatusPill extends StatelessWidget {
   }
 }
 
+(IconData, Color) paymentStatusStyle(PaymentStatus status) => switch (status) {
+      PaymentStatus.pending => (Icons.hourglass_top, AppColors.gold),
+      PaymentStatus.held => (Icons.lock_outline, AppColors.teal),
+      PaymentStatus.released => (Icons.task_alt, AppColors.success),
+      PaymentStatus.refunded => (Icons.undo, AppColors.navyLight),
+      PaymentStatus.cancelled => (Icons.block, AppColors.muted),
+    };
+
+class PaymentStatusPill extends StatelessWidget {
+  const PaymentStatusPill({super.key, required this.status});
+
+  final PaymentStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = paymentStatusStyle(status);
+    return StatusPill(label: status.label(AppLocalizations.of(context)), icon: icon, color: color);
+  }
+}
+
+/// Marks every place a payment is shown: the escrow is a simulation and no real money is involved.
+class DemoBadge extends StatelessWidget {
+  const DemoBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StatusPill(
+      label: AppLocalizations.of(context).demoSimulation,
+      icon: Icons.science_outlined,
+      color: AppColors.error,
+    );
+  }
+}
+
+/// Asks before an action that cannot be undone. Returns true only when the person confirms.
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String body,
+  required String confirmLabel,
+  required String keepLabel,
+  required IconData icon,
+  Color color = AppColors.teal,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: Icon(icon, color: color, size: 32),
+      title: Text(title, textAlign: TextAlign.center),
+      content: Text(body, textAlign: TextAlign.center),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+          child: Text(keepLabel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: FilledButton.styleFrom(backgroundColor: color, minimumSize: const Size(120, 48)),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
+
 /// Minus, count and plus with 48 px buttons. The count is read out together with its label.
 class SeatStepper extends StatelessWidget {
   const SeatStepper({

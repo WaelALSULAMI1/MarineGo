@@ -1,6 +1,6 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql), the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql), the marina registry by [migrations/0009_marina_registry.sql](migrations/0009_marina_registry.sql) owner verification with direct publishing by [migrations/0010_owner_verification.sql](migrations/0010_owner_verification.sql) and the single listing text with amenities by [migrations/0011_listing_text_and_amenities.sql](migrations/0011_listing_text_and_amenities.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql), the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql), the marina registry by [migrations/0009_marina_registry.sql](migrations/0009_marina_registry.sql) owner verification with direct publishing by [migrations/0010_owner_verification.sql](migrations/0010_owner_verification.sql) the single listing text with amenities by [migrations/0011_listing_text_and_amenities.sql](migrations/0011_listing_text_and_amenities.sql) and the simulated payment protection by [migrations/0012_payment_escrow.sql](migrations/0012_payment_escrow.sql).
 
 ## Listing details (migration 0002)
 
@@ -142,6 +142,24 @@ Owners write each listing text once, in Arabic, English or both, and customers s
 
 **Existing data.** The migration copies every non-empty `title_en` or `description_en` into `listing_text_archive` before dropping the two columns; `title` and `description` are unchanged. Existing listings start with no amenities. Bookings are not changed.
 
+## Simulated payment protection (migration 0012, Issue #11)
+
+Prototype only: `payment_protections` holds simulated states and stores no card, bank account or payment-gateway data. Each booking made through the API gets one row when it is created. The lifecycle is `pending → held → released`, `pending → cancelled` (cancelled before payment: nothing held, nothing refunded) and `held → refunded` (cancelled before departure: refunded in full). The rules and endpoints are described in [backend/README.md](../backend/README.md#simulated-payment-protection-issue-11).
+
+| Table / column | Purpose |
+|---|---|
+| `payment_protections.payment_status` | Adds `cancelled`. A released payment keeps `held` with `release_status = 'released'`, as before. |
+| `payment_protections.trip_ends_at` | The booked trip's scheduled end, fixed when the booking is made, so a later schedule edit cannot bring completion forward. `NULL` only for demo rows of listings without a schedule, which can then never be completed. |
+| `payment_protections.owner_confirmed_at`, `customer_confirmed_at` | When the boat owner, then the customer, confirmed after the trip that it took place. |
+| `payment_protections.disputed_at`, `dispute_reason` | The customer's report that the trip did not take place as booked (3–500 characters). The payment then stays held for review. |
+| `payment_protections_release_requires_both_confirmations` | `released` only with both confirmations and no dispute. |
+| `payment_protections_confirmations_only_while_held` | Confirmations and disputes only on a `held` payment. |
+| `payment_protections_customer_confirms_after_owner`, `payment_protections_confirm_or_dispute`, `payment_protections_dispute_has_reason` | The customer confirms only after the owner, cannot both confirm and dispute, and a dispute always has its reason. |
+| `payment_protections_enforce_transitions` (trigger) | Refuses any other change: the booking, amount and trip end never change; a released payment is final; the status moves only `pending → held/cancelled` or `held → refunded`; a recorded confirmation or dispute never changes. |
+| `notifications.notification_type` | Adds `booking_cancelled`, sent to the customer, with the reason, when the boat owner cancels their booking. |
+
+**Existing data.** Bookings made through the API before this migration get a `pending` payment, or a `cancelled` one if already cancelled, with the trip end from the listing's current schedule. A demo payment that was already released counts as confirmed by both sides at its creation time. Other existing payments, and all bookings, are unchanged.
+
 ## Accounts and roles (Issue #5)
 
 No migration was needed. Each Firebase account maps to one `users` row through the unique `firebase_uid`; the email comes from the verified Firebase token. `users.role` decides access. A boat owner also has a `boat_owners` row (business name), and an administrator an `administrators` row; the composite foreign keys keep these consistent with `users.role`. No passwords are stored.
@@ -173,7 +191,7 @@ All primary keys are `bigint` identity columns. Every foreign key column is inde
 - `shared`: the customer reserves `seat_count` seats on a departure that other customers can also book.
 - `full_charter`: the customer reserves the whole boat for a departure. No other booking can exist for that departure.
 
-**Booking statuses**: `pending` → `confirmed` → `completed`, or `cancelled` from `pending` or `confirmed`. Every status except `cancelled` holds seats. Since Issue #8 the booking API creates bookings as `pending` (seats reserved, not paid, not confirmed); passenger details (Issue #9) and simulated payment (Issue #11) will confirm them.
+**Booking statuses**: `pending` → `confirmed` → `completed`, or `cancelled` from `pending` or `confirmed`. Every status except `cancelled` holds seats. Since Issue #8 the booking API creates bookings as `pending` (seats reserved, not paid, not confirmed). Since Issue #11 a booking becomes `confirmed` only together with its simulated payment becoming `held` (which needs a passenger for every seat), and `completed` only together with its release.
 
 **Since migration 0006**: `unit_price` and `total_price` record the price calculated by the server when the booking was made (per seat for `shared`, for the whole boat for `full_charter`); it is not a payment. `request_id` is a client-generated UUID, unique per user, so a retried request returns the first booking. `cancelled_at` records when the customer cancelled. Rows created before 0006 keep `NULL` in all four.
 
@@ -197,6 +215,7 @@ All primary keys are `bigint` identity columns. Every foreign key column is inde
 | Role tables match the user's role | Composite foreign key `(user_id, role)` |
 | Approved or rejected documents record the reviewing admin and time | `documents_review_recorded` check |
 | Mock payment can only be released while held; one per booking | Check constraint, unique `booking_id` |
+| Release needs both completion confirmations and no dispute; no forbidden payment transition (migration 0012) | Check constraints, `payment_protections_enforce_transitions` trigger |
 
 Violations raise SQLSTATE `23514` (`check_violation`) with a descriptive message, so the API layer can map them to a `409`/`422` response.
 
@@ -204,10 +223,11 @@ Violations raise SQLSTATE `23514` (`check_violation`) with a descriptive message
 
 - Departure must be in the bookable window and match the listing's daily schedule (see `backend/app/bookings.py`), and booking-status transitions must follow the order above.
 - Who may submit passenger details (since Issue #9: only the customer who made the booking, for shared seats and charter groups alike) and that they can change only while the booking is `pending` or `confirmed` and has not departed.
-- A booking may only be confirmed once passenger details exist for every seat (to be applied when Issue #11 confirms bookings).
+- A booking is confirmed only by the simulated payment, and only once passenger details exist for every seat; afterwards its list must stay complete (Issue #11).
 - Lowering a listing's `capacity`, or a booking's `seat_count`, below what is already booked or submitted.
-- Mock payment release only after the boat owner confirms trip completion.
-- Cancellation and refund policy.
+- Mock payment release only after the trip's scheduled end, when the boat owner and then the customer confirm it (the database also requires both confirmations).
+- Cancellation and refund policy: before departure only; a held payment is refunded in full, an unpaid one is cancelled.
+- That the booking and its payment change together (`confirmed` with `held`, `completed` with `released`, `cancelled` with `refunded` or `cancelled`).
 
 ## Deviations from the CPIT498 ERD
 

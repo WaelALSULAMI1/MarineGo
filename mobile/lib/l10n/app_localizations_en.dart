@@ -1393,7 +1393,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookingNoPaymentNote =>
-      'No payment is taken now. Your seats are held as a pending booking; passenger details and payment will be requested in a later step.';
+      'No payment is taken now. Your seats are held as a pending booking. After adding the passengers\' details you make a simulated payment (demo), which MarineGo holds until the trip is completed.';
 
   @override
   String get bookingFailed => 'Could not complete the booking.';
@@ -1438,10 +1438,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookingStatusPendingHint =>
-      'Your seats are reserved. Passenger details and payment will be requested later; nothing has been charged.';
+      'Your seats are reserved. Add every passenger\'s details, then make the simulated payment to confirm. Nothing has been charged.';
 
   @override
-  String get bookingStatusConfirmedHint => 'Your booking is confirmed.';
+  String get bookingStatusConfirmedHint =>
+      'Your booking is confirmed and its simulated payment is held.';
 
   @override
   String get bookingStatusCancelledHint =>
@@ -1458,7 +1459,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get confirmCancelBody =>
-      'Your seats will be released for other customers. This cannot be undone.';
+      'Your seats will be released for other customers and a held simulated payment is refunded in full. This cannot be undone.';
 
   @override
   String get keepBooking => 'Keep booking';
@@ -1684,7 +1685,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manifestIntro =>
-      'Upcoming departures and their passengers. Only you can see this list; cancelled bookings are not shown.';
+      'Upcoming departures, and earlier trips waiting for completion, with their passengers. Only you can see this list; cancelled bookings are not shown.';
 
   @override
   String get manifestEmptyTitle => 'No upcoming bookings yet';
@@ -2326,4 +2327,177 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get demoSimulation => 'DEMO · SIMULATION';
+
+  @override
+  String get paymentProtectionTitle => 'Payment protection';
+
+  @override
+  String paymentAmountLabel(String amount) {
+    return 'Amount: $amount';
+  }
+
+  @override
+  String get paymentStatusPending => 'Awaiting payment';
+
+  @override
+  String get paymentStatusHeld => 'Held by MarineGo';
+
+  @override
+  String get paymentStatusReleased => 'Released to the owner';
+
+  @override
+  String get paymentStatusRefunded => 'Refunded';
+
+  @override
+  String get paymentStatusCancelled => 'Nothing charged';
+
+  @override
+  String get paymentPendingHint =>
+      'Simulation: no money is charged. Once every passenger\'s details are added, pay to confirm your booking. The payment is then held by MarineGo, not passed to the boat owner.';
+
+  @override
+  String get paymentNeedsPassengers =>
+      'Add every passenger\'s details before paying.';
+
+  @override
+  String get paymentHeldHint =>
+      'Your simulated payment is held by MarineGo. The boat owner does not receive it now: it is released only after the trip, once the owner and then you confirm it took place. If the trip is cancelled before departure, it is refunded to you in full.';
+
+  @override
+  String paymentAfterTripHint(String time) {
+    return 'After the trip ends ($time), you can confirm it took place or report a problem.';
+  }
+
+  @override
+  String get paymentAwaitingOwnerHint =>
+      'Waiting for the boat owner to confirm the trip. If it did not take place as booked, report a problem: the payment then stays held for review.';
+
+  @override
+  String get paymentOwnerConfirmedHint =>
+      'The boat owner confirmed the trip took place. Confirm too to release the payment, or report a problem if it did not happen as booked.';
+
+  @override
+  String get paymentDisputedHint =>
+      'You reported a problem with this trip. The simulated payment stays held for review: it is neither released nor refunded automatically.';
+
+  @override
+  String get paymentReleasedHint =>
+      'Released to the boat owner after both of you confirmed the trip (simulation).';
+
+  @override
+  String get paymentRefundedHint =>
+      'The booking was cancelled before departure, so the simulated payment was refunded to you in full.';
+
+  @override
+  String get paymentCancelledHint =>
+      'The booking was cancelled before payment, so nothing was held or refunded.';
+
+  @override
+  String get payNow => 'Pay now (simulation)';
+
+  @override
+  String get payConfirmTitle => 'Simulated payment';
+
+  @override
+  String payConfirmBody(String amount) {
+    return 'This is a demo: no card is used and no money is charged. $amount will be marked as held by MarineGo until the trip is completed.';
+  }
+
+  @override
+  String get payConfirm => 'Hold the payment';
+
+  @override
+  String get paymentHeldMessage =>
+      'Payment held (simulation). Your booking is confirmed.';
+
+  @override
+  String get confirmTripCompleted => 'Confirm the trip took place';
+
+  @override
+  String get confirmTripTitle => 'Confirm the trip took place?';
+
+  @override
+  String get confirmTripBody =>
+      'This releases the simulated payment to the boat owner. It cannot be undone.';
+
+  @override
+  String get confirmAndRelease => 'Confirm and release';
+
+  @override
+  String get paymentReleasedMessage =>
+      'Thank you. The simulated payment was released to the boat owner.';
+
+  @override
+  String get reportProblem => 'Report a problem';
+
+  @override
+  String get disputeTitle => 'Report a problem with this trip';
+
+  @override
+  String get disputeHint =>
+      'Tell us what went wrong. The payment stays held for review; it is not released or refunded automatically.';
+
+  @override
+  String get disputeLabel => 'What happened?';
+
+  @override
+  String get disputeSubmit => 'Send report';
+
+  @override
+  String get disputeSentMessage =>
+      'Report sent. The payment stays held for review.';
+
+  @override
+  String get escrowActionFailed =>
+      'The action could not be completed. Please try again.';
+
+  @override
+  String get escrowStateChanged =>
+      'This booking changed in the meantime. Its current state is shown.';
+
+  @override
+  String get ownerEscrowNote =>
+      'Simulation: customers\' payments are held by MarineGo, not paid to you. After a trip ends, confirm it took place; the payment is released only when the customer confirms too. You cannot release it yourself. Cancelling a paid booking refunds the customer in full.';
+
+  @override
+  String get ownerAwaitingCustomer =>
+      'You confirmed the trip. The payment stays held until the customer confirms too.';
+
+  @override
+  String get ownerDisputed =>
+      'The customer disputed this trip. The payment stays held for review.';
+
+  @override
+  String get ownerConfirmTrip => 'Confirm trip completed';
+
+  @override
+  String get ownerConfirmTripTitle => 'Confirm this trip took place?';
+
+  @override
+  String get ownerConfirmTripBody =>
+      'The customer is then asked to confirm too. Only their confirmation releases the payment; you cannot release it yourself.';
+
+  @override
+  String get ownerTripConfirmedMessage =>
+      'Trip confirmed. The payment stays held until the customer confirms.';
+
+  @override
+  String get ownerCancelBooking => 'Cancel booking';
+
+  @override
+  String get ownerCancelTitle => 'Cancel this customer\'s booking?';
+
+  @override
+  String get ownerCancelHint =>
+      'The customer is told your reason and their seats are released. A held payment is refunded to them in full. This cannot be undone.';
+
+  @override
+  String get ownerCancelLabel => 'Reason for the customer';
+
+  @override
+  String get ownerBookingCancelledMessage =>
+      'Booking cancelled. The customer was notified.';
 }

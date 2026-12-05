@@ -20,7 +20,8 @@ Rules
   `seat_count` (seats for a shared trip, party size for a charter). The seat count, booking type and status are
   read from the database, never from the request.
 - Saving never changes seats, prices or the booking's status, so the Issue #8 capacity rules are untouched.
-- The list can change only while the booking is `pending` or `confirmed` and has not departed.
+- The list can change only while the booking is `pending` or `confirmed` and has not departed. A booking is paid
+  and confirmed only with a passenger for every seat (Issue #11), so a confirmed booking's list must stay complete.
 - A save replaces the whole list: entries with an `id` update that passenger, entries without one are added, and
   passengers left out are removed. An `id` from another booking is refused.
 
@@ -37,6 +38,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, time
+from decimal import Decimal
 from typing import Self
 
 import psycopg
@@ -45,7 +47,18 @@ from psycopg.rows import class_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.booking_strategies import BookingType
-from app.bookings import BIGINT_MAX, LOCK_TIMEOUT, PASSENGERS_EDITABLE, SAUDI_TIME, BookingStatus, utc_now
+from app.bookings import (
+    BIGINT_MAX,
+    CANCELLABLE,
+    ESCROW_COLUMNS,
+    LOCK_TIMEOUT,
+    PASSENGERS_EDITABLE,
+    SAUDI_TIME,
+    BookingStatus,
+    escrow_of,
+    utc_now,
+)
+from app.escrow import OwnerPayment, owner_confirm_refusal
 from app.users import NAME_MAX_LENGTH, NAME_MIN_LENGTH, clean_name
 
 DEMO_ID_PREFIX = "DEMO"
@@ -69,6 +82,10 @@ class PassengersLocked(Exception):
 
 class OutdatedList(Exception):
     """409: the list was saved elsewhere after the client loaded it."""
+
+
+class PassengersRequired(Exception):
+    """409: a paid (confirmed) booking must keep a passenger for every seat (Issue #11)."""
 
 
 class TooManyPassengers(Exception):
@@ -193,6 +210,12 @@ class ManifestBooking(BaseModel):
     submitted: int
     complete: bool
     passengers: list[ManifestPassenger]
+    payment: OwnerPayment | None = Field(
+        description="The simulated payment protection (Issue #11). The owner cannot release it: it is released "
+        "only when the booking holder also confirms the trip, after the owner."
+    )
+    can_confirm_completion: bool
+    can_cancel: bool
 
 
 class ManifestDeparture(BaseModel):
@@ -204,7 +227,8 @@ class ManifestDeparture(BaseModel):
 
 
 class PassengerManifest(BaseModel):
-    """Upcoming departures of one of the owner's listings with their passengers. Cancelled bookings are left out."""
+    """Departures of one of the owner's listings with their passengers: upcoming ones, and earlier ones whose paid
+    bookings still wait for completion. Cancelled bookings are left out."""
 
     listing_id: int
     title: str
@@ -294,6 +318,8 @@ def save_passengers(
                 raise OutdatedList
             if len(update.passengers) > booking.seat_count:
                 raise TooManyPassengers(booking.seat_count)
+            if booking.status == "confirmed" and len(update.passengers) < booking.seat_count:
+                raise PassengersRequired
             existing = {
                 row[0]
                 for row in connection.execute(
@@ -358,10 +384,19 @@ class _ManifestRow:
     status: BookingStatus
     departure_at: datetime
     seat_count: int
+    payment_status: str | None
+    release_status: str | None
+    amount: Decimal | None
+    trip_ends_at: datetime | None
+    owner_confirmed_at: datetime | None
+    customer_confirmed_at: datetime | None
+    disputed_at: datetime | None
+    dispute_reason: str | None
 
 
 def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int) -> PassengerManifest:
-    """Departures from today (Saudi date) onwards. Names only and the last ID characters; no customer accounts."""
+    """Departures from today (Saudi date) onwards, and earlier confirmed bookings waiting for completion. Names
+    only and the last ID characters; no customer accounts."""
     listing = connection.execute(
         "SELECT listing_id, title FROM trip_listings WHERE listing_id = %s AND owner_id = %s",
         (listing_id, owner_id),
@@ -371,11 +406,13 @@ def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int)
     today = datetime.combine(utc_now().astimezone(SAUDI_TIME).date(), time(0), SAUDI_TIME)
     with connection.cursor(row_factory=class_row(_ManifestRow)) as cursor:
         rows = cursor.execute(
-            """
-            SELECT booking_id, booking_type, status, departure_at, seat_count
-            FROM bookings
-            WHERE listing_id = %s AND status <> 'cancelled' AND departure_at >= %s
-            ORDER BY departure_at, booking_id
+            f"""
+            SELECT b.booking_id, b.booking_type, b.status, b.departure_at, b.seat_count, {ESCROW_COLUMNS}
+            FROM bookings b LEFT JOIN payment_protections p ON p.booking_id = b.booking_id
+            WHERE b.listing_id = %s AND (
+                (b.status <> 'cancelled' AND b.departure_at >= %s) OR b.status = 'confirmed'
+            )
+            ORDER BY b.departure_at, b.booking_id
             """,
             (listing_id, today),
         ).fetchall()
@@ -389,9 +426,11 @@ def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int)
     ):
         names[booking_id].append(ManifestPassenger(full_name=full_name, id_number_last4=last4))
 
+    now = utc_now()
     departures: dict[datetime, list[ManifestBooking]] = defaultdict(list)
     for row in rows:
         passengers = names[row.booking_id]
+        escrow = escrow_of(row)
         departures[row.departure_at].append(
             ManifestBooking(
                 booking_id=row.booking_id,
@@ -401,6 +440,11 @@ def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int)
                 submitted=len(passengers),
                 complete=len(passengers) >= row.seat_count,
                 passengers=passengers,
+                payment=None if escrow is None else escrow.owner_view(),
+                can_confirm_completion=owner_confirm_refusal(escrow, row.status, now) is None
+                and escrow is not None
+                and escrow.owner_confirmed_at is None,
+                can_cancel=row.status in CANCELLABLE and row.departure_at > now,
             )
         )
     return PassengerManifest(
