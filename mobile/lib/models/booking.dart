@@ -171,15 +171,14 @@ enum PaymentStatus {
       };
 }
 
-/// A booking's simulated payment protection. The customer's view has the amount and every confirmation; the
-/// boat owner's view (in the passenger list) has only the state, their own confirmation and whether it is disputed.
+/// A booking's simulated payment protection. The customer's view also has the amount; the boat owner's view (in
+/// the passenger list) has only the state, the trip's end, their own confirmation and whether it is disputed.
 class SimulatedPayment {
   SimulatedPayment.fromJson(Map<String, dynamic> json)
       : status = PaymentStatus.fromApi(json['status'] as String),
         amountSar = json['amount_sar'] == null ? null : num.parse(json['amount_sar'] as String),
         tripEndsAt = json['trip_ends_at'] == null ? null : DateTime.parse(json['trip_ends_at'] as String),
         ownerConfirmed = json['owner_confirmed_at'] != null,
-        customerConfirmed = json['customer_confirmed_at'] != null,
         disputed = json['disputed'] as bool? ?? json['disputed_at'] != null;
 
   final PaymentStatus status;
@@ -188,7 +187,6 @@ class SimulatedPayment {
   /// Completion can be confirmed from this time on.
   final DateTime? tripEndsAt;
   final bool ownerConfirmed;
-  final bool customerConfirmed;
   final bool disputed;
 }
 

@@ -38,7 +38,6 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, time
-from decimal import Decimal
 from typing import Self
 
 import psycopg
@@ -51,6 +50,7 @@ from app.bookings import (
     BIGINT_MAX,
     CANCELLABLE,
     ESCROW_COLUMNS,
+    EscrowColumns,
     LOCK_TIMEOUT,
     PASSENGERS_EDITABLE,
     SAUDI_TIME,
@@ -378,20 +378,12 @@ def save_passengers(
 
 
 @dataclass
-class _ManifestRow:
+class _ManifestRow(EscrowColumns):
     booking_id: int
     booking_type: BookingType
     status: BookingStatus
     departure_at: datetime
     seat_count: int
-    payment_status: str | None
-    release_status: str | None
-    amount: Decimal | None
-    trip_ends_at: datetime | None
-    owner_confirmed_at: datetime | None
-    customer_confirmed_at: datetime | None
-    disputed_at: datetime | None
-    dispute_reason: str | None
 
 
 def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int) -> PassengerManifest:
@@ -441,8 +433,8 @@ def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int)
                 complete=len(passengers) >= row.seat_count,
                 passengers=passengers,
                 payment=None if escrow is None else escrow.owner_view(),
+                # No refusal means there is a held payment; the owner confirms it only once.
                 can_confirm_completion=owner_confirm_refusal(escrow, row.status, now) is None
-                and escrow is not None
                 and escrow.owner_confirmed_at is None,
                 can_cancel=row.status in CANCELLABLE and row.departure_at > now,
             )
