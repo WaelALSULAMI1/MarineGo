@@ -133,6 +133,22 @@ class ApiClient {
     return _parse('/bookings/$id/cancel', _bookingFromJson, idToken: idToken, method: 'POST');
   }
 
+  /// Simulated payment: holds the payment and confirms the booking. No money is charged.
+  Future<Booking> payBooking(String idToken, int id) {
+    return _parse('/bookings/$id/pay', _bookingFromJson, idToken: idToken, method: 'POST');
+  }
+
+  /// The customer confirms the trip took place, after the boat owner did; this releases the simulated payment.
+  Future<Booking> confirmTripCompletion(String idToken, int id) {
+    return _parse('/bookings/$id/confirm-completion', _bookingFromJson, idToken: idToken, method: 'POST');
+  }
+
+  /// The customer reports that the trip did not take place as booked; the simulated payment stays held.
+  Future<Booking> disputeTrip(String idToken, int id, String reason) {
+    return _parse('/bookings/$id/dispute', _bookingFromJson,
+        idToken: idToken, method: 'POST', body: {'reason': reason});
+  }
+
   Future<BookingPassengers> fetchPassengers(String idToken, int bookingId) {
     return _parse('/bookings/$bookingId/passengers', _passengersFromJson, idToken: idToken);
   }
@@ -212,8 +228,22 @@ class ApiClient {
   }
 
   /// The read-only passenger list of an owner's listing: upcoming departures and their bookings.
+  /// The owner confirms a paid booking's trip took place. It never releases the payment. Returns the updated list.
+  Future<PassengerManifest> confirmTripAsOwner(String idToken, int bookingId) {
+    return _parse('/owner/bookings/$bookingId/confirm-completion', _manifestFromJson,
+        idToken: idToken, method: 'POST');
+  }
+
+  /// The owner cancels a booking before departure; the customer is told [reason] and a held payment is refunded.
+  Future<PassengerManifest> cancelBookingAsOwner(String idToken, int bookingId, String reason) {
+    return _parse('/owner/bookings/$bookingId/cancel', _manifestFromJson,
+        idToken: idToken, method: 'POST', body: {'reason': reason});
+  }
+
+  static PassengerManifest _manifestFromJson(Object? body) => PassengerManifest.fromJson(body as Map<String, dynamic>);
+
   Future<PassengerManifest> fetchManifest(String idToken, int listingId) {
-    return _parse('/owner/listings/$listingId/manifest', (body) => PassengerManifest.fromJson(body as Map<String, dynamic>),
+    return _parse('/owner/listings/$listingId/manifest', _manifestFromJson,
         idToken: idToken);
   }
 

@@ -274,7 +274,8 @@ def test_single_text_migration_archives_english_texts_without_merging(connect: C
             "SELECT listing_id, title, description, title_en, description_en FROM trip_listings ORDER BY 1"
         ).fetchall()
 
-        assert [m.version for m in apply_migrations(connection, migrations)] == ["0011"]
+        up_to_0011 = [migration for migration in migrations if migration.version <= "0011"]
+        assert [m.version for m in apply_migrations(connection, up_to_0011)] == ["0011"]
 
         after = connection.execute("SELECT listing_id, title, description, amenities FROM trip_listings ORDER BY 1")
         assert after.fetchall() == [(row[0], row[1], row[2], []) for row in before]

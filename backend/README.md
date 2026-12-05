@@ -128,7 +128,7 @@ Administrators verify owners, boats, captains and documents by hand in `app/admi
 - **Availability policy** (`app/bookings.py`): a listing's `start_time`/`end_time` is a daily schedule in Saudi time (UTC+03:00, no daylight saving). Every day from tomorrow (Saudi date) to 60 days ahead has one departure at `start_time`; a booking is for one of those departures. Bookable means visible as above, not showcase and with a `booking_type`; the booking checks it again after taking the listing lock.
 - **Strategy pattern** (`app/booking_strategies.py`): `SharedSeatBookingStrategy` and `FullCharterBookingStrategy` own the rules that differ: party size, price (seats × price, or the boat price) and whether a departure can take the booking given what is already reserved. The booking service picks the strategy from the listing's booking type and never branches on the type itself.
 - **Price and status** are set by the server. The request model forbids extra fields, so a client cannot send a price, status, user or payment state (`422`). The unit and total price are stored on the booking.
-- **Lifecycle and payment**: a new booking is `pending`. It holds its seats at once but is neither paid nor confirmed; no payment is taken or recorded. Simulated payment protection (Issue #11) will move it to `confirmed` once its passenger details (Issue #9) are complete; saving passenger details never changes the status. Customers can cancel `pending` and `confirmed` bookings until departure. Every status except `cancelled` holds seats.
+- **Lifecycle and payment**: a new booking is `pending`: it holds its seats at once and gets a `pending` simulated payment. Paying (Issue #11, below) confirms it once its passenger details (Issue #9) are complete; saving passenger details never changes the status. Customers can cancel `pending` and `confirmed` bookings until departure. Every status except `cancelled` holds seats.
 - **Repeated requests**: the app sends a `request_id` (UUID) per booking attempt and reuses it on retries. A request with a known `request_id` returns the first booking (`200`) instead of booking again; reusing it for a different booking returns `409`. The unique constraint `(user_id, request_id)` backs this up when copies arrive at the same moment.
 - **Concurrency**: booking and cancelling run in one READ COMMITTED transaction that first locks the listing row (`SELECT … FOR NO KEY UPDATE`, `lock_timeout` 5 s), then reads what is reserved and inserts. Bookings for one listing are therefore checked one at a time, and each sees every booking committed before it. Each transaction locks only the listing and then its own booking row, always in that order, so they cannot deadlock. The `bookings_enforce_capacity` trigger repeats the capacity, charter and booking-type checks inside the insert, so the database refuses an oversold departure even without this code. `tests/test_bookings.py` races 8 independent PostgreSQL connections, and 8 HTTP clients, against the same departure.
 - Owners and administrators get `403` on `/bookings`; another customer's booking is reported as `404`.
@@ -145,8 +145,28 @@ Administrators verify owners, boats, captains and documents by hand in `app/admi
 - **What is collected**: a full name (the profile name rules) and an ID number. The prototype accepts only fictional IDs, `DEMO` followed by 1–16 letters or digits (stored upper case without spaces), so a real national ID, iqama or passport number is refused. No documents, birth dates or addresses are collected. Error messages never repeat the submitted values, and nothing is logged.
 - **Rules**: the list may be partial and completed later, but never longer than the booking's `seat_count` (`422`); the seat count, type and status are read from the database. An `id` that is not a passenger of this booking, duplicate IDs and any extra field are `422`. The list can change only while the booking is `pending` or `confirmed` and has not departed (`409`); the customer can still read it afterwards. Saving never changes seats, price or status.
 - **Concurrency**: a save locks the booking row (`FOR NO KEY UPDATE`, the lock the passenger-limit trigger and a cancellation also take) and compares `expected_version` with `bookings.passengers_version`, then increases it. A save from an outdated copy returns `409` instead of overwriting another device's change, and a list cannot change while its booking is being cancelled. Every save is one transaction: a refused entry undoes the whole save.
-- **Owner manifest**: only for the owner's own listings (`404` otherwise). Departures from today (Saudi date) onward, cancelled bookings left out. Each booking shows its number, type, status, seats, how many passengers were added and their names with only the last 4 characters of the ID; never the customer's account, email or payment. Missing passengers are counted, not filled in.
+- **Owner manifest**: only for the owner's own listings (`404` otherwise). Departures from today (Saudi date) onward, plus earlier confirmed bookings still waiting for completion; cancelled bookings left out. Each booking shows its number, type, status, seats, how many passengers were added and their names with only the last 4 characters of the ID, and the state of its simulated payment (Issue #11) with the owner actions allowed now; never the customer's account, email or the amount paid. Missing passengers are counted, not filled in.
+- **A paid booking stays complete**: once a booking is confirmed (paid), a save that would leave fewer passengers than seats is refused (`409`).
 - **Administrators** have no passenger endpoints (`403`). Public `/trips` responses never include passengers.
+
+### Simulated payment protection (Issue #11)
+
+**Prototype only.** No money is charged, held or paid out, and no card, bank account or payment-provider data exists anywhere. The escrow states demonstrate the payment-protection flow of the CPIT498 design.
+
+| Route | Who | What |
+|---|---|---|
+| `POST /bookings/{id}/pay` | The booking's customer | `pending` → payment `held` and booking `confirmed`, together. Needs every passenger's details and an upcoming departure of a trip that can still be booked. Paying again returns the same booking |
+| `POST /owner/bookings/{id}/confirm-completion` | The listing's boat owner | After the trip's scheduled end, records that it took place. Never releases the payment. Returns the updated manifest |
+| `POST /bookings/{id}/confirm-completion` | The booking's customer | After the owner's confirmation: payment `released` and booking `completed`, together |
+| `POST /bookings/{id}/dispute` | The booking's customer | After the trip's scheduled end, `{"reason"}` (3–500 characters): the payment stays `held` for review and can no longer be released |
+| `POST /owner/bookings/{id}/cancel` | The listing's boat owner | Before departure, `{"reason"}` (3–200 characters): cancels the booking, refunds a held payment in full and notifies the customer (`notifications`, type `booking_cancelled`). Returns the updated manifest |
+| `POST /bookings/{id}/cancel` | The booking's customer | Before departure (Issue #8); now also refunds a held payment in full, or cancels an unpaid one with nothing to refund |
+
+- **States** (`app/escrow.py`, the single place for the rules): `pending → held → released`, `pending → cancelled`, `held → refunded`. Every booking response has `payment` (`simulated: true`, `status`, `amount_sar`, `trip_ends_at`, both confirmations, any dispute) and the flags `can_pay`, `can_confirm_completion` and `can_dispute`, computed by the same rules the actions apply. The owner's manifest shows the status, `trip_ends_at`, the owner's confirmation and `disputed`, but no amount and nothing about the customer.
+- **Release** needs the owner's confirmation, then the customer's, both after `trip_ends_at`, with no dispute. `trip_ends_at` is fixed when the booking is made, so editing the listing's schedule later cannot bring completion forward. There is no release endpoint, no automatic release and no expiry: if nobody confirms, or the trip is disputed, the payment stays held. Resolving a dispute (an administrator review) is not part of the prototype.
+- **Refunds**: only a cancellation before departure refunds, and always in full. After departure no ordinary cancellation exists (`409`), and a released payment can never be refunded.
+- **Errors**: a refused transition is `409` with the reason (for example "Add every passenger's details before paying"); another party's booking is `404`; the wrong role is `403`; request bodies accept only `reason` (`422` for anything else, such as a status).
+- **Concurrency**: every action locks the listing (paying and cancelling), then the booking row, then its payment row, in that order, and checks the state only after holding the locks. Paying and cancelling therefore run one after the other, as do a confirmation and a dispute, and repeated requests change nothing. The database enforces the same rules on its own (migration 0012): release needs both confirmations and no dispute, confirmations only on a held payment, and a trigger refuses every other transition, such as `released → refunded` or `refunded → released`. `tests/test_escrow.py` covers the rules, every endpoint, the database guards and races between independent connections.
 
 ### Trip weather (Issue #10)
 
@@ -240,7 +260,8 @@ backend/
 │   ├── eligibility.py # Verification states and the shared publishing and booking rule
 │   ├── admin_review.py # Verification requests, decisions, suspensions, moderation and history
 │   ├── booking_strategies.py # Shared-seat and full-charter booking rules (Strategy pattern)
-│   ├── bookings.py    # Availability policy, booking transactions, history and cancellation
+│   ├── bookings.py    # Availability policy, booking transactions, history, cancellation and escrow actions
+│   ├── escrow.py      # Simulated payment protection: states and transition rules (Issue #11)
 │   ├── passengers.py  # Passenger details of a booking and the owner's passenger manifest
 │   ├── document_storage.py # Private file storage and PDF/JPEG/PNG content checks
 │   ├── weather_provider.py # Provider-independent forecast models and the WeatherProvider interface
@@ -253,10 +274,10 @@ backend/
 │       ├── health.py  # Health endpoints
 │       ├── trips.py   # Trip search, details, filter options, availability and weather endpoints
 │       ├── me.py      # Signed-in user's profile
-│       ├── owner.py   # Boat owner summary, boats, captains and listing management endpoints
+│       ├── owner.py   # Boat owner summary, boats, captains, listings, and booking completion/cancellation
 │       ├── documents.py # Verification document upload, download and withdraw endpoints
 │       ├── admin.py   # Administrator summary, verification, suspension and moderation endpoints
-│       └── bookings.py # Customer booking and passenger detail endpoints
+│       └── bookings.py # Customer booking, passenger detail and simulated payment endpoints
 └── tests/
 ```
 

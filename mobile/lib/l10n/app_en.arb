@@ -595,7 +595,7 @@
   "confirmBookingTitle": "Review your booking",
   "confirmBookingButton": "Confirm booking",
   "bookingSubmitting": "Booking…",
-  "bookingNoPaymentNote": "No payment is taken now. Your seats are held as a pending booking; passenger details and payment will be requested in a later step.",
+  "bookingNoPaymentNote": "No payment is taken now. Your seats are held as a pending booking. After adding the passengers' details you make a simulated payment (demo), which MarineGo holds until the trip is completed.",
   "bookingFailed": "Could not complete the booking.",
   "bookingNetworkError": "We could not reach MarineGo. Try again: if the booking was already saved, you will not be booked twice.",
   "departureNoLongerAvailable": "This departure is no longer available",
@@ -613,13 +613,13 @@
   "bookingStatusConfirmed": "Confirmed",
   "bookingStatusCancelled": "Cancelled",
   "bookingStatusCompleted": "Completed",
-  "bookingStatusPendingHint": "Your seats are reserved. Passenger details and payment will be requested later; nothing has been charged.",
-  "bookingStatusConfirmedHint": "Your booking is confirmed.",
+  "bookingStatusPendingHint": "Your seats are reserved. Add every passenger's details, then make the simulated payment to confirm. Nothing has been charged.",
+  "bookingStatusConfirmedHint": "Your booking is confirmed and its simulated payment is held.",
   "bookingStatusCancelledHint": "This booking was cancelled and its seats were released.",
   "bookingStatusCompletedHint": "This trip has taken place.",
   "cancelBooking": "Cancel booking",
   "confirmCancelTitle": "Cancel this booking?",
-  "confirmCancelBody": "Your seats will be released for other customers. This cannot be undone.",
+  "confirmCancelBody": "Your seats will be released for other customers and a held simulated payment is refunded in full. This cannot be undone.",
   "keepBooking": "Keep booking",
   "bookingCancelledMessage": "Booking cancelled.",
   "cancelFailed": "Could not cancel the booking.",
@@ -723,7 +723,7 @@
   "passengerListTitle": "Passenger list",
   "viewPassengerList": "View passenger list",
   "passengerListHint": "See who is travelling on your upcoming departures.",
-  "manifestIntro": "Upcoming departures and their passengers. Only you can see this list; cancelled bookings are not shown.",
+  "manifestIntro": "Upcoming departures, and earlier trips waiting for completion, with their passengers. Only you can see this list; cancelled bookings are not shown.",
   "manifestEmptyTitle": "No upcoming bookings yet",
   "manifestEmptyBody": "Passengers will appear here once customers book this trip.",
   "manifestLoadFailed": "Couldn't load the passenger list",
@@ -1007,5 +1007,68 @@
     "placeholders": {
       "count": {"type": "int"}
     }
-  }
+  },
+  "demoSimulation": "DEMO · SIMULATION",
+  "paymentProtectionTitle": "Payment protection",
+  "paymentAmountLabel": "Amount: {amount}",
+  "@paymentAmountLabel": {
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
+  "paymentStatusPending": "Awaiting payment",
+  "paymentStatusHeld": "Held by MarineGo",
+  "paymentStatusReleased": "Released to the owner",
+  "paymentStatusRefunded": "Refunded",
+  "paymentStatusCancelled": "Nothing charged",
+  "paymentPendingHint": "Simulation: no money is charged. Once every passenger's details are added, pay to confirm your booking. The payment is then held by MarineGo, not passed to the boat owner.",
+  "paymentNeedsPassengers": "Add every passenger's details before paying.",
+  "paymentHeldHint": "Your simulated payment is held by MarineGo. The boat owner does not receive it now: it is released only after the trip, once the owner and then you confirm it took place. If the trip is cancelled before departure, it is refunded to you in full.",
+  "paymentAfterTripHint": "After the trip ends ({time}), you can confirm it took place or report a problem.",
+  "@paymentAfterTripHint": {
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "paymentAwaitingOwnerHint": "Waiting for the boat owner to confirm the trip. If it did not take place as booked, report a problem: the payment then stays held for review.",
+  "paymentOwnerConfirmedHint": "The boat owner confirmed the trip took place. Confirm too to release the payment, or report a problem if it did not happen as booked.",
+  "paymentDisputedHint": "You reported a problem with this trip. The simulated payment stays held for review: it is neither released nor refunded automatically.",
+  "paymentReleasedHint": "Released to the boat owner after both of you confirmed the trip (simulation).",
+  "paymentRefundedHint": "The booking was cancelled before departure, so the simulated payment was refunded to you in full.",
+  "paymentCancelledHint": "The booking was cancelled before payment, so nothing was held or refunded.",
+  "payNow": "Pay now (simulation)",
+  "payConfirmTitle": "Simulated payment",
+  "payConfirmBody": "This is a demo: no card is used and no money is charged. {amount} will be marked as held by MarineGo until the trip is completed.",
+  "@payConfirmBody": {
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
+  "payConfirm": "Hold the payment",
+  "paymentHeldMessage": "Payment held (simulation). Your booking is confirmed.",
+  "confirmTripCompleted": "Confirm the trip took place",
+  "confirmTripTitle": "Confirm the trip took place?",
+  "confirmTripBody": "This releases the simulated payment to the boat owner. It cannot be undone.",
+  "confirmAndRelease": "Confirm and release",
+  "paymentReleasedMessage": "Thank you. The simulated payment was released to the boat owner.",
+  "reportProblem": "Report a problem",
+  "disputeTitle": "Report a problem with this trip",
+  "disputeHint": "Tell us what went wrong. The payment stays held for review; it is not released or refunded automatically.",
+  "disputeLabel": "What happened?",
+  "disputeSubmit": "Send report",
+  "disputeSentMessage": "Report sent. The payment stays held for review.",
+  "escrowActionFailed": "The action could not be completed. Please try again.",
+  "escrowStateChanged": "This booking changed in the meantime. Its current state is shown.",
+  "ownerEscrowNote": "Simulation: customers' payments are held by MarineGo, not paid to you. After a trip ends, confirm it took place; the payment is released only when the customer confirms too. You cannot release it yourself. Cancelling a paid booking refunds the customer in full.",
+  "ownerAwaitingCustomer": "You confirmed the trip. The payment stays held until the customer confirms too.",
+  "ownerDisputed": "The customer disputed this trip. The payment stays held for review.",
+  "ownerConfirmTrip": "Confirm trip completed",
+  "ownerConfirmTripTitle": "Confirm this trip took place?",
+  "ownerConfirmTripBody": "The customer is then asked to confirm too. Only their confirmation releases the payment; you cannot release it yourself.",
+  "ownerTripConfirmedMessage": "Trip confirmed. The payment stays held until the customer confirms.",
+  "ownerCancelBooking": "Cancel booking",
+  "ownerCancelTitle": "Cancel this customer's booking?",
+  "ownerCancelHint": "The customer is told your reason and their seats are released. A held payment is refunded to them in full. This cannot be undone.",
+  "ownerCancelLabel": "Reason for the customer",
+  "ownerBookingCancelledMessage": "Booking cancelled. The customer was notified."
 }
