@@ -242,15 +242,29 @@ class OwnerCancellation(Reason):
     reason: str = Field(min_length=3, max_length=CANCELLATION_REASON_MAX_LENGTH)
 
 
-def escrow_of(row: object) -> Escrow | None:
-    """The `payment_protections` columns of a joined row, or None for a booking without a payment record."""
-    if getattr(row, "payment_status") is None:
+@dataclass
+class EscrowColumns:
+    """The `payment_protections` columns (ESCROW_COLUMNS) of a row joined with LEFT JOIN, so all may be null."""
+
+    payment_status: str | None
+    release_status: str | None
+    amount: Decimal | None
+    trip_ends_at: datetime | None
+    owner_confirmed_at: datetime | None
+    customer_confirmed_at: datetime | None
+    disputed_at: datetime | None
+    dispute_reason: str | None
+
+
+def escrow_of(row: EscrowColumns) -> Escrow | None:
+    """The row's payment, or None for a booking without a payment record."""
+    if row.payment_status is None:
         return None
     return Escrow(**{name: getattr(row, name) for name in ESCROW_FIELDS})
 
 
 @dataclass
-class _BookingRow:
+class _BookingRow(EscrowColumns):
     id: int
     trip_id: int
     trip_title: str
@@ -268,14 +282,6 @@ class _BookingRow:
     cancelled_at: datetime | None
     request_id: UUID | None
     passengers_submitted: int
-    payment_status: str | None
-    release_status: str | None
-    amount: Decimal | None
-    trip_ends_at: datetime | None
-    owner_confirmed_at: datetime | None
-    customer_confirmed_at: datetime | None
-    disputed_at: datetime | None
-    dispute_reason: str | None
 
     def to_booking(self, now: datetime) -> Booking:
         departure = self.departure_at.astimezone(SAUDI_TIME)

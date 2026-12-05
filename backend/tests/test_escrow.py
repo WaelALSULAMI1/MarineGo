@@ -692,7 +692,7 @@ def test_a_clock_difference_at_the_trip_end_is_a_refusal_not_a_server_error(
 # === Races between independent connections ======================================================
 
 
-def _ids(db: psycopg.Connection, booking_id: int) -> tuple[int, int]:
+def _ids(db: psycopg.Connection) -> tuple[int, int]:
     customer = user_id(db, CUSTOMER_UID)
     owner = db.execute(
         "SELECT owner_id FROM boat_owners WHERE user_id = %s", (user_id(db, OWNER_UID),)
@@ -705,7 +705,7 @@ def test_paying_and_cancelling_at_once_never_leaves_a_cancelled_booking_held(
 ) -> None:
     for _ in range(4):
         _, booking_id = booked(client, db)
-        customer, _ = _ids(db, booking_id)
+        customer, _ = _ids(db)
 
         result = race(connect, [
             lambda c, b=booking_id: bookings.pay_booking(c, customer, b).id,
@@ -722,7 +722,7 @@ def test_repeated_payments_in_parallel_hold_once(
     client: TestClient, db: psycopg.Connection, connect: ConnectionFactory
 ) -> None:
     _, booking_id = booked(client, db)
-    customer, _ = _ids(db, booking_id)
+    customer, _ = _ids(db)
 
     result = race(connect, [lambda c: bookings.pay_booking(c, customer, booking_id).id] * 6)
 
@@ -734,7 +734,7 @@ def test_owner_confirmation_and_dispute_at_once_never_release(
     owners: TestClient, db: psycopg.Connection, connect: ConnectionFactory
 ) -> None:
     _, booking_id = paid(owners, db)
-    customer, owner = _ids(db, booking_id)
+    customer, owner = _ids(db)
     end_trip(db, booking_id)
 
     result = race(connect, [
@@ -752,7 +752,7 @@ def test_parallel_customer_confirmations_release_once(
     owners: TestClient, db: psycopg.Connection, connect: ConnectionFactory
 ) -> None:
     _, booking_id = paid(owners, db)
-    customer, _ = _ids(db, booking_id)
+    customer, _ = _ids(db)
     end_trip(db, booking_id)
     owner_confirms(owners, booking_id)
 

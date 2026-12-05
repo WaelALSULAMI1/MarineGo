@@ -15,7 +15,8 @@ Lifecycle (stored in `payment_protections`, migration 0012):
   automatically, whether or not anyone responds.
 
 These functions only decide; `app.bookings` applies the changes in a transaction and the database checks them
-again (constraints and the `payment_protections_enforce_transitions` trigger).
+again (constraints, the `payment_protections_enforce_trip_end` trigger, which checks the trip's end with the
+database's clock, and the `payment_protections_enforce_transitions` trigger).
 """
 
 from dataclasses import dataclass
@@ -136,7 +137,9 @@ def pay_refusal(
     return None
 
 
-def _completion_refusal(escrow: Escrow | None, booking_status: str, now: datetime) -> Refusal | None:
+def owner_confirm_refusal(escrow: Escrow | None, booking_status: str, now: datetime) -> Refusal | None:
+    """What every completion step needs: a confirmed booking with a held payment, no dispute, and a trip that has
+    ended. The customer's confirmation and a dispute add their own condition to it."""
     if escrow is None:
         return "no_payment"
     if booking_status != "confirmed" or escrow.status != "held":
@@ -148,19 +151,15 @@ def _completion_refusal(escrow: Escrow | None, booking_status: str, now: datetim
     return None
 
 
-def owner_confirm_refusal(escrow: Escrow | None, booking_status: str, now: datetime) -> Refusal | None:
-    return _completion_refusal(escrow, booking_status, now)
-
-
 def customer_confirm_refusal(escrow: Escrow | None, booking_status: str, now: datetime) -> Refusal | None:
-    refusal = _completion_refusal(escrow, booking_status, now)
+    refusal = owner_confirm_refusal(escrow, booking_status, now)
     if refusal is None and escrow is not None and escrow.owner_confirmed_at is None:
         return "awaiting_owner"
     return refusal
 
 
 def dispute_refusal(escrow: Escrow | None, booking_status: str, now: datetime) -> Refusal | None:
-    refusal = _completion_refusal(escrow, booking_status, now)
+    refusal = owner_confirm_refusal(escrow, booking_status, now)
     if refusal is None and escrow is not None and escrow.customer_confirmed_at is not None:
         return "already_confirmed"
     return refusal
