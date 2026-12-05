@@ -136,6 +136,21 @@ def trip_end() -> datetime:
     return datetime.combine(first_day(), TRIP_END, SAUDI_TIME)
 
 
+def end_trip(db: psycopg.Connection, booking_id: int, ago: timedelta = timedelta(minutes=5)) -> None:
+    """Moves a booking into the real past, so its trip ended `ago` by the database's clock as well as the server's.
+
+    The trigger that keeps a payment's trip end fixed is switched off for this test-only change."""
+    shift = db.execute(
+        "SELECT trip_ends_at - (now() - %s) FROM payment_protections WHERE booking_id = %s", (ago, booking_id)
+    ).fetchone()[0]
+    db.execute("ALTER TABLE payment_protections DISABLE TRIGGER payment_protections_enforce_transitions")
+    db.execute(
+        "UPDATE payment_protections SET trip_ends_at = trip_ends_at - %s WHERE booking_id = %s", (shift, booking_id)
+    )
+    db.execute("ALTER TABLE payment_protections ENABLE TRIGGER payment_protections_enforce_transitions")
+    db.execute("UPDATE bookings SET departure_at = departure_at - %s WHERE booking_id = %s", (shift, booking_id))
+
+
 def payment(db: psycopg.Connection, booking_id: int) -> tuple:
     return db.execute(
         "SELECT b.status, p.payment_status, p.release_status, p.owner_confirmed_at IS NOT NULL, "
@@ -380,11 +395,11 @@ def test_a_schedule_edit_after_booking_does_not_bring_completion_forward(
 
 
 def test_only_the_trips_owner_confirms_and_that_never_releases_the_payment(
-    owners: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    owners: TestClient, db: psycopg.Connection
 ) -> None:
     client = owners
     trip, booking_id = paid(client, db)
-    clock(trip_end())
+    end_trip(db, booking_id)
 
     assert owner_confirms(client, booking_id, headers=OTHER_OWNER).status_code == 404
     assert owner_confirms(client, booking_id, headers=CUSTOMER).status_code == 403
@@ -399,10 +414,10 @@ def test_only_the_trips_owner_confirms_and_that_never_releases_the_payment(
 
 
 def test_the_customer_cannot_confirm_before_the_owner(
-    client: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    client: TestClient, db: psycopg.Connection
 ) -> None:
     _, booking_id = paid(client, db)
-    clock(trip_end())
+    end_trip(db, booking_id)
 
     response = customer_confirms(client, booking_id)
 
@@ -411,11 +426,11 @@ def test_the_customer_cannot_confirm_before_the_owner(
 
 
 def test_both_confirmations_release_the_payment_once(
-    owners: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    owners: TestClient, db: psycopg.Connection
 ) -> None:
     client = owners
     _, booking_id = paid(client, db)
-    clock(trip_end() + timedelta(hours=1))
+    end_trip(db, booking_id, timedelta(hours=1))
     owner_confirms(client, booking_id)
     assert client.get(f"/bookings/{booking_id}", headers=CUSTOMER).json()["can_confirm_completion"] is True
 
@@ -432,11 +447,11 @@ def test_both_confirmations_release_the_payment_once(
 
 
 def test_a_released_payment_cannot_be_refunded_or_disputed(
-    owners: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    owners: TestClient, db: psycopg.Connection
 ) -> None:
     client = owners
     _, booking_id = paid(client, db)
-    clock(trip_end())
+    end_trip(db, booking_id)
     owner_confirms(client, booking_id)
     customer_confirms(client, booking_id)
 
@@ -447,11 +462,11 @@ def test_a_released_payment_cannot_be_refunded_or_disputed(
 
 
 def test_a_dispute_keeps_the_payment_held(
-    owners: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    owners: TestClient, db: psycopg.Connection
 ) -> None:
     client = owners
     _, booking_id = paid(client, db)
-    clock(trip_end())
+    end_trip(db, booking_id)
     assert dispute(client, booking_id, reason="x").status_code == 422
     owner_confirms(client, booking_id)
 
@@ -471,10 +486,10 @@ def test_a_dispute_keeps_the_payment_held(
 
 
 def test_a_disputed_trip_cannot_be_confirmed_by_the_owner(
-    owners: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    owners: TestClient, db: psycopg.Connection
 ) -> None:
     _, booking_id = paid(owners, db)
-    clock(trip_end())
+    end_trip(db, booking_id)
     dispute(owners, booking_id)
 
     response = owner_confirms(owners, booking_id)
@@ -484,10 +499,10 @@ def test_a_disputed_trip_cannot_be_confirmed_by_the_owner(
 
 
 def test_nothing_is_released_when_nobody_responds(
-    owners: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    owners: TestClient, db: psycopg.Connection
 ) -> None:
     trip, booking_id = paid(owners, db)
-    clock(trip_end() + timedelta(days=90))
+    end_trip(db, booking_id, timedelta(days=90))
 
     manifest = owners.get(f"/owner/listings/{trip}/manifest", headers=OWNER).json()
 
@@ -497,10 +512,10 @@ def test_nothing_is_released_when_nobody_responds(
 
 
 def test_an_unpaid_booking_cannot_be_completed(
-    owners: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    owners: TestClient, db: psycopg.Connection
 ) -> None:
     _, booking_id = booked(owners, db)
-    clock(trip_end())
+    end_trip(db, booking_id)
 
     assert owner_confirms(owners, booking_id).status_code == 409
     assert customer_confirms(owners, booking_id).status_code == 409
@@ -511,9 +526,9 @@ def test_an_unpaid_booking_cannot_be_completed(
 
 
 @pytest.fixture
-def released(owners: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]) -> int:
+def released(owners: TestClient, db: psycopg.Connection) -> int:
     _, booking_id = paid(owners, db)
-    clock(trip_end())
+    end_trip(db, booking_id)
     owner_confirms(owners, booking_id)
     customer_confirms(owners, booking_id)
     return booking_id
@@ -554,6 +569,124 @@ def test_the_database_refuses_skipping_the_held_state(client: TestClient, db: ps
     for change in ("payment_status = 'refunded'", "owner_confirmed_at = now()"):
         with pytest.raises(CheckViolation):
             db.execute(f"UPDATE payment_protections SET {change} WHERE booking_id = %s", (booking_id,))
+
+
+# === The database itself refuses completion before the trip's end (no API involved) ==================
+
+
+def test_the_database_refuses_an_owner_confirmation_before_the_trip_ends(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    _, booking_id = paid(client, db)
+
+    for value in ("now()", "trip_ends_at", "trip_ends_at + interval '1 hour'"):
+        with pytest.raises(CheckViolation):
+            db.execute(
+                f"UPDATE payment_protections SET owner_confirmed_at = {value} WHERE booking_id = %s", (booking_id,)
+            )
+    assert payment(db, booking_id) == ("confirmed", "held", "not_released", False, False, False)
+
+
+def test_the_database_refuses_a_customer_confirmation_before_the_trip_ends(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    _, booking_id = paid(client, db)
+
+    for change in (
+        "customer_confirmed_at = trip_ends_at",
+        "owner_confirmed_at = trip_ends_at, customer_confirmed_at = trip_ends_at",
+    ):
+        with pytest.raises(CheckViolation):
+            db.execute(f"UPDATE payment_protections SET {change} WHERE booking_id = %s", (booking_id,))
+    assert payment(db, booking_id) == ("confirmed", "held", "not_released", False, False, False)
+
+
+@pytest.mark.parametrize("confirmed_at", ["now()", "trip_ends_at", "trip_ends_at + interval '1 day'"])
+def test_the_database_refuses_confirming_and_releasing_at_once_before_the_trip_ends(
+    client: TestClient, db: psycopg.Connection, confirmed_at: str
+) -> None:
+    _, booking_id = paid(client, db)
+
+    with pytest.raises(CheckViolation):
+        db.execute(
+            f"UPDATE payment_protections SET payment_status = 'held', owner_confirmed_at = {confirmed_at}, "
+            f"customer_confirmed_at = {confirmed_at}, release_status = 'released' WHERE booking_id = %s",
+            (booking_id,),
+        )
+    assert payment(db, booking_id) == ("confirmed", "held", "not_released", False, False, False)
+
+
+def test_the_database_refuses_a_released_payment_inserted_before_its_trip_ends(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    trip = owned_listing(db)
+    booking_id = book(client, trip)
+    db.execute("DELETE FROM payment_protections WHERE booking_id = %s", (booking_id,))
+
+    for trip_ends in ("now() + interval '1 day'", "NULL"):
+        with pytest.raises(CheckViolation):
+            db.execute(
+                "INSERT INTO payment_protections (booking_id, amount, payment_status, release_status, trip_ends_at, "
+                f"owner_confirmed_at, customer_confirmed_at) VALUES (%s, 300, 'held', 'released', {trip_ends}, now(), "
+                "now())",
+                (booking_id,),
+            )
+
+
+def test_the_database_refuses_confirmations_dated_in_the_future(client: TestClient, db: psycopg.Connection) -> None:
+    _, booking_id = paid(client, db)
+    end_trip(db, booking_id)
+
+    with pytest.raises(CheckViolation):
+        db.execute(
+            "UPDATE payment_protections SET owner_confirmed_at = now() + interval '1 day' WHERE booking_id = %s",
+            (booking_id,),
+        )
+    db.execute("UPDATE payment_protections SET owner_confirmed_at = now() WHERE booking_id = %s", (booking_id,))
+    with pytest.raises(CheckViolation):
+        db.execute(
+            "UPDATE payment_protections SET customer_confirmed_at = clock_timestamp() + interval '1 hour', "
+            "release_status = 'released' WHERE booking_id = %s",
+            (booking_id,),
+        )
+    assert payment(db, booking_id) == ("confirmed", "held", "not_released", True, False, False)
+
+
+@pytest.mark.parametrize("in_one_statement", [False, True])
+def test_the_database_allows_release_after_the_trip_ends(
+    client: TestClient, db: psycopg.Connection, in_one_statement: bool
+) -> None:
+    _, booking_id = paid(client, db)
+    end_trip(db, booking_id)
+
+    if in_one_statement:
+        db.execute(
+            "UPDATE payment_protections SET owner_confirmed_at = now(), customer_confirmed_at = now(), "
+            "release_status = 'released' WHERE booking_id = %s",
+            (booking_id,),
+        )
+    else:
+        db.execute("UPDATE payment_protections SET owner_confirmed_at = now() WHERE booking_id = %s", (booking_id,))
+        db.execute(
+            "UPDATE payment_protections SET customer_confirmed_at = now(), release_status = 'released' "
+            "WHERE booking_id = %s",
+            (booking_id,),
+        )
+    assert payment(db, booking_id)[1:] == ("held", "released", True, True, False)
+
+
+def test_a_clock_difference_at_the_trip_end_is_a_refusal_not_a_server_error(
+    owners: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+) -> None:
+    """The server's clock says the trip has ended; the database's (authoritative) clock says it has not."""
+    _, booking_id = paid(owners, db)
+    clock(trip_end() + timedelta(minutes=1))
+
+    response = owner_confirms(owners, booking_id)
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "The trip can be confirmed as completed only after its scheduled end"
+    assert payment(db, booking_id) == ("confirmed", "held", "not_released", False, False, False)
 
 
 # === Races between independent connections ======================================================
@@ -598,11 +731,11 @@ def test_repeated_payments_in_parallel_hold_once(
 
 
 def test_owner_confirmation_and_dispute_at_once_never_release(
-    owners: TestClient, db: psycopg.Connection, connect: ConnectionFactory, clock: Callable[[datetime], None]
+    owners: TestClient, db: psycopg.Connection, connect: ConnectionFactory
 ) -> None:
     _, booking_id = paid(owners, db)
     customer, owner = _ids(db, booking_id)
-    clock(trip_end())
+    end_trip(db, booking_id)
 
     result = race(connect, [
         lambda c: bookings.confirm_by_owner(c, owner, booking_id),
@@ -616,11 +749,11 @@ def test_owner_confirmation_and_dispute_at_once_never_release(
 
 
 def test_parallel_customer_confirmations_release_once(
-    owners: TestClient, db: psycopg.Connection, connect: ConnectionFactory, clock: Callable[[datetime], None]
+    owners: TestClient, db: psycopg.Connection, connect: ConnectionFactory
 ) -> None:
     _, booking_id = paid(owners, db)
     customer, _ = _ids(db, booking_id)
-    clock(trip_end())
+    end_trip(db, booking_id)
     owner_confirms(owners, booking_id)
 
     result = race(connect, [lambda c: bookings.confirm_completion(c, customer, booking_id).id] * 6)

@@ -534,6 +534,9 @@ class _LockedBooking:
     seat_count: int
 
 
+TRIP_END_GUARD = "payment_protections_completed_after_trip_end"  # migration 0012 trigger
+
+
 @contextmanager
 def _locking_transaction(connection: psycopg.Connection) -> Iterator[None]:
     try:
@@ -542,6 +545,12 @@ def _locking_transaction(connection: psycopg.Connection) -> Iterator[None]:
             yield
     except LockNotAvailable as error:
         raise DepartureBusy from error
+    except CheckViolation as error:
+        # The database compares completion with its own clock; if this server's clock is a few seconds ahead at
+        # the trip's end, the answer is the same refusal the rules give, not a server error.
+        if error.diag.constraint_name == TRIP_END_GUARD:
+            raise EscrowRefused("trip_not_ended") from error
+        raise
 
 
 def _lock(
@@ -660,9 +669,8 @@ def confirm_by_owner(connection: psycopg.Connection, owner_id: int, booking_id: 
     with _locking_transaction(connection):
         booking, escrow = _lock(connection, booking_id, OWNER, owner_id, listing_first=False)
         if escrow is None or escrow.owner_confirmed_at is None:
-            now = utc_now()
-            _refuse(owner_confirm_refusal(escrow, booking.status, now))
-            _set_payment(connection, booking_id, "owner_confirmed_at = %s", (now,))
+            _refuse(owner_confirm_refusal(escrow, booking.status, utc_now()))
+            _set_payment(connection, booking_id, "owner_confirmed_at = statement_timestamp()")
     return booking.listing_id
 
 
@@ -671,9 +679,10 @@ def confirm_completion(connection: psycopg.Connection, user_id: int, booking_id:
     with _locking_transaction(connection):
         booking, escrow = _lock(connection, booking_id, CUSTOMER, user_id, listing_first=False)
         if escrow is None or escrow.status != "released":
-            now = utc_now()
-            _refuse(customer_confirm_refusal(escrow, booking.status, now))
-            _set_payment(connection, booking_id, "customer_confirmed_at = %s, release_status = 'released'", (now,))
+            _refuse(customer_confirm_refusal(escrow, booking.status, utc_now()))
+            _set_payment(
+                connection, booking_id, "customer_confirmed_at = statement_timestamp(), release_status = 'released'"
+            )
             _set_status(connection, booking_id, "completed")
     return _customer_view(connection, user_id, booking_id)
 
@@ -683,7 +692,6 @@ def dispute_completion(connection: psycopg.Connection, user_id: int, booking_id:
     with _locking_transaction(connection):
         booking, escrow = _lock(connection, booking_id, CUSTOMER, user_id, listing_first=False)
         if escrow is None or escrow.disputed_at is None:
-            now = utc_now()
-            _refuse(dispute_refusal(escrow, booking.status, now))
-            _set_payment(connection, booking_id, "disputed_at = %s, dispute_reason = %s", (now, reason))
+            _refuse(dispute_refusal(escrow, booking.status, utc_now()))
+            _set_payment(connection, booking_id, "disputed_at = statement_timestamp(), dispute_reason = %s", (reason,))
     return _customer_view(connection, user_id, booking_id)
