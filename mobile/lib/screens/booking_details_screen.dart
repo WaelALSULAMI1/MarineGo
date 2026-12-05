@@ -2,6 +2,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import '../l10n/booking_messages.dart';
 import '../models/booking.dart';
 import '../models/user_profile.dart';
 import '../services/api_client.dart';
@@ -11,6 +12,7 @@ import '../widgets/admin_ui.dart';
 import '../widgets/auth_fields.dart';
 import '../widgets/booking_widgets.dart';
 import '../widgets/language_button.dart';
+import '../widgets/review_widgets.dart';
 import '../widgets/role_gate.dart';
 import '../widgets/status_message.dart';
 import '../widgets/trip_image.dart';
@@ -44,6 +46,8 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   Object? _loadError;
   bool _cancelling = false;
   String? _cancelFailure;
+  bool _paymentBusy = false;
+  String? _paymentFailure;
 
   @override
   void initState() {
@@ -69,28 +73,16 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
 
   Future<void> _cancel() async {
     final l10n = AppLocalizations.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.event_busy_outlined, color: AppColors.error, size: 32),
-        title: Text(l10n.confirmCancelTitle, textAlign: TextAlign.center),
-        content: Text(l10n.confirmCancelBody, textAlign: TextAlign.center),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
-            child: Text(l10n.keepBooking),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error, minimumSize: const Size(120, 48)),
-            child: Text(l10n.cancelBooking),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: l10n.confirmCancelTitle,
+      body: l10n.confirmCancelBody,
+      confirmLabel: l10n.cancelBooking,
+      keepLabel: l10n.keepBooking,
+      icon: Icons.event_busy_outlined,
+      color: AppColors.error,
     );
-    if (confirmed != true || !mounted || _cancelling) {
+    if (!confirmed || !mounted || _cancelling) {
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
@@ -118,6 +110,92 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       if (mounted) {
         setState(() => _cancelling = false);
       }
+    }
+  }
+
+  /// Sends one simulated payment action. A 409 means the booking changed meanwhile, so it is reloaded.
+  Future<void> _paymentAction(Future<Booking> Function(ApiClient api, String idToken) send, String done) async {
+    if (_paymentBusy) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _paymentBusy = true;
+      _paymentFailure = null;
+    });
+    try {
+      final booking = await widget.auth.authorized(send);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _booking = booking);
+      messenger.showSnackBar(SnackBar(content: Text(done)));
+    } on Exception catch (error) {
+      if (!mounted) {
+        return;
+      }
+      final changed = error is ApiException && error.statusCode == 409;
+      setState(() => _paymentFailure = changed ? l10n.escrowStateChanged : l10n.escrowActionFailed);
+      if (changed) {
+        await _load();
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _paymentBusy = false);
+      }
+    }
+  }
+
+  Future<void> _pay(Booking booking) async {
+    final l10n = AppLocalizations.of(context);
+    final amount = booking.payment?.amountSar ?? booking.totalPriceSar ?? 0;
+    final confirmed = await confirmAction(
+      context,
+      title: l10n.payConfirmTitle,
+      body: l10n.payConfirmBody(sar(amount, l10n)),
+      confirmLabel: l10n.payConfirm,
+      keepLabel: l10n.cancel,
+      icon: Icons.lock_outline,
+    );
+    if (confirmed && mounted) {
+      await _paymentAction((api, idToken) => api.payBooking(idToken, booking.id), l10n.paymentHeldMessage);
+    }
+  }
+
+  Future<void> _confirmTrip(Booking booking) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await confirmAction(
+      context,
+      title: l10n.confirmTripTitle,
+      body: l10n.confirmTripBody,
+      confirmLabel: l10n.confirmAndRelease,
+      keepLabel: l10n.cancel,
+      icon: Icons.task_alt,
+      color: AppColors.success,
+    );
+    if (confirmed && mounted) {
+      await _paymentAction(
+        (api, idToken) => api.confirmTripCompletion(idToken, booking.id),
+        l10n.paymentReleasedMessage,
+      );
+    }
+  }
+
+  Future<void> _dispute(Booking booking) async {
+    final l10n = AppLocalizations.of(context);
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => ReasonDialog(
+        title: l10n.disputeTitle,
+        label: l10n.disputeLabel,
+        confirmLabel: l10n.disputeSubmit,
+        hint: l10n.disputeHint,
+        maxLength: 500,
+      ),
+    );
+    if (reason != null && mounted) {
+      await _paymentAction((api, idToken) => api.disputeTrip(idToken, booking.id, reason), l10n.disputeSentMessage);
     }
   }
 
@@ -263,6 +341,17 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           const SizedBox(height: AppSpacing.md),
           PassengerSummaryCard(booking: booking, onOpen: _openPassengers),
         ],
+        if (booking.payment != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          SimulatedPaymentCard(
+            booking: booking,
+            busy: _paymentBusy,
+            failure: _paymentFailure,
+            onPay: () => _pay(booking),
+            onConfirmTrip: () => _confirmTrip(booking),
+            onDispute: () => _dispute(booking),
+          ),
+        ],
         const SizedBox(height: AppSpacing.md),
         InfoNote(
           message: booking.status.explanation(l10n),
@@ -297,6 +386,119 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The booking's simulated payment protection: its state, what it means for the customer, and the action the
+/// server allows now (pay, confirm the trip or report a problem). Always labelled as a demo.
+class SimulatedPaymentCard extends StatelessWidget {
+  const SimulatedPaymentCard({
+    super.key,
+    required this.booking,
+    required this.busy,
+    required this.failure,
+    required this.onPay,
+    required this.onConfirmTrip,
+    required this.onDispute,
+  });
+
+  final Booking booking;
+  final bool busy;
+  final String? failure;
+  final VoidCallback onPay;
+  final VoidCallback onConfirmTrip;
+  final VoidCallback onDispute;
+
+  String _explanation(SimulatedPayment payment, AppLocalizations l10n) => switch (payment.status) {
+        PaymentStatus.pending => l10n.paymentPendingHint,
+        PaymentStatus.held when payment.disputed => l10n.paymentDisputedHint,
+        PaymentStatus.held when payment.ownerConfirmed => l10n.paymentOwnerConfirmedHint,
+        PaymentStatus.held when booking.canDispute => l10n.paymentAwaitingOwnerHint,
+        PaymentStatus.held => l10n.paymentHeldHint,
+        PaymentStatus.released => l10n.paymentReleasedHint,
+        PaymentStatus.refunded => l10n.paymentRefundedHint,
+        PaymentStatus.cancelled => l10n.paymentCancelledHint,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final payment = booking.payment!;
+    final (_, color) = paymentStatusStyle(payment.status);
+    final tripEnds = payment.tripEndsAt;
+    final waitingForTripEnd = payment.status == PaymentStatus.held && !payment.disputed && !booking.canDispute;
+    return AdminSurface(
+      accent: color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SectionHeader(icon: Icons.shield_outlined, title: l10n.paymentProtectionTitle),
+          const SizedBox(height: AppSpacing.md - 4),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const DemoBadge(),
+              PaymentStatusPill(status: payment.status),
+              if (payment.amountSar != null)
+                Text(
+                  l10n.paymentAmountLabel(sar(payment.amountSar!, l10n)),
+                  style: textTheme.titleSmall?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md - 4),
+          InfoNote(
+            message: _explanation(payment, l10n),
+            color: color,
+            background: color.withValues(alpha: 0.08),
+          ),
+          if (payment.status == PaymentStatus.pending && !booking.passengersComplete && booking.canEditPassengers) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(l10n.paymentNeedsPassengers, style: textTheme.bodyMedium?.copyWith(color: AppColors.muted)),
+          ],
+          if (waitingForTripEnd && tripEnds != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              l10n.paymentAfterTripHint('${formatSaudiDay(tripEnds, l10n)} · ${formatSaudiTime(tripEnds, l10n)}'),
+              style: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
+            ),
+          ],
+          if (failure != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            FormErrorText(message: failure!),
+          ],
+          if (booking.canPay) ...[
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.icon(
+              onPressed: busy ? null : onPay,
+              style: FilledButton.styleFrom(backgroundColor: AppColors.teal),
+              icon: const Icon(Icons.lock_outline),
+              label: Text(l10n.payNow),
+            ),
+          ],
+          if (booking.canConfirmCompletion) ...[
+            const SizedBox(height: AppSpacing.md),
+            FilledButton.icon(
+              onPressed: busy ? null : onConfirmTrip,
+              style: FilledButton.styleFrom(backgroundColor: AppColors.success),
+              icon: const Icon(Icons.task_alt),
+              label: Text(l10n.confirmTripCompleted),
+            ),
+          ],
+          if (booking.canDispute) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OutlinedButton.icon(
+              onPressed: busy ? null : onDispute,
+              icon: const Icon(Icons.report_outlined),
+              label: Text(l10n.reportProblem),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

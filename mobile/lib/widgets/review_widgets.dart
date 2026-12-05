@@ -595,12 +595,22 @@ class ReviewHistory extends StatelessWidget {
 /// Asks for the reason of a rejection, revocation or suspension. Mirrors the server rule: at least 5
 /// characters, including letters.
 class ReasonDialog extends StatefulWidget {
-  const ReasonDialog({super.key, required this.title, required this.label, required this.confirmLabel, this.hint});
+  const ReasonDialog({
+    super.key,
+    required this.title,
+    required this.label,
+    required this.confirmLabel,
+    this.hint,
+    this.maxLength = 1000,
+  });
 
   final String title;
   final String label;
   final String confirmLabel;
   final String? hint;
+
+  /// The longest reason the server accepts for this action.
+  final int maxLength;
 
   static String? validate(String? value, AppLocalizations l10n) {
     final text = (value ?? '').trim().replaceAll(RegExp(r'[ \t]+'), ' ');
@@ -656,7 +666,7 @@ class _ReasonDialogState extends State<ReasonDialog> {
                 autofocus: true,
                 minLines: 3,
                 maxLines: 6,
-                maxLength: 1000,
+                maxLength: widget.maxLength,
                 textInputAction: TextInputAction.newline,
                 decoration: InputDecoration(
                   labelText: widget.label,

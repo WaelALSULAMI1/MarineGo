@@ -145,6 +145,51 @@ enum BookingStatus {
       };
 }
 
+/// The state of a booking's simulated payment (Issue #11). Prototype only: no real money is ever involved.
+enum PaymentStatus {
+  pending('pending'),
+  held('held'),
+  released('released'),
+  refunded('refunded'),
+  cancelled('cancelled');
+
+  const PaymentStatus(this.apiValue);
+
+  final String apiValue;
+
+  static PaymentStatus fromApi(String value) => values.firstWhere(
+        (status) => status.apiValue == value,
+        orElse: () => throw FormatException('Unknown payment status: $value'),
+      );
+
+  String label(AppLocalizations l10n) => switch (this) {
+        PaymentStatus.pending => l10n.paymentStatusPending,
+        PaymentStatus.held => l10n.paymentStatusHeld,
+        PaymentStatus.released => l10n.paymentStatusReleased,
+        PaymentStatus.refunded => l10n.paymentStatusRefunded,
+        PaymentStatus.cancelled => l10n.paymentStatusCancelled,
+      };
+}
+
+/// A booking's simulated payment protection. The customer's view also has the amount; the boat owner's view (in
+/// the passenger list) has only the state, the trip's end, their own confirmation and whether it is disputed.
+class SimulatedPayment {
+  SimulatedPayment.fromJson(Map<String, dynamic> json)
+      : status = PaymentStatus.fromApi(json['status'] as String),
+        amountSar = json['amount_sar'] == null ? null : num.parse(json['amount_sar'] as String),
+        tripEndsAt = json['trip_ends_at'] == null ? null : DateTime.parse(json['trip_ends_at'] as String),
+        ownerConfirmed = json['owner_confirmed_at'] != null,
+        disputed = json['disputed'] as bool? ?? json['disputed_at'] != null;
+
+  final PaymentStatus status;
+  final num? amountSar;
+
+  /// Completion can be confirmed from this time on.
+  final DateTime? tripEndsAt;
+  final bool ownerConfirmed;
+  final bool disputed;
+}
+
 /// One of the signed-in customer's bookings, from `/bookings`.
 class Booking {
   Booking.fromJson(Map<String, dynamic> json)
@@ -166,7 +211,11 @@ class Booking {
         cancelledAt = json['cancelled_at'] == null ? null : DateTime.parse(json['cancelled_at'] as String),
         canCancel = json['can_cancel'] as bool,
         passengersSubmitted = json['passengers_submitted'] as int,
-        canEditPassengers = json['can_edit_passengers'] as bool;
+        canEditPassengers = json['can_edit_passengers'] as bool,
+        payment = json['payment'] == null ? null : SimulatedPayment.fromJson(json['payment'] as Map<String, dynamic>),
+        canPay = json['can_pay'] as bool,
+        canConfirmCompletion = json['can_confirm_completion'] as bool,
+        canDispute = json['can_dispute'] as bool;
 
   final int id;
   final int tripId;
@@ -190,10 +239,17 @@ class Booking {
   final int passengersSubmitted;
   final bool canEditPassengers;
 
+  /// The simulated payment protection; null only for bookings made before it existed.
+  final SimulatedPayment? payment;
+
+  /// What the server allows now. The server checks again when the action is sent.
+  final bool canPay;
+  final bool canConfirmCompletion;
+  final bool canDispute;
+
   bool get passengersComplete => passengersSubmitted >= seatCount;
 
   String? get imageAsset => coverImage == null ? null : 'assets/images/$coverImage';
-
 
   String localizedMarina(String languageCode) => localized(marinaName, marinaNameEn, languageCode);
 

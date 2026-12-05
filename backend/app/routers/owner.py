@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Annotated, Any, NoReturn
 
 import psycopg
@@ -5,15 +6,18 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from app import fleet, listings, marinas, passengers, users
+from app import bookings, fleet, listings, marinas, passengers, users
 from app.auth import ROLE_ERROR_RESPONSES, Connection, require_role
+from app.bookings import OwnerCancellation
 from app.document_storage import DocumentStorage, get_document_storage
 from app.eligibility import Blocker
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
+from app.escrow import EscrowRefused
 from app.fleet import Boat, BoatInput, Captain, CaptainInput, InUse, UnknownBoat, UnknownCaptain
 from app.listings import ListingInput, NotPublishable, OwnerListing, StatusAction
 from app.marinas import Marina, UnknownMarina
 from app.passengers import PassengerManifest
+from app.routers.bookings import BOOKING_NOT_FOUND, BUSY, CANNOT_CANCEL
 from app.routers.trips import BIGINT_MAX
 from app.users import OwnerSummary, UserAccount
 
@@ -26,6 +30,7 @@ router = APIRouter(
 BoatOwner = Annotated[UserAccount, Depends(require_role("boat_owner"))]
 ListingId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
 BoatId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
+BookingId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
 CaptainId = Annotated[int, Path(gt=0, le=BIGINT_MAX)]
 Storage = Annotated[DocumentStorage, Depends(get_document_storage)]
 
@@ -103,6 +108,48 @@ def read_passenger_manifest(listing_id: ListingId, owner: BoatOwner, connection:
         return passengers.get_manifest(connection, owner_id_of(owner), listing_id)
     except passengers.ListingNotFound as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_FOUND) from error
+
+
+BOOKING_ACTION_RESPONSES = {
+    status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": BOOKING_NOT_FOUND},
+    status.HTTP_409_CONFLICT: {"model": ErrorResponse, "description": "Not allowed in the booking's current state"},
+    status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ErrorResponse, "description": BUSY},
+}
+
+
+def _booking_action(connection: psycopg.Connection, owner_id: int, action: Callable[[], int]) -> PassengerManifest:
+    """Runs an action on a booking of the owner's listings and returns that listing's updated manifest."""
+    try:
+        listing_id = action()
+    except bookings.BookingNotFound as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND) from error
+    except bookings.CannotCancel as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, CANNOT_CANCEL) from error
+    except EscrowRefused as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
+    except bookings.DepartureBusy as error:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, BUSY) from error
+    return passengers.get_manifest(connection, owner_id, listing_id)
+
+
+@router.post("/bookings/{booking_id}/confirm-completion", responses=BOOKING_ACTION_RESPONSES)
+def confirm_trip_completion(booking_id: BookingId, owner: BoatOwner, connection: Connection) -> PassengerManifest:
+    """After the trip's scheduled end, the owner confirms that a paid booking's trip took place. The simulated
+    payment stays held: it is released only when the customer confirms too, and never by the owner."""
+    owner_id = owner_id_of(owner)
+    return _booking_action(connection, owner_id, lambda: bookings.confirm_by_owner(connection, owner_id, booking_id))
+
+
+@router.post("/bookings/{booking_id}/cancel", responses=BOOKING_ACTION_RESPONSES)
+def cancel_booking(
+    booking_id: BookingId, body: OwnerCancellation, owner: BoatOwner, connection: Connection
+) -> PassengerManifest:
+    """Cancels a booking of the owner's listing before departure, with a reason sent to the customer. A held
+    simulated payment is refunded to the customer in full."""
+    owner_id = owner_id_of(owner)
+    return _booking_action(
+        connection, owner_id, lambda: bookings.cancel_by_owner(connection, owner_id, booking_id, body.reason)
+    )
 
 
 @router.post("/listings", status_code=status.HTTP_201_CREATED)
