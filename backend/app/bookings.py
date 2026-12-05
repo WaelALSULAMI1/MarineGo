@@ -146,6 +146,14 @@ class CannotCancel(Exception):
     """409: the booking is completed or has already departed."""
 
 
+class CannotRate(Exception):
+    """409: only a completed booking can be rated (Issue #12)."""
+
+
+class AlreadyRated(Exception):
+    """409: the customer already rated this booking."""
+
+
 # --- Models ---------------------------------------------------------------------------------------
 
 
@@ -227,6 +235,19 @@ class Booking(BaseModel):
     can_pay: bool
     can_confirm_completion: bool
     can_dispute: bool
+    rating: int | None = Field(description="The customer's stars for this completed trip (Issue #12), if given.")
+    can_rate: bool
+
+
+MIN_STARS, MAX_STARS = 1, 5  # the database's rating_reviews_rating_range
+
+
+class RatingRequest(BaseModel):
+    """Stars only: no comment or other text is accepted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rating: int = Field(ge=MIN_STARS, le=MAX_STARS)
 
 
 class Reason(BaseModel):
@@ -282,6 +303,7 @@ class _BookingRow(EscrowColumns):
     cancelled_at: datetime | None
     request_id: UUID | None
     passengers_submitted: int
+    rating: int | None
 
     def to_booking(self, now: datetime) -> Booking:
         departure = self.departure_at.astimezone(SAUDI_TIME)
@@ -312,6 +334,8 @@ class _BookingRow(EscrowColumns):
             can_pay=pay_refusal(escrow, self.status, self.departure_at, passengers_complete, now) is None,
             can_confirm_completion=customer_confirm_refusal(escrow, self.status, now) is None,
             can_dispute=dispute_refusal(escrow, self.status, now) is None,
+            rating=self.rating,
+            can_rate=self.status == "completed" and self.rating is None,
         )
 
 
@@ -338,7 +362,8 @@ BOOKING_COLUMNS = f"""
     b.booking_type, b.departure_at, l.end_time, b.seat_count, b.unit_price AS unit_price_sar,
     b.total_price AS total_price_sar, b.status, b.created_at, b.cancelled_at, b.request_id,
     (SELECT count(*) FROM passenger_info pi WHERE pi.booking_id = b.booking_id)::int AS passengers_submitted,
-    {ESCROW_COLUMNS}
+    {ESCROW_COLUMNS},
+    (SELECT r.rating FROM rating_reviews r WHERE r.booking_id = b.booking_id AND r.user_id = b.user_id) AS rating
 """
 SELECT_BOOKINGS = f"""
     SELECT {BOOKING_COLUMNS}
@@ -513,6 +538,22 @@ def list_bookings(connection: psycopg.Connection, user_id: int) -> list[Booking]
 def get_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking | None:
     rows = _select_bookings(connection, "b.booking_id = %s AND b.user_id = %s", (booking_id, user_id))
     return rows[0].to_booking(utc_now()) if rows else None
+
+
+def rate_booking(connection: psycopg.Connection, user_id: int, booking_id: int, rating: int) -> Booking:
+    """The customer rates their completed booking once. The rating_reviews constraints and trigger check it again."""
+    booking = get_booking(connection, user_id, booking_id)
+    if booking is None:
+        raise BookingNotFound
+    if not booking.can_rate:
+        raise AlreadyRated if booking.rating is not None else CannotRate
+    try:
+        connection.execute(
+            "INSERT INTO rating_reviews (booking_id, user_id, rating) VALUES (%s, %s, %s)", (booking_id, user_id, rating)
+        )
+    except UniqueViolation as error:  # a parallel request rated it first
+        raise AlreadyRated from error
+    return _customer_view(connection, user_id, booking_id)
 
 
 def _customer_view(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:

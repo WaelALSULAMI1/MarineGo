@@ -2500,4 +2500,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ownerBookingCancelledMessage =>
       'Booking cancelled. The customer was notified.';
+
+  @override
+  String get rateTrip => 'Rate this trip';
+
+  @override
+  String get rateTripHint => 'How was your trip? Choose 1 to 5 stars.';
+
+  @override
+  String get yourRating => 'Your rating';
+
+  @override
+  String starsOutOfFive(int count) {
+    return '$count of 5 stars';
+  }
+
+  @override
+  String get submitRating => 'Submit rating';
+
+  @override
+  String get ratingThanks => 'Thank you for rating this trip.';
+
+  @override
+  String get ratingFailed => 'Could not save your rating. Please try again.';
+
+  @override
+  String get operatorRatingLabel => 'Operator rating';
+
+  @override
+  String operatorRating(String average, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ratings',
+      one: '1 rating',
+    );
+    return '$average · $_temp0';
+  }
+
+  @override
+  String get operatorNoRatings => 'No ratings yet';
 }

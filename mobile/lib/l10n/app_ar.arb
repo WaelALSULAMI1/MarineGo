@@ -691,5 +691,15 @@
   "ownerCancelTitle": "إلغاء حجز هذا العميل؟",
   "ownerCancelHint": "سيُبلَّغ العميل بالسبب وتُتاح مقاعده، ويُسترد إليه أي مبلغ محتجَز كاملًا. لا يمكن التراجع عن ذلك.",
   "ownerCancelLabel": "السبب الذي سيصل إلى العميل",
-  "ownerBookingCancelledMessage": "أُلغي الحجز وأُبلغ العميل."
+  "ownerBookingCancelledMessage": "أُلغي الحجز وأُبلغ العميل.",
+  "rateTrip": "قيّم هذه الرحلة",
+  "rateTripHint": "كيف كانت رحلتك؟ اختر من نجمة إلى 5 نجوم.",
+  "yourRating": "تقييمك",
+  "starsOutOfFive": "{count} من 5 نجوم",
+  "submitRating": "إرسال التقييم",
+  "ratingThanks": "شكرًا لتقييمك هذه الرحلة.",
+  "ratingFailed": "تعذّر حفظ تقييمك. يرجى المحاولة مرة أخرى.",
+  "operatorRatingLabel": "تقييم المشغّل",
+  "operatorRating": "{average} · {count, plural, =1{تقييم واحد} =2{تقييمان} few{{count} تقييمات} other{{count} تقييمًا}}",
+  "operatorNoRatings": "لا توجد تقييمات بعد"
 }

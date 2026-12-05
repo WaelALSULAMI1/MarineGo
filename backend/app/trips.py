@@ -82,6 +82,10 @@ class TripDetail(TripSummary):
     amenities: list[Amenity] = Field(description="Available on board as stated by the operator; not included extras")
     operator_name: str
     operator_name_en: str | None
+    operator_rating_average: Decimal | None = Field(
+        description="Average stars (1-5) over the operator's rated completed trips, on all their listings; null if none"
+    )
+    operator_rating_count: int
     marina_id: int | None
     marina_maps_url: str | None
 
@@ -124,9 +128,18 @@ MARINAS = f"""
 GET_TRIP = f"""
     SELECT {SUMMARY_COLUMNS},
         l.description, l.boat_details, l.amenities, lm.marina_id, lm.marina_maps_url,
-        o.business_name AS operator_name, o.business_name_en AS operator_name_en
+        o.business_name AS operator_name, o.business_name_en AS operator_name_en,
+        owner_rating.operator_rating_average, owner_rating.operator_rating_count
     FROM {PUBLIC_LISTINGS}
     JOIN boat_owners o ON o.owner_id = l.owner_id
+    CROSS JOIN LATERAL (
+        -- Issue #12: the owner's reputation from every rated completed booking of any of their listings.
+        SELECT round(avg(r.rating), 1) AS operator_rating_average, count(*)::int AS operator_rating_count
+        FROM rating_reviews r
+        JOIN bookings rb ON rb.booking_id = r.booking_id AND rb.status = 'completed'
+        JOIN trip_listings rl ON rl.listing_id = rb.listing_id
+        WHERE rl.owner_id = l.owner_id
+    ) owner_rating
     WHERE l.listing_id = %s AND {VISIBLE_TO_CUSTOMERS}
 """
 
