@@ -377,7 +377,6 @@ void main() {
       await start(tester, trips: sampleTrips);
       await openTrip(tester);
 
-      expect(find.text(arabic.showcaseTripNotice), findsOneWidget);
       expect(buttonWith(tester, arabic.bookingUnavailable).onPressed, isNull);
       expect(find.text(arabic.seatsLabel), findsNothing);
     });

@@ -64,14 +64,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showcaseBadge => 'Showcase';
 
   @override
-  String get showcaseNotice =>
-      'These trips are showcase content for demonstration. They are not real offers and cannot be booked.';
-
-  @override
-  String get showcaseTripNotice =>
-      'This is a showcase trip for demonstration only and cannot be booked.';
-
-  @override
   String tripsFound(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -409,10 +401,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose how you will use MarineGo. Administrator accounts are assigned by the MarineGo team only.';
 
   @override
-  String get boatOwnerSetupHint =>
-      'A boat owner account can offer trips only after an administrator approves the listing documents.';
-
-  @override
   String get saveProfile => 'Save profile';
 
   @override
@@ -499,9 +487,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminAdministrators => 'Administrators';
-
-  @override
-  String get customerAreaHint => 'Your trips are listed under My bookings.';
 
   @override
   String get sectionLoadFailed => 'Could not load this section.';
@@ -707,10 +692,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editListingTitle => 'Edit listing';
-
-  @override
-  String get draftSaveNote =>
-      'Saving keeps the listing as a private draft. Customers see it only after you submit it for review and an administrator approves it.';
 
   @override
   String get sectionBasics => 'Trip information';
@@ -1047,10 +1028,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get summaryLoadFailed => 'Could not load the overview.';
-
-  @override
-  String get reviewDisclaimer =>
-      'Automatic checks cover only the file format and dates. Approval is an administrative decision by MarineGo, not a government verification.';
 
   @override
   String get adminCountPending => 'Requests awaiting review';
@@ -1966,10 +1943,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get legacyDocumentsTitle => 'Earlier documents';
 
   @override
-  String get legacyDocumentsHint =>
-      'Uploaded for this trip before owner verification existed. Kept for history only.';
-
-  @override
   String get listingSuspendedMessage =>
       'Trip suspended. Customers can no longer see or book it.';
 
@@ -2192,10 +2165,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get verificationLoadFailed => 'Your verification could not be loaded.';
-
-  @override
-  String get verificationRequirements =>
-      'To publish a trip you need a verified national ID, a verified boat (license and registration) and a captain with a verified license.';
 
   @override
   String get verificationTitle => 'My Verification';

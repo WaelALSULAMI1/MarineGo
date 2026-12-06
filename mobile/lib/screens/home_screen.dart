@@ -15,7 +15,6 @@ import '../widgets/admin_ui.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/connection_status_card.dart';
 import '../widgets/language_button.dart';
-import '../widgets/notice_banner.dart';
 import '../widgets/status_message.dart';
 import '../widgets/trip_card.dart';
 import 'account_screen.dart';
@@ -285,10 +284,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (trips.any((trip) => trip.isShowcase)) ...[
-                          NoticeBanner(message: l10n.showcaseNotice),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
                         Text(l10n.tripsFound(trips.length), style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: AppSpacing.md),
                         TripGrid(trips: trips, onTripSelected: _openTrip),

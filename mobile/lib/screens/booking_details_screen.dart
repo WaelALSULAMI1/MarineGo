@@ -293,7 +293,6 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
               message: '${l10n.bookingCreatedTitle}. ${l10n.bookingCreatedBody}',
               icon: Icons.check_circle_outline,
               color: AppColors.success,
-              background: AppColors.successSoft,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -402,7 +401,6 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
           message: booking.status.explanation(l10n),
           icon: bookingStatusStyle(booking.status).$1,
           color: statusColor,
-          background: statusColor.withValues(alpha: 0.08),
         ),
         if (_cancelFailure != null) ...[
           const SizedBox(height: AppSpacing.md),
@@ -499,7 +497,6 @@ class SimulatedPaymentCard extends StatelessWidget {
           InfoNote(
             message: _explanation(payment, l10n),
             color: color,
-            background: color.withValues(alpha: 0.08),
           ),
           if (payment.status == PaymentStatus.pending && !booking.passengersComplete && booking.canEditPassengers) ...[
             const SizedBox(height: AppSpacing.sm),

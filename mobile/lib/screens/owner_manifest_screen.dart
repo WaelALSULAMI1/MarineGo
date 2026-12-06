@@ -398,7 +398,7 @@ class _BookingPayment extends StatelessWidget {
           ),
           if (note != null) ...[
             const SizedBox(height: AppSpacing.sm),
-            InfoNote(message: note, icon: Icons.lock_outline, color: AppColors.gold, background: AppColors.goldSoft),
+            InfoNote(message: note, icon: Icons.lock_outline, color: AppColors.gold),
           ],
           if (booking.canConfirmCompletion || booking.canCancel) ...[
             const SizedBox(height: AppSpacing.sm),
