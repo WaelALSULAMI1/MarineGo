@@ -14,7 +14,6 @@ import '../theme/app_theme.dart';
 import '../widgets/auth_fields.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/language_button.dart';
-import '../widgets/notice_banner.dart';
 import '../widgets/role_gate.dart';
 import '../widgets/trip_image.dart';
 import 'verification_screen.dart';
@@ -240,8 +239,6 @@ class _ListingFormScreenState extends State<ListingFormScreen> with SingleTicker
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  NoticeBanner(message: l10n.draftSaveNote),
-                                  const SizedBox(height: AppSpacing.md),
                                   _basicsSection(l10n),
                                   const SizedBox(height: AppSpacing.md),
                                   _boatAndPriceSection(l10n),
@@ -697,40 +694,34 @@ class PublishBlockers extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: AppColors.goldSoft, borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(l10n.blockersTitle, style: textTheme.titleSmall),
-            for (final blocker in blockers)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.error_outline, size: 18, color: AppColors.gold),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: Text(blocker.label(l10n))),
-                  ],
-                ),
-              ),
-            if (blockers.any((blocker) => blocker.needsVerification)) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FilledButton.tonalIcon(
-                  onPressed: onOpenVerification,
-                  icon: const Icon(Icons.verified_user_outlined),
-                  label: Text(l10n.openVerification),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(l10n.blockersTitle, style: textTheme.titleSmall),
+        for (final blocker in blockers)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.error_outline, size: 18, color: AppColors.gold),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(blocker.label(l10n))),
+              ],
+            ),
+          ),
+        if (blockers.any((blocker) => blocker.needsVerification)) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton.tonalIcon(
+              onPressed: onOpenVerification,
+              icon: const Icon(Icons.verified_user_outlined),
+              label: Text(l10n.openVerification),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -8,12 +8,12 @@ import '../models/user_profile.dart';
 import '../services/api_client.dart';
 import '../services/auth_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/admin_ui.dart';
 import '../widgets/auth_fields.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/icon_label.dart';
 import '../widgets/language_button.dart';
 import '../widgets/listing_status_badge.dart';
-import '../widgets/notice_banner.dart';
 import '../widgets/section_card.dart';
 import '../widgets/role_gate.dart';
 import '../widgets/trip_card.dart';
@@ -235,14 +235,12 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
             const SizedBox(height: AppSpacing.sm),
             _ModerationNote(note: listing.moderationNote!),
           ],
-          if (listing.isShowcase) ...[
-            const SizedBox(height: AppSpacing.sm),
-            NoticeBanner(message: l10n.showcaseReadOnly),
-          ] else if (listing.publishBlockers.isNotEmpty &&
+          if (!listing.isShowcase &&
+              listing.publishBlockers.isNotEmpty &&
               (listing.status == ListingStatus.draft || listing.status == ListingStatus.published)) ...[
             if (listing.status == ListingStatus.published) ...[
               const SizedBox(height: AppSpacing.sm),
-              NoticeBanner(message: l10n.listingHiddenNotice),
+              InfoNote(message: l10n.listingHiddenNotice, icon: Icons.visibility_off_outlined, color: AppColors.gold),
             ],
             const SizedBox(height: AppSpacing.sm),
             PublishBlockers(blockers: listing.publishBlockers, onOpenVerification: _busy ? null : _openVerification),

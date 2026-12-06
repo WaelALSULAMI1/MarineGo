@@ -106,7 +106,6 @@ void main() {
 
       expect(find.byType(TripCard), findsNWidgets(sampleTrips.length));
       expect(find.text(arabic.tripsFound(sampleTrips.length)), findsOneWidget);
-      expect(find.text(arabic.showcaseNotice), findsOneWidget);
       expect(find.text(arabic.showcaseBadge), findsNWidgets(sampleTrips.length));
     });
 
@@ -129,7 +128,6 @@ void main() {
 
       expect(find.byType(TripCard), findsNothing);
       expect(find.text(arabic.noTripsAvailable), findsOneWidget);
-      expect(find.text(arabic.showcaseNotice), findsNothing);
     });
 
     testWidgets('shows an error without fallback trips, then loads them on retry', (tester) async {
@@ -226,7 +224,6 @@ void main() {
         find.ancestor(of: find.text(arabic.bookingUnavailable), matching: find.bySubtype<ButtonStyleButton>()),
       );
       expect(bookingButton.onPressed, isNull);
-      expect(find.text(arabic.showcaseTripNotice), findsOneWidget);
       expect(find.text(arabic.weatherTitle), findsOneWidget);
       expect(find.text('لا تُظهر التوقعات ما يدعو للقلق.'), findsOneWidget);
     });
@@ -235,9 +232,8 @@ void main() {
       await pumpApp(tester, apiClient: fakeApiClient(trips: [tripJson(isShowcase: false)]));
 
       expect(find.text(arabic.showcaseBadge), findsNothing);
-      expect(find.text(arabic.showcaseNotice), findsNothing);
       await openFirstTrip(tester);
-      expect(find.text(arabic.showcaseTripNotice), findsNothing);
+      expect(find.text(arabic.showcaseBadge), findsNothing);
     });
 
     testWidgets('shows an error with retry when details cannot be loaded', (tester) async {

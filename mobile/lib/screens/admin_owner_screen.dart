@@ -293,7 +293,6 @@ class _AdminOwnerScreenState extends State<AdminOwnerScreen> with ActionRunner {
           onSuspend: () => _setOwnerSuspension(owner, suspend: true),
           onRestore: () => _setOwnerSuspension(owner, suspend: false),
         ),
-        InfoNote(message: l10n.reviewDisclaimer, icon: Icons.policy_outlined),
         ReviewSection(
           icon: Icons.badge_outlined,
           title: l10n.identityTitle,
@@ -498,7 +497,7 @@ class _BoatReview extends StatelessWidget {
             ],
             const SizedBox(height: AppSpacing.md - 4),
             if (boat.detailsPending) ...[
-              InfoNote(message: l10n.boatDetailsWaiting, icon: Icons.hourglass_top, color: AppColors.gold, background: AppColors.goldSoft),
+              InfoNote(message: l10n.boatDetailsWaiting, icon: Icons.hourglass_top, color: AppColors.gold),
               const SizedBox(height: AppSpacing.sm),
               DecisionButtons(
                 children: [

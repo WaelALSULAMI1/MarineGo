@@ -297,7 +297,6 @@ class _PassengerDetailsScreenState extends State<PassengerDetailsScreen> {
               message: _notice!,
               icon: Icons.sync_problem_outlined,
               color: AppColors.gold,
-              background: AppColors.goldSoft,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -309,7 +308,6 @@ class _PassengerDetailsScreenState extends State<PassengerDetailsScreen> {
             message: l10n.demoIdNotice,
             icon: Icons.badge_outlined,
             color: AppColors.gold,
-            background: AppColors.goldSoft,
           ),
           const SizedBox(height: AppSpacing.lg),
           SectionHeader(
@@ -386,7 +384,7 @@ class _PassengerDetailsScreenState extends State<PassengerDetailsScreen> {
       ];
     }
     return [
-      InfoNote(message: l10n.passengersLocked, icon: Icons.lock_outline, color: AppColors.muted, background: AppColors.surfaceMuted),
+      InfoNote(message: l10n.passengersLocked, icon: Icons.lock_outline),
       const SizedBox(height: AppSpacing.md),
       ..._savedList(data, l10n),
     ];

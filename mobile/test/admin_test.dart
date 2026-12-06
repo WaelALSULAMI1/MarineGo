@@ -284,8 +284,6 @@ void main() {
       expect(find.text(arabic.documentRenewal), findsOneWidget);
       expect(find.text(arabic.actionRevoke), findsOneWidget, reason: 'only the approved version can be revoked');
       expect(find.text(arabic.historyEmpty), findsOneWidget);
-      // Wording never claims an official verification.
-      expect(find.text(arabic.reviewDisclaimer), findsOneWidget);
     });
 
     testWidgets('approving a document is confirmed and sends the version on screen', (tester) async {

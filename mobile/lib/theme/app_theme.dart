@@ -6,7 +6,6 @@ abstract final class AppColors {
   static const ocean = Color(0xFF0077B6);
   static const cyan = Color(0xFF00B4D8);
   static const mint = Color(0xFF06D6A0);
-  static const sand = Color(0xFFFFF8E8);
   static const gold = Color(0xFFC97800);
   static const background = Color(0xFFF5F8FC);
   static const outline = Color(0xFFE0E6EE);
@@ -17,9 +16,6 @@ abstract final class AppColors {
   static const teal = Color(0xFF0E7C86);
   static const tealSoft = Color(0xFFE3F3F4);
   static const success = Color(0xFF0B7A5B);
-  static const successSoft = Color(0xFFE5F4EE);
-  static const errorSoft = Color(0xFFFCEBEB);
-  static const goldSoft = Color(0xFFFFF4E0);
 
   /// A quiet surface for grouped details inside a card.
   static const surfaceMuted = Color(0xFFF2F6FA);
