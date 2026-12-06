@@ -1091,5 +1091,37 @@
       "count": {"type": "int"}
     }
   },
-  "operatorNoRatings": "No ratings yet"
+  "operatorNoRatings": "No ratings yet",
+  "notificationsTitle": "Notifications",
+  "markAllRead": "Mark all as read",
+  "notificationsEmpty": "No notifications yet",
+  "notificationsLoadFailed": "Could not load your notifications.",
+  "unreadLabel": "Unread",
+  "notificationNewBooking": "New booking #{id}",
+  "@notificationNewBooking": {
+    "placeholders": {
+      "id": {"type": "int"}
+    }
+  },
+  "notificationBookingConfirmed": "Booking #{id} is confirmed",
+  "@notificationBookingConfirmed": {
+    "placeholders": {
+      "id": {"type": "int"}
+    }
+  },
+  "notificationBookingCancelled": "Booking #{id} was cancelled",
+  "@notificationBookingCancelled": {
+    "placeholders": {
+      "id": {"type": "int"}
+    }
+  },
+  "notificationRatingRequest": "How was your trip? Rate booking #{id}",
+  "@notificationRatingRequest": {
+    "placeholders": {
+      "id": {"type": "int"}
+    }
+  },
+  "shareTrip": "Share trip",
+  "tripLinkCopied": "Trip link copied",
+  "sharedTripUnavailable": "This trip is not available."
 }

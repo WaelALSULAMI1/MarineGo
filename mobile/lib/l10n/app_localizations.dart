@@ -4309,6 +4309,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No ratings yet'**
   String get operatorNoRatings;
+
+  /// No description provided for @notificationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notificationsTitle;
+
+  /// No description provided for @markAllRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all as read'**
+  String get markAllRead;
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications yet'**
+  String get notificationsEmpty;
+
+  /// No description provided for @notificationsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your notifications.'**
+  String get notificationsLoadFailed;
+
+  /// No description provided for @unreadLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread'**
+  String get unreadLabel;
+
+  /// No description provided for @notificationNewBooking.
+  ///
+  /// In en, this message translates to:
+  /// **'New booking #{id}'**
+  String notificationNewBooking(int id);
+
+  /// No description provided for @notificationBookingConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking #{id} is confirmed'**
+  String notificationBookingConfirmed(int id);
+
+  /// No description provided for @notificationBookingCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Booking #{id} was cancelled'**
+  String notificationBookingCancelled(int id);
+
+  /// No description provided for @notificationRatingRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'How was your trip? Rate booking #{id}'**
+  String notificationRatingRequest(int id);
+
+  /// No description provided for @shareTrip.
+  ///
+  /// In en, this message translates to:
+  /// **'Share trip'**
+  String get shareTrip;
+
+  /// No description provided for @tripLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Trip link copied'**
+  String get tripLinkCopied;
+
+  /// No description provided for @sharedTripUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip is not available.'**
+  String get sharedTripUnavailable;
 }
 
 class _AppLocalizationsDelegate

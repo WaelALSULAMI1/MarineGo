@@ -1,6 +1,6 @@
 # MarineGo Database Schema
 
-The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql), the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql), the marina registry by [migrations/0009_marina_registry.sql](migrations/0009_marina_registry.sql) owner verification with direct publishing by [migrations/0010_owner_verification.sql](migrations/0010_owner_verification.sql) the single listing text with amenities by [migrations/0011_listing_text_and_amenities.sql](migrations/0011_listing_text_and_amenities.sql) and the simulated payment protection by [migrations/0012_payment_escrow.sql](migrations/0012_payment_escrow.sql).
+The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql), the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql), the marina registry by [migrations/0009_marina_registry.sql](migrations/0009_marina_registry.sql) owner verification with direct publishing by [migrations/0010_owner_verification.sql](migrations/0010_owner_verification.sql) the single listing text with amenities by [migrations/0011_listing_text_and_amenities.sql](migrations/0011_listing_text_and_amenities.sql), the simulated payment protection by [migrations/0012_payment_escrow.sql](migrations/0012_payment_escrow.sql) and in-app notification state by [migrations/0013_notification_state.sql](migrations/0013_notification_state.sql).
 
 ## Listing details (migration 0002)
 
@@ -161,6 +161,20 @@ Prototype only: `payment_protections` holds simulated states and stores no card,
 | `notifications.notification_type` | Adds `booking_cancelled`, sent to the customer, with the reason, when the boat owner cancels their booking. |
 
 **Existing data.** Bookings made through the API before this migration get a `pending` payment, or a `cancelled` one if already cancelled, with the trip end from the listing's current schedule. A demo payment that was already released counts as confirmed by both sides at its creation time, or at its trip's end if that is later. Other existing payments, and all bookings, are unchanged.
+
+## In-app notifications (migration 0013, Issue #13)
+
+Users read their own notifications in the app (`/me/notifications`). Notifications are only stored, never pushed.
+The booking service creates them after a booking change has committed: a new booking (to the boat owner), a confirmed
+booking (to the customer), a cancellation (to the other party) and a completed trip (a rating request to the customer).
+
+| Column / index | Purpose |
+|---|---|
+| `notifications.read_at` | When the user read the notification; `NULL` while unread. |
+| `notifications.booking_id` | The booking the notification is about (`NULL` for others), so the app can open it. |
+| `notifications_booking_event_key` | Unique `(booking_id, user_id, notification_type)` where `booking_id` is set: each booking event is stored once per person, so a repeated request never duplicates it. It also indexes the foreign key. |
+
+**Existing data.** Existing notifications keep their text and become unread notifications without a booking.
 
 ## Accounts and roles (Issue #5)
 
