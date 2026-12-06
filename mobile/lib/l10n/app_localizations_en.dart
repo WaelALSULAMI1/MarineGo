@@ -2584,4 +2584,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sharedTripUnavailable => 'This trip is not available.';
+
+  @override
+  String notificationOwnerReason(String reason) {
+    return 'The boat owner cancelled it. Reason: “$reason”';
+  }
+
+  @override
+  String get notificationActionFailed =>
+      'Could not update your notifications. Please try again.';
 }

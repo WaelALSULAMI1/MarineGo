@@ -103,19 +103,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  /// Sends a read change and shows the list the server returns.
-  Future<void> _update(Future<NotificationInbox> Function(ApiClient api, String idToken) request) async {
-    final inbox = await widget.auth.authorized(request);
-    if (mounted) {
-      setState(() => _inbox = inbox);
+  /// Sends a read change and shows the list the server returns. If it fails, the list stays as it was and the user
+  /// is told, so they can try again; returns whether it succeeded.
+  Future<bool> _update(Future<NotificationInbox> Function(ApiClient api, String idToken) request) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = AppLocalizations.of(context).notificationActionFailed;
+    try {
+      final inbox = await widget.auth.authorized(request);
+      if (mounted) {
+        setState(() => _inbox = inbox);
+      }
+      return true;
+    } on Exception {
+      messenger.showSnackBar(SnackBar(content: Text(failed)));
+      return false;
     }
   }
 
   Future<void> _markAllRead() => _update((api, idToken) => api.markAllNotificationsRead(idToken));
 
   Future<void> _open(AppNotification notification) async {
-    if (!notification.read) {
-      await _update((api, idToken) => api.markNotificationRead(idToken, notification.id));
+    if (!notification.read && !await _update((api, idToken) => api.markNotificationRead(idToken, notification.id))) {
+      return;
     }
     final bookingId = notification.bookingId;
     if (bookingId != null && widget.auth.profile?.role == UserRole.customer && mounted) {
@@ -175,8 +184,8 @@ class _NotificationTile extends StatelessWidget {
   final AppNotification notification;
   final VoidCallback onTap;
 
-  /// A localized text from the notification type and booking number. Other notifications, and the owner's reason
-  /// for a cancellation, are only in the server's message.
+  /// A localized text from the notification type and booking number. Other notifications are only in the server's
+  /// message.
   String _title(AppLocalizations l10n) => switch ((notification.type, notification.bookingId)) {
         ('new_booking', final int id) => l10n.notificationNewBooking(id),
         ('booking_confirmation', final int id) => l10n.notificationBookingConfirmed(id),
@@ -189,7 +198,11 @@ class _NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final sentOn = DateFormat.yMMMd(l10n.localeName).add_jm().format(notification.sentAt.toLocal());
-    final showMessage = notification.type == 'booking_cancelled' && notification.bookingId != null;
+    final reason = notification.reason;
+    final ownerCancelled = reason == null
+        ? null
+        : '${l10n.notificationOwnerReason(reason)}\n'
+            '${notification.refunded == true ? l10n.paymentRefundedHint : l10n.paymentCancelledHint}';
     return ListTile(
       onTap: onTap,
       leading: Icon(
@@ -201,7 +214,7 @@ class _NotificationTile extends StatelessWidget {
         _title(l10n),
         style: TextStyle(fontWeight: notification.read ? FontWeight.w400 : FontWeight.w700),
       ),
-      subtitle: Text(showMessage ? '${notification.message}\n$sentOn' : sentOn),
+      subtitle: Text(ownerCancelled == null ? sentOn : '$ownerCancelled\n$sentOn'),
     );
   }
 }

@@ -13,13 +13,19 @@ import 'package:material_ui/material_ui.dart';
 import 'passenger_test.dart' show tap;
 import 'test_helpers.dart';
 
-Map<String, dynamic> notificationJson(int id, String type, {int? bookingId = 900, bool read = false}) => {
+const ownerReason = 'عطل في المحرك - Engine fault';
+
+Map<String, dynamic> notificationJson(int id, String type,
+        {int? bookingId = 900, bool read = false, String? reason, bool? refunded}) =>
+    {
       'id': id,
       'type': type,
-      'message': 'Booking #$bookingId was cancelled. Reason: "Engine fault".',
+      'message': reason ?? 'Booking #$bookingId for Sunset trip on 2035-11-20 was cancelled.',
       'booking_id': bookingId,
       'sent_at': '2035-11-20T09:00:00Z',
       'read': read,
+      'reason': reason,
+      'refunded': refunded,
     };
 
 /// The fake backend plus `/me/notifications` as the server answers it, recording every notification request.
@@ -29,6 +35,7 @@ class Inbox {
   final List<Map<String, dynamic>> notifications;
   final requests = <String>[];
   bool fails = false;
+  bool actionsFail = false;  // only marking as read fails
 
   Map<String, dynamic> get json => {
         'unread_count': notifications.where((item) => item['read'] != true).length,
@@ -44,7 +51,7 @@ class Inbox {
             return backend.handle(request);
           }
           requests.add('${request.method} $path');
-          if (fails) {
+          if (fails || (actionsFail && request.method == 'POST')) {
             return jsonResponse({'detail': 'error'}, 503);
           }
           for (final item in notifications) {
@@ -86,7 +93,8 @@ void main() {
       testWidgets('the bell counts unread notifications and the list shows them (${l10n.localeName})', (tester) async {
         await start(tester, [
           notificationJson(2, 'booking_confirmation'),
-          notificationJson(1, 'booking_cancelled', read: true),
+          notificationJson(1, 'booking_cancelled', read: true, reason: ownerReason, refunded: true),
+          notificationJson(3, 'booking_cancelled', bookingId: 901, read: true, reason: 'Bad weather', refunded: false),
         ], inEnglish: inEnglish);
         expect(badgeWith('1'), findsOneWidget);
 
@@ -95,7 +103,12 @@ void main() {
         expect(find.byType(NotificationsScreen), findsOneWidget);
         expect(find.text(l10n.notificationBookingConfirmed(900)), findsOneWidget);
         expect(find.text(l10n.notificationBookingCancelled(900)), findsOneWidget);
-        expect(find.textContaining('Reason: "Engine fault"'), findsOneWidget);  // the owner's reason is shown
+        // The owner's reason exactly as written, in the app's own wording, and no English text from the server.
+        expect(find.textContaining(l10n.notificationOwnerReason(ownerReason)), findsOneWidget);
+        expect(find.textContaining(l10n.paymentRefundedHint), findsOneWidget);
+        expect(find.textContaining(l10n.notificationOwnerReason('Bad weather')), findsOneWidget);
+        expect(find.textContaining(l10n.paymentCancelledHint), findsOneWidget);
+        expect(find.textContaining('was cancelled.'), findsNothing);
         expect(unreadIcons(l10n.unreadLabel), findsOneWidget);
         final title = tester.widget<Text>(find.text(l10n.notificationBookingConfirmed(900)));
         expect(title.style?.fontWeight, FontWeight.w700);
@@ -137,6 +150,43 @@ void main() {
       expect(inbox.requests.last, 'POST /me/notifications/read-all');
       expect(find.text(arabic.markAllRead), findsNothing);
       expect(unreadIcons(arabic.unreadLabel), findsNothing);
+    });
+
+    testWidgets('a failed mark as read keeps the list, does not open the booking and can be retried', (tester) async {
+      final inbox = await start(tester, [notificationJson(5, 'booking_confirmation')], inEnglish: true);
+      await tap(tester, find.byTooltip(english.notificationsTitle));
+      inbox.actionsFail = true;
+
+      await tap(tester, find.text(english.notificationBookingConfirmed(900)));
+
+      expect(find.text(english.notificationActionFailed), findsOneWidget);
+      expect(find.byType(BookingDetailsScreen), findsNothing);
+      expect(unreadIcons(english.unreadLabel), findsOneWidget);
+      await tap(tester, find.byType(BackButton));
+      expect(badgeWith('1'), findsOneWidget);
+
+      inbox.actionsFail = false;
+      await tap(tester, find.byTooltip(english.notificationsTitle));
+      await tap(tester, find.text(english.notificationBookingConfirmed(900)));
+      expect(find.byType(BookingDetailsScreen), findsOneWidget);
+      expect(inbox.requests.where((request) => request == 'POST /me/notifications/5/read'), hasLength(2));
+    });
+
+    testWidgets('a failed mark all as read keeps the unread count and can be retried', (tester) async {
+      final inbox = await start(tester, [notificationJson(1, 'new_booking'), notificationJson(2, 'rating_request')]);
+      await tap(tester, find.byTooltip(arabic.notificationsTitle));
+      inbox.actionsFail = true;
+
+      await tap(tester, find.text(arabic.markAllRead));
+
+      expect(find.text(arabic.notificationActionFailed), findsOneWidget);
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+      expect(unreadIcons(arabic.unreadLabel), findsNWidgets(2));
+      inbox.actionsFail = false;
+      await tap(tester, find.text(arabic.markAllRead));
+      expect(unreadIcons(arabic.unreadLabel), findsNothing);
+      await tap(tester, find.byType(BackButton));
+      expect(badgeWith('2'), findsNothing);
     });
 
     testWidgets('no notifications, and a failed load that can be retried', (tester) async {

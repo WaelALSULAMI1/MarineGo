@@ -48,15 +48,25 @@ def test_each_booking_event_reaches_the_right_person(owners: TestClient, db: psy
 def test_a_cancellation_tells_the_other_party(owners: TestClient, db: psycopg.Connection) -> None:
     client = owners
     _, by_customer = booked(client, db)
-    _, by_owner = paid(client, db)
+    _, paid_by_owner = paid(client, db)
+    _, unpaid_by_owner = booked(client, db)
 
     client.post(f"/bookings/{by_customer}/cancel", headers=CUSTOMER)
-    owner_cancels(client, by_owner, reason="Engine fault on the boat")
+    owner_cancels(client, paid_by_owner, reason="عطل في المحرك - Engine fault")
+    owner_cancels(client, unpaid_by_owner, reason="Bad weather")
 
-    assert ("booking_cancelled", by_customer) in events(client, OWNER)
-    cancelled = [item for item in inbox(client, CUSTOMER)["notifications"] if item["type"] == "booking_cancelled"]
-    assert [item["booking_id"] for item in cancelled] == [by_owner]
-    assert '"Engine fault on the boat"' in cancelled[0]["message"] and "refunded in full" in cancelled[0]["message"]
+    def cancellations(headers: dict[str, str]) -> list[tuple]:
+        notifications = inbox(client, headers)["notifications"]
+        return [(n["booking_id"], n["reason"], n["refunded"]) for n in notifications if n["type"] == "booking_cancelled"]
+
+    assert cancellations(OWNER) == [(by_customer, None, None)]
+    # The owner's own words, unchanged and with no English added, and the refund as a fact the app words itself.
+    assert cancellations(CUSTOMER) == [
+        (unpaid_by_owner, "Bad weather", False),
+        (paid_by_owner, "عطل في المحرك - Engine fault", True),
+    ]
+    others = [item for item in inbox(client, CUSTOMER)["notifications"] if item["type"] != "booking_cancelled"]
+    assert others and all(item["reason"] is None and item["refunded"] is None for item in others)
 
 
 def test_repeated_events_are_stored_once(owners: TestClient, db: psycopg.Connection) -> None:

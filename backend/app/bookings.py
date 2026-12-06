@@ -673,15 +673,9 @@ def cancel_by_owner(connection: psycopg.Connection, owner_id: int, booking_id: i
     """The boat owner cancels before departure and the customer is notified with the reason. Returns the listing."""
     with _locking_transaction(connection):
         booking, escrow = _lock(connection, booking_id, OWNER, owner_id, listing_first=True)
-        refund = (
-            "Your simulated payment was refunded in full."
-            if escrow is not None and escrow.status == "held"
-            else "No payment had been held."
-        )
         cancelled = _cancel(connection, booking, escrow)
     if cancelled:
-        detail = f' The boat owner cancelled it. Reason: "{reason}". {refund}'
-        notify_booking(connection, booking_id, "booking_cancelled", detail=detail)
+        notify_booking(connection, booking_id, "booking_cancelled", reason=reason)
     return booking.listing_id
 
 

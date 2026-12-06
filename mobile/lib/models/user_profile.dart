@@ -60,18 +60,26 @@ class AppNotification {
         message = json['message'] as String,
         bookingId = json['booking_id'] as int?,
         sentAt = DateTime.parse(json['sent_at'] as String),
-        read = json['read'] as bool;
+        read = json['read'] as bool,
+        reason = json['reason'] as String?,
+        refunded = json['refunded'] as bool?;
 
   final int id;
 
   /// The server's notification type, such as `booking_confirmation`; the app shows a localized text for it.
   final String type;
 
-  /// The server's text, in English; shown for notifications whose details are only in it.
+  /// The server's text, in English; shown only for notifications the app has no text of its own for.
   final String message;
   final int? bookingId;
   final DateTime sentAt;
   final bool read;
+
+  /// The boat owner's reason for cancelling the user's booking, exactly as they wrote it; null otherwise.
+  final String? reason;
+
+  /// With [reason]: whether a held payment was refunded.
+  final bool? refunded;
 }
 
 /// The user's latest notifications and how many of all their notifications are unread, from `/me/notifications`.

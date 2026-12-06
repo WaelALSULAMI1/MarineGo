@@ -364,7 +364,7 @@ def test_the_owner_can_cancel_a_paid_booking_only_with_a_full_refund_and_a_notic
         (user_id(db, CUSTOMER_UID),),
     ).fetchall()
     assert len(notices) == 1 and notices[0][0] == "booking_cancelled"
-    assert "Engine fault on the boat" in notices[0][1] and "refunded in full" in notices[0][1]
+    assert notices[0][1] == "Engine fault on the boat"  # the reason as written; the app words the refund
     assert owner_cancels(client, booking_id).status_code == 200  # repeating changes nothing
     notices = db.execute("SELECT count(*) FROM notifications WHERE notification_type = 'booking_cancelled'")
     assert notices.fetchone() == (1,)
