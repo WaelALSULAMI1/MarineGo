@@ -2540,4 +2540,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get operatorNoRatings => 'No ratings yet';
+
+  @override
+  String get notificationsTitle => 'Notifications';
+
+  @override
+  String get markAllRead => 'Mark all as read';
+
+  @override
+  String get notificationsEmpty => 'No notifications yet';
+
+  @override
+  String get notificationsLoadFailed => 'Could not load your notifications.';
+
+  @override
+  String get unreadLabel => 'Unread';
+
+  @override
+  String notificationNewBooking(int id) {
+    return 'New booking #$id';
+  }
+
+  @override
+  String notificationBookingConfirmed(int id) {
+    return 'Booking #$id is confirmed';
+  }
+
+  @override
+  String notificationBookingCancelled(int id) {
+    return 'Booking #$id was cancelled';
+  }
+
+  @override
+  String notificationRatingRequest(int id) {
+    return 'How was your trip? Rate booking #$id';
+  }
+
+  @override
+  String get shareTrip => 'Share trip';
+
+  @override
+  String get tripLinkCopied => 'Trip link copied';
+
+  @override
+  String get sharedTripUnavailable => 'This trip is not available.';
 }
