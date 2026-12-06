@@ -177,7 +177,6 @@ class _WeatherCardState extends State<WeatherCard> {
               message: l10n.weatherExperimental,
               icon: Icons.science_outlined,
               color: AppColors.gold,
-              background: AppColors.goldSoft,
             ),
           ],
         ),

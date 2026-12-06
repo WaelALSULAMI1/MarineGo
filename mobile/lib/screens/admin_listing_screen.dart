@@ -221,7 +221,6 @@ class _AdminListingScreenState extends State<AdminListingScreen> with ActionRunn
             child: Spaced(
               gap: AppSpacing.md - 4,
               children: [
-                InfoNote(message: l10n.legacyDocumentsHint, icon: Icons.history),
                 for (final document in listing.legacyDocuments)
                   DocumentReviewCard(
                     document: document,
@@ -405,7 +404,7 @@ class _Moderation extends StatelessWidget {
               label: Text(l10n.restoreListing),
             )
           else
-            InfoNote(message: l10n.moderationNotPublished, color: AppColors.gold, background: AppColors.goldSoft),
+            InfoNote(message: l10n.moderationNotPublished, color: AppColors.gold),
           const SizedBox(height: AppSpacing.sm),
           TextButton.icon(
             onPressed: onOpenOwner,
@@ -431,29 +430,23 @@ class _BlockerList extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: AppColors.goldSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md - 2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.blockersTitle, style: textTheme.titleSmall?.copyWith(color: AppColors.ink)),
-            for (final blocker in blockers)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.radio_button_unchecked, size: 18, color: AppColors.gold),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(child: Text(blocker.label(l10n), style: textTheme.bodyMedium)),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.blockersTitle, style: textTheme.titleSmall?.copyWith(color: AppColors.ink)),
+        for (final blocker in blockers)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.radio_button_unchecked, size: 18, color: AppColors.gold),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: Text(blocker.label(l10n), style: textTheme.bodyMedium)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

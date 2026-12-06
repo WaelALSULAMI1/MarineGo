@@ -7,8 +7,8 @@ import '../services/auth_controller.dart';
 import '../services/auth_service.dart';
 import '../services/validators.dart';
 import '../theme/app_theme.dart';
+import '../widgets/admin_ui.dart';
 import '../widgets/auth_fields.dart';
-import '../widgets/notice_banner.dart';
 
 class SignInForm extends StatefulWidget {
   const SignInForm({super.key, required this.auth, required this.onCreateAccount});
@@ -64,7 +64,7 @@ class _SignInFormState extends State<SignInForm> {
         child: _FormLayout(
           title: l10n.signInTitle,
           children: [
-            if (widget.auth.sessionExpired) NoticeBanner(message: l10n.sessionExpiredNotice),
+            if (widget.auth.sessionExpired) InfoNote(message: l10n.sessionExpiredNotice, icon: Icons.lock_clock_outlined),
             EmailField(controller: _email, enabled: !busy, autovalidateMode: _validation),
             PasswordField(
               controller: _password,
@@ -238,7 +238,7 @@ class _ProfileSetupFormState extends State<ProfileSetupForm> {
           if (_pending == null)
             Text(l10n.profileSetupHint, style: const TextStyle(color: AppColors.muted))
           else
-            NoticeBanner(message: l10n.profileSaveFailedNotice),
+            InfoNote(message: l10n.profileSaveFailedNotice, icon: Icons.error_outline, color: AppColors.error),
           FullNameField(controller: _fullName, enabled: !busy, autovalidateMode: _validation),
           AccountTypeFields(
             role: _role,

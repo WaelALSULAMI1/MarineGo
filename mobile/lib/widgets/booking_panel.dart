@@ -12,7 +12,6 @@ import '../services/auth_controller.dart';
 import '../theme/app_theme.dart';
 import 'admin_ui.dart';
 import 'booking_widgets.dart';
-import 'notice_banner.dart';
 
 /// Date, party size, live availability and price for one trip, and the way into the booking.
 /// What is shown here is informative: the server checks availability again when the booking is made.
@@ -41,8 +40,6 @@ class BookingPanel extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          NoticeBanner(message: trip.isShowcase ? l10n.showcaseTripNotice : l10n.tripNotBookable),
-          const SizedBox(height: AppSpacing.md),
           FilledButton.icon(
             onPressed: null,
             icon: const Icon(Icons.event_busy_outlined),
@@ -372,7 +369,6 @@ class _AvailabilityLine extends StatelessWidget {
         message: message,
         icon: fits ? Icons.event_seat_outlined : Icons.event_busy_outlined,
         color: fits ? AppColors.success : AppColors.error,
-        background: fits ? AppColors.successSoft : AppColors.errorSoft,
       ),
     );
   }
