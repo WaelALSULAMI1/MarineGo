@@ -713,5 +713,7 @@
   "notificationRatingRequest": "كيف كانت رحلتك؟ قيّم الحجز رقم {id}",
   "shareTrip": "مشاركة الرحلة",
   "tripLinkCopied": "نُسخ رابط الرحلة",
-  "sharedTripUnavailable": "هذه الرحلة غير متاحة."
+  "sharedTripUnavailable": "هذه الرحلة غير متاحة.",
+  "notificationOwnerReason": "ألغى صاحب القارب الحجز. السبب: «{reason}»",
+  "notificationActionFailed": "تعذّر تحديث إشعاراتك. حاول مرة أخرى."
 }

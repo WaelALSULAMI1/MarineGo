@@ -1123,5 +1123,13 @@
   },
   "shareTrip": "Share trip",
   "tripLinkCopied": "Trip link copied",
-  "sharedTripUnavailable": "This trip is not available."
+  "sharedTripUnavailable": "This trip is not available.",
+  "notificationOwnerReason": "The boat owner cancelled it. Reason: “{reason}”",
+  "@notificationOwnerReason": {
+    "description": "The reason is the boat owner's own words, shown unchanged.",
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  },
+  "notificationActionFailed": "Could not update your notifications. Please try again."
 }

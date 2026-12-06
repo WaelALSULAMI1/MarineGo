@@ -4,6 +4,10 @@
 committed, and it never raises: if the notification cannot be stored, the failure is logged and the booking change
 stands. Each booking event is stored once per person (unique index of migration 0013), so a repeated request
 never duplicates a notification. Users read and mark only their own notifications.
+
+Stored messages are English; the app shows its own Arabic or English text for each type instead. The one detail it
+cannot write itself is the boat owner's reason for cancelling: that notification stores the reason, exactly as the
+owner wrote it, as its message, and the list returns it as `reason`, with whether the payment was `refunded`.
 """
 
 import logging
@@ -37,6 +41,8 @@ class Notification(BaseModel):
     booking_id: int | None
     sent_at: datetime
     read: bool
+    reason: str | None  # only when the boat owner cancelled the user's booking
+    refunded: bool | None  # with `reason`: whether a held payment was refunded
 
 
 class NotificationList(BaseModel):
@@ -45,9 +51,15 @@ class NotificationList(BaseModel):
 
 
 def notify_booking(
-    connection: psycopg.Connection, booking_id: int, event: BookingEvent, *, to_owner: bool = False, detail: str = ""
+    connection: psycopg.Connection,
+    booking_id: int,
+    event: BookingEvent,
+    *,
+    to_owner: bool = False,
+    reason: str | None = None,
 ) -> None:
-    """Tells the booking's customer, or with `to_owner` its boat owner, about `event`. Never raises."""
+    """Tells the booking's customer, or with `to_owner` its boat owner, about `event`. A boat owner's `reason` for
+    cancelling is stored as the message. Never raises."""
     try:
         row = connection.execute(
             """
@@ -63,7 +75,7 @@ def notify_booking(
         if row is None:
             return
         user_id, title, day = row
-        message = MESSAGES[event].format(id=booking_id, title=title, day=day) + detail
+        message = reason if reason is not None else MESSAGES[event].format(id=booking_id, title=title, day=day)
         connection.execute(
             """
             INSERT INTO notifications (user_id, notification_type, booking_id, message) VALUES (%s, %s, %s, %s)
@@ -83,10 +95,19 @@ def list_notifications(connection: psycopg.Connection, user_id: int) -> Notifica
     with connection.cursor(row_factory=class_row(Notification)) as cursor:
         latest = cursor.execute(
             """
-            SELECT notification_id AS id, notification_type AS type, message, booking_id, sent_at,
-                   read_at IS NOT NULL AS read
-            FROM notifications WHERE user_id = %s
-            ORDER BY sent_at DESC, notification_id DESC LIMIT %s
+            SELECT n.notification_id AS id, n.notification_type AS type, n.message, n.booking_id, n.sent_at,
+                   n.read_at IS NOT NULL AS read,
+                   CASE WHEN owner_cancelled THEN n.message END AS reason,
+                   CASE WHEN owner_cancelled THEN coalesce(p.payment_status = 'refunded', false) END AS refunded
+            FROM notifications n
+            LEFT JOIN bookings b ON b.booking_id = n.booking_id
+            LEFT JOIN payment_protections p ON p.booking_id = n.booking_id
+            -- A cancellation sent to the booking's own customer is always the boat owner's.
+            CROSS JOIN LATERAL (
+                SELECT n.notification_type = 'booking_cancelled' AND n.user_id = b.user_id AS owner_cancelled
+            ) AS kind
+            WHERE n.user_id = %s
+            ORDER BY n.sent_at DESC, n.notification_id DESC LIMIT %s
             """,
             (user_id, LIST_LIMIT),
         ).fetchall()

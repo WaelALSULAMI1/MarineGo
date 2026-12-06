@@ -2582,4 +2582,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sharedTripUnavailable => 'هذه الرحلة غير متاحة.';
+
+  @override
+  String notificationOwnerReason(String reason) {
+    return 'ألغى صاحب القارب الحجز. السبب: «$reason»';
+  }
+
+  @override
+  String get notificationActionFailed => 'تعذّر تحديث إشعاراتك. حاول مرة أخرى.';
 }

@@ -4381,6 +4381,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This trip is not available.'**
   String get sharedTripUnavailable;
+
+  /// The reason is the boat owner's own words, shown unchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The boat owner cancelled it. Reason: “{reason}”'**
+  String notificationOwnerReason(String reason);
+
+  /// No description provided for @notificationActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update your notifications. Please try again.'**
+  String get notificationActionFailed;
 }
 
 class _AppLocalizationsDelegate
