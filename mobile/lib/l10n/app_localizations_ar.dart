@@ -2538,4 +2538,56 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get operatorNoRatings => 'لا توجد تقييمات بعد';
+
+  @override
+  String get notificationsTitle => 'الإشعارات';
+
+  @override
+  String get markAllRead => 'تعليم الكل كمقروء';
+
+  @override
+  String get notificationsEmpty => 'لا توجد إشعارات بعد';
+
+  @override
+  String get notificationsLoadFailed => 'تعذّر تحميل إشعاراتك.';
+
+  @override
+  String get unreadLabel => 'غير مقروء';
+
+  @override
+  String notificationNewBooking(int id) {
+    return 'حجز جديد رقم $id';
+  }
+
+  @override
+  String notificationBookingConfirmed(int id) {
+    return 'تأكد الحجز رقم $id';
+  }
+
+  @override
+  String notificationBookingCancelled(int id) {
+    return 'أُلغي الحجز رقم $id';
+  }
+
+  @override
+  String notificationRatingRequest(int id) {
+    return 'كيف كانت رحلتك؟ قيّم الحجز رقم $id';
+  }
+
+  @override
+  String get shareTrip => 'مشاركة الرحلة';
+
+  @override
+  String get tripLinkCopied => 'نُسخ رابط الرحلة';
+
+  @override
+  String get sharedTripUnavailable => 'هذه الرحلة غير متاحة.';
+
+  @override
+  String notificationOwnerReason(String reason) {
+    return 'ألغى صاحب القارب الحجز. السبب: «$reason»';
+  }
+
+  @override
+  String get notificationActionFailed => 'تعذّر تحديث إشعاراتك. حاول مرة أخرى.';
 }

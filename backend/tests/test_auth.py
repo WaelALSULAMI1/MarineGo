@@ -249,6 +249,9 @@ def test_every_route_outside_public_browsing_requires_a_token(client: TestClient
                 protected.add(path)
     assert protected == {
         "/me",
+        "/me/notifications",
+        "/me/notifications/read-all",
+        "/me/notifications/{notification_id}/read",
         "/owner/summary",
         "/owner/marinas",
         "/owner/listings",

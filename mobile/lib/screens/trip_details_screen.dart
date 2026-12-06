@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart' show NumberFormat;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
@@ -54,6 +55,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     });
   }
 
+  Future<void> _share(String link) async {
+    final copied = AppLocalizations.of(context).tripLinkCopied;
+    await Clipboard.setData(ClipboardData(text: link));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(copied)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -61,7 +70,11 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.trip.title, overflow: TextOverflow.ellipsis),
-        actions: [LanguageButton(onPressed: widget.onToggleLanguage)],
+        actions: [
+          if (widget.apiClient.tripLink(widget.trip.id) case final link?)
+            IconButton(tooltip: l10n.shareTrip, icon: const Icon(Icons.share_outlined), onPressed: () => _share(link)),
+          LanguageButton(onPressed: widget.onToggleLanguage),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
@@ -290,6 +303,57 @@ class _TripFactsCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The trip ID of a shared link's route (`/trips/<id>`, see [ApiClient.tripLink]), or null for any other route.
+int? sharedTripId(String route) {
+  final match = RegExp(r'^/trips/(\d{1,18})$').firstMatch(route);
+  return match == null ? null : int.tryParse(match.group(1)!);
+}
+
+/// Opens a shared trip link. The trip is loaded like any trip customers browse (`GET /trips/{id}`), so a link
+/// to an unpublished, suspended or unknown trip shows that it is not available.
+class SharedTripScreen extends StatefulWidget {
+  const SharedTripScreen({
+    super.key,
+    required this.tripId,
+    required this.apiClient,
+    required this.auth,
+    required this.onToggleLanguage,
+  });
+
+  final int tripId;
+  final ApiClient apiClient;
+  final AuthController auth;
+  final VoidCallback onToggleLanguage;
+
+  @override
+  State<SharedTripScreen> createState() => _SharedTripScreenState();
+}
+
+class _SharedTripScreenState extends State<SharedTripScreen> {
+  late final Future<TripDetails> _trip = widget.apiClient.fetchTrip(widget.tripId);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return FutureBuilder<TripDetails>(
+      future: _trip,
+      builder: (context, snapshot) => snapshot.hasData
+          ? TripDetailsScreen(
+              trip: snapshot.data!,
+              apiClient: widget.apiClient,
+              auth: widget.auth,
+              onToggleLanguage: widget.onToggleLanguage,
+            )
+          : Scaffold(
+              appBar: AppBar(actions: [LanguageButton(onPressed: widget.onToggleLanguage)]),
+              body: snapshot.hasError
+                  ? StatusMessage(icon: Icons.link_off, title: l10n.sharedTripUnavailable)
+                  : StatusMessage.loading(message: l10n.loadingTrips),
+            ),
     );
   }
 }

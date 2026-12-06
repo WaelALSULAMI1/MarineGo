@@ -701,5 +701,19 @@
   "ratingFailed": "تعذّر حفظ تقييمك. يرجى المحاولة مرة أخرى.",
   "operatorRatingLabel": "تقييم المشغّل",
   "operatorRating": "{average} · {count, plural, =1{تقييم واحد} =2{تقييمان} few{{count} تقييمات} other{{count} تقييمًا}}",
-  "operatorNoRatings": "لا توجد تقييمات بعد"
+  "operatorNoRatings": "لا توجد تقييمات بعد",
+  "notificationsTitle": "الإشعارات",
+  "markAllRead": "تعليم الكل كمقروء",
+  "notificationsEmpty": "لا توجد إشعارات بعد",
+  "notificationsLoadFailed": "تعذّر تحميل إشعاراتك.",
+  "unreadLabel": "غير مقروء",
+  "notificationNewBooking": "حجز جديد رقم {id}",
+  "notificationBookingConfirmed": "تأكد الحجز رقم {id}",
+  "notificationBookingCancelled": "أُلغي الحجز رقم {id}",
+  "notificationRatingRequest": "كيف كانت رحلتك؟ قيّم الحجز رقم {id}",
+  "shareTrip": "مشاركة الرحلة",
+  "tripLinkCopied": "نُسخ رابط الرحلة",
+  "sharedTripUnavailable": "هذه الرحلة غير متاحة.",
+  "notificationOwnerReason": "ألغى صاحب القارب الحجز. السبب: «{reason}»",
+  "notificationActionFailed": "تعذّر تحديث إشعاراتك. حاول مرة أخرى."
 }

@@ -21,6 +21,7 @@ import '../widgets/trip_card.dart';
 import 'account_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'my_bookings_screen.dart';
+import 'notifications_screen.dart';
 import 'owner_dashboard_screen.dart';
 import 'trip_details_screen.dart';
 
@@ -158,6 +159,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          ListenableBuilder(
+            listenable: widget.auth,
+            builder: (context, _) => widget.auth.profile == null
+                ? const SizedBox.shrink()
+                : NotificationBell(auth: widget.auth, onToggleLanguage: widget.onToggleLanguage),
+          ),
           ListenableBuilder(
             listenable: widget.auth,
             builder: (context, _) => switch (widget.auth.profile?.role) {

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_localizations.dart';
 import 'screens/home_screen.dart';
+import 'screens/trip_details_screen.dart';
 import 'services/api_client.dart';
 import 'services/auth_controller.dart';
 import 'theme/app_theme.dart';
@@ -25,6 +26,9 @@ class _MarineGoAppState extends State<MarineGoApp> {
     });
   }
 
+  /// Built from the current settings each time, so routes follow a rebuilt app.
+  Widget _home() => HomeScreen(apiClient: widget.apiClient, auth: widget.auth, onToggleLanguage: _toggleLanguage);
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -37,11 +41,23 @@ class _MarineGoAppState extends State<MarineGoApp> {
         AppLocalizations.delegate,
         ...GlobalMaterialLocalizations.delegates,
       ],
-      home: HomeScreen(
-        apiClient: widget.apiClient,
-        auth: widget.auth,
-        onToggleLanguage: _toggleLanguage,
-      ),
+      onGenerateRoute: (settings) => MaterialPageRoute<void>(builder: (context) => _home(), settings: settings),
+      // A shared trip link (`https://…/#/trips/<id>`) opens that trip over the home screen; back returns home.
+      onGenerateInitialRoutes: (initialRoute) {
+        final tripId = sharedTripId(initialRoute);
+        return [
+          MaterialPageRoute<void>(builder: (context) => _home()),
+          if (tripId != null)
+            MaterialPageRoute<void>(
+              builder: (context) => SharedTripScreen(
+                tripId: tripId,
+                apiClient: widget.apiClient,
+                auth: widget.auth,
+                onToggleLanguage: _toggleLanguage,
+              ),
+            ),
+        ];
+      },
     );
   }
 }
