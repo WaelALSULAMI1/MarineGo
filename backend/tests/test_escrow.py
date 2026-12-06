@@ -359,10 +359,12 @@ def test_the_owner_can_cancel_a_paid_booking_only_with_a_full_refund_and_a_notic
     assert response.json()["listing_id"] == trip
     assert payment(db, booking_id)[:2] == ("cancelled", "refunded")
     notices = db.execute(
-        "SELECT notification_type, message FROM notifications WHERE user_id = %s", (user_id(db, CUSTOMER_UID),)
+        "SELECT notification_type, message FROM notifications WHERE user_id = %s "
+        "AND notification_type = 'booking_cancelled'",
+        (user_id(db, CUSTOMER_UID),),
     ).fetchall()
     assert len(notices) == 1 and notices[0][0] == "booking_cancelled"
-    assert "Engine fault on the boat" in notices[0][1] and "refunded in full" in notices[0][1]
+    assert notices[0][1] == "Engine fault on the boat"  # the reason as written; the app words the refund
     assert owner_cancels(client, booking_id).status_code == 200  # repeating changes nothing
     notices = db.execute("SELECT count(*) FROM notifications WHERE notification_type = 'booking_cancelled'")
     assert notices.fetchone() == (1,)
@@ -789,7 +791,8 @@ def test_escrow_migration_keeps_existing_payments_and_adds_missing_ones(connect:
                 (customer, listing_id, status, status),
             ).fetchone()[0]
 
-        assert [m.version for m in apply_migrations(connection, migrations)] == ["0012"]
+        up_to_0012 = [migration for migration in migrations if migration.version <= "0012"]
+        assert [m.version for m in apply_migrations(connection, up_to_0012)] == ["0012"]
 
         kept = connection.execute(
             "SELECT booking_id, amount, payment_status, release_status FROM payment_protections "

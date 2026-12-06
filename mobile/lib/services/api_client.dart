@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../models/admin_review.dart';
@@ -43,9 +44,13 @@ class ApiClient {
     this.timeout = const Duration(seconds: 5),
     this.uploadTimeout = const Duration(seconds: 60),
     this.weatherTimeout = const Duration(seconds: 35),
+    this.publicAppUrl = const String.fromEnvironment('PUBLIC_APP_URL'),
   }) : _httpClient = httpClient ?? http.Client();
 
   final String baseUrl;
+
+  /// The public HTTPS address of the web app (`--dart-define=PUBLIC_APP_URL=…`), used for shared trip links.
+  final String publicAppUrl;
   final Duration timeout;
 
   /// Time allowed for sending or receiving a document file.
@@ -179,6 +184,27 @@ class ApiClient {
       BookingPassengers.fromJson(body as Map<String, dynamic>);
 
   static Booking _bookingFromJson(Object? body) => Booking.fromJson(body as Map<String, dynamic>);
+
+  /// The public link that opens [tripId] in the web app. It holds only the public trip ID. Null when the app knows
+  /// no public address (a mobile build without PUBLIC_APP_URL).
+  String? tripLink(int tripId) {
+    final base = publicAppUrl.isNotEmpty ? publicAppUrl : (kIsWeb ? Uri.base.origin : '');
+    return base.isEmpty ? null : '$base/#/trips/$tripId';
+  }
+
+  Future<NotificationInbox> fetchNotifications(String idToken) {
+    return _parse('/me/notifications', _inboxFromJson, idToken: idToken);
+  }
+
+  Future<NotificationInbox> markNotificationRead(String idToken, int id) {
+    return _parse('/me/notifications/$id/read', _inboxFromJson, idToken: idToken, method: 'POST');
+  }
+
+  Future<NotificationInbox> markAllNotificationsRead(String idToken) {
+    return _parse('/me/notifications/read-all', _inboxFromJson, idToken: idToken, method: 'POST');
+  }
+
+  static NotificationInbox _inboxFromJson(Object? body) => NotificationInbox.fromJson(body as Map<String, dynamic>);
 
   Future<UserProfile> fetchProfile(String idToken) {
     return _parse('/me', _profileFromJson, idToken: idToken);

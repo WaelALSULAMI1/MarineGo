@@ -52,6 +52,48 @@ class UserProfile {
   String get firstName => fullName.trim().split(RegExp(r'\s+')).first;
 }
 
+/// One of the signed-in user's in-app notifications (Issue #13).
+class AppNotification {
+  AppNotification.fromJson(Map<String, dynamic> json)
+      : id = json['id'] as int,
+        type = json['type'] as String,
+        message = json['message'] as String,
+        bookingId = json['booking_id'] as int?,
+        sentAt = DateTime.parse(json['sent_at'] as String),
+        read = json['read'] as bool,
+        reason = json['reason'] as String?,
+        refunded = json['refunded'] as bool?;
+
+  final int id;
+
+  /// The server's notification type, such as `booking_confirmation`; the app shows a localized text for it.
+  final String type;
+
+  /// The server's text, in English; shown only for notifications the app has no text of its own for.
+  final String message;
+  final int? bookingId;
+  final DateTime sentAt;
+  final bool read;
+
+  /// The boat owner's reason for cancelling the user's booking, exactly as they wrote it; null otherwise.
+  final String? reason;
+
+  /// With [reason]: whether a held payment was refunded.
+  final bool? refunded;
+}
+
+/// The user's latest notifications and how many of all their notifications are unread, from `/me/notifications`.
+class NotificationInbox {
+  NotificationInbox.fromJson(Map<String, dynamic> json)
+      : unreadCount = json['unread_count'] as int,
+        notifications = [
+          for (final item in json['notifications'] as List) AppNotification.fromJson(item as Map<String, dynamic>),
+        ];
+
+  final int unreadCount;
+  final List<AppNotification> notifications;
+}
+
 class OwnerSummary {
   OwnerSummary.fromJson(Map<String, dynamic> json)
       : verifiedOperator = json['verified_operator'] as bool,

@@ -144,6 +144,7 @@ def test_relationships_match_erd(db: psycopg.Connection) -> None:
         ("rating_reviews", "bookings"),
         ("rating_reviews", "users"),
         ("notifications", "users"),
+        ("notifications", "bookings"),
     }
 
 

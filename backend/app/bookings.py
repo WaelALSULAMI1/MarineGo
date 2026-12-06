@@ -74,6 +74,7 @@ from app.escrow import (
     pay_refusal,
     status_after_cancellation,
 )
+from app.notifications import notify_booking
 
 SAUDI_TIME = timezone(timedelta(hours=3), "AST")
 MIN_DAYS_AHEAD = 1
@@ -524,6 +525,7 @@ def create_booking(connection: psycopg.Connection, user_id: int, request: Bookin
     except CheckViolation as error:
         # The trigger's own check. Unreachable while this code holds the lock, kept as the last line of defence.
         raise DepartureUnavailable(Availability(False, 0, 0, "not_enough_seats")) from error
+    notify_booking(connection, booking_id, "new_booking", to_owner=True)
     booking = get_booking(connection, user_id, booking_id)
     assert booking is not None
     return booking, True
@@ -661,7 +663,9 @@ def _cancel(connection: psycopg.Connection, booking: _LockedBooking, escrow: Esc
 def cancel_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
     """The customer cancels before departure. Cancelling a cancelled booking again changes nothing."""
     with _locking_transaction(connection):
-        _cancel(connection, *_lock(connection, booking_id, CUSTOMER, user_id, listing_first=True))
+        cancelled = _cancel(connection, *_lock(connection, booking_id, CUSTOMER, user_id, listing_first=True))
+    if cancelled:
+        notify_booking(connection, booking_id, "booking_cancelled", to_owner=True)
     return _customer_view(connection, user_id, booking_id)
 
 
@@ -669,25 +673,10 @@ def cancel_by_owner(connection: psycopg.Connection, owner_id: int, booking_id: i
     """The boat owner cancels before departure and the customer is notified with the reason. Returns the listing."""
     with _locking_transaction(connection):
         booking, escrow = _lock(connection, booking_id, OWNER, owner_id, listing_first=True)
-        if _cancel(connection, booking, escrow):
-            connection.execute(
-                "INSERT INTO notifications (user_id, notification_type, message) VALUES (%s, 'booking_cancelled', %s)",
-                (booking.user_id, _owner_cancellation_notice(booking, escrow, reason)),
-            )
+        cancelled = _cancel(connection, booking, escrow)
+    if cancelled:
+        notify_booking(connection, booking_id, "booking_cancelled", reason=reason)
     return booking.listing_id
-
-
-def _owner_cancellation_notice(booking: _LockedBooking, escrow: Escrow | None, reason: str) -> str:
-    day = booking.departure_at.astimezone(SAUDI_TIME).date().isoformat()
-    refund = (
-        "Your simulated payment was refunded in full."
-        if escrow is not None and escrow.status == "held"
-        else "No payment had been held."
-    )
-    return (
-        f'The boat owner cancelled booking #{booking.booking_id} ({booking.title}, {day}). Reason: "{reason}". '
-        f"{refund}"
-    )
 
 
 def pay_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
@@ -708,6 +697,7 @@ def pay_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -
                 raise EscrowRefused("trip_unavailable")
             _set_payment(connection, booking_id, "payment_status = 'held'")
             _set_status(connection, booking_id, "confirmed")
+    notify_booking(connection, booking_id, "booking_confirmation")
     return _customer_view(connection, user_id, booking_id)
 
 
@@ -731,6 +721,7 @@ def confirm_completion(connection: psycopg.Connection, user_id: int, booking_id:
                 connection, booking_id, "customer_confirmed_at = statement_timestamp(), release_status = 'released'"
             )
             _set_status(connection, booking_id, "completed")
+    notify_booking(connection, booking_id, "rating_request")
     return _customer_view(connection, user_id, booking_id)
 
 
