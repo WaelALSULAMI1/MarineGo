@@ -125,7 +125,7 @@ void main() {
       expect(find.text('Sara Test'), findsOneWidget);
       expect(find.text(arabic.roleCustomer), findsOneWidget);
       expect(find.text(arabic.emailNotVerified), findsOneWidget);
-      expect(find.text(arabic.customerAreaHint), findsOneWidget);
+      expect(find.text(arabic.myBookings), findsOneWidget);
       expect(find.text(arabic.ownerAreaTitle), findsNothing);
       expect(find.text(arabic.adminAreaTitle), findsNothing);
     });
@@ -196,7 +196,7 @@ void main() {
       await tapFilled(tester, arabic.saveProfile);
 
       expect(backend.createdProfiles.single, {'full_name': 'Sara Test', 'role': 'customer'});
-      expect(find.text(arabic.customerAreaHint), findsOneWidget);
+      expect(find.text(arabic.myBookings), findsOneWidget);
     });
 
     testWidgets('while Firebase restores the session the user is never shown as signed out', (tester) async {
@@ -504,7 +504,7 @@ void main() {
       expect(find.text(arabic.profileSetupTitle), findsNothing);
       expect(find.text('Sara Test'), findsOneWidget);
       expect(find.text(arabic.roleCustomer), findsOneWidget);
-      expect(find.text(arabic.customerAreaHint), findsOneWidget);
+      expect(find.text(arabic.myBookings), findsOneWidget);
     });
 
     testWidgets('an Arabic name is accepted and stored as typed', (tester) async {
@@ -520,7 +520,6 @@ void main() {
       await start(tester);
 
       await fillRegistration(tester, boatOwner: true);
-      expect(find.text(arabic.boatOwnerSetupHint), findsOneWidget);
       expect(find.text(arabic.errorRequired), findsOneWidget);
       expect(auth.registerAttempts, isEmpty);
 

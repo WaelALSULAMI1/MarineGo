@@ -277,38 +277,26 @@ class SkeletonBox extends StatelessWidget {
   }
 }
 
-/// A short contextual note, for example what the automatic document checks do and do not mean.
+/// A short contextual line with a leading icon, for example a booking's current state. It is not boxed,
+/// so it reads as part of the content rather than as a callout; [color] tints only the icon.
 class InfoNote extends StatelessWidget {
-  const InfoNote({
-    super.key,
-    required this.message,
-    this.icon = Icons.info_outline,
-    this.color = AppColors.teal,
-    this.background = AppColors.tealSoft,
-  });
+  const InfoNote({super.key, required this.message, this.icon = Icons.info_outline, this.color = AppColors.muted});
 
   final String message;
   final IconData icon;
   final Color color;
-  final Color background;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(AppRadius.md)),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md - 2),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 20, color: color),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(message, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.ink)),
-            ),
-          ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 18, color: color)),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(message, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AppColors.ink)),
         ),
-      ),
+      ],
     );
   }
 }

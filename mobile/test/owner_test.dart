@@ -169,7 +169,7 @@ void main() {
       await tap(tester, find.widgetWithText(FilledButton, arabic.signIn));
 
       expect(find.text(arabic.ownerDashboardTitle), findsNothing);
-      expect(find.text(arabic.customerAreaHint), findsOneWidget);
+      expect(find.text(arabic.myBookings), findsOneWidget);
       expect(backend.listingRequests, isEmpty);
     });
   });
@@ -494,7 +494,7 @@ void main() {
       await openDashboard(tester);
       await openListing(tester, 'رحلة غروب عائلية');
 
-      expect(find.text(arabic.showcaseReadOnly), findsOneWidget);
+      expect(find.text(arabic.showcaseBadge), findsOneWidget);
       for (final label in [arabic.actionArchive, arabic.actionEdit, arabic.actionPublish, arabic.actionDelete]) {
         expect(find.text(label), findsNothing, reason: label);
       }

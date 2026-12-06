@@ -5,7 +5,6 @@ import '../l10n/auth_messages.dart';
 import '../models/user_profile.dart';
 import '../services/validators.dart';
 import '../theme/app_theme.dart';
-import 'notice_banner.dart';
 
 class EmailField extends StatelessWidget {
   const EmailField({super.key, required this.controller, required this.enabled, required this.autovalidateMode});
@@ -91,8 +90,6 @@ class AccountTypeFields extends StatelessWidget {
           onSelectionChanged: enabled ? (selection) => onRoleChanged(selection.single) : null,
         ),
         if (role == UserRole.boatOwner) ...[
-          const SizedBox(height: AppSpacing.md),
-          NoticeBanner(message: l10n.boatOwnerSetupHint),
           const SizedBox(height: AppSpacing.md),
           TextFormField(
             controller: businessName,

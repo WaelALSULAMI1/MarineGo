@@ -12,7 +12,6 @@ import '../theme/app_theme.dart';
 import '../widgets/auth_fields.dart';
 import '../widgets/centered_content.dart';
 import '../widgets/language_button.dart';
-import '../widgets/notice_banner.dart';
 import '../widgets/status_message.dart';
 import 'auth_forms.dart';
 import 'admin_dashboard_screen.dart';
@@ -319,8 +318,6 @@ class _ProfileViewState extends State<_ProfileView> {
           UserRole.customer => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                NoticeBanner(message: l10n.customerAreaHint),
-                const SizedBox(height: AppSpacing.sm),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(

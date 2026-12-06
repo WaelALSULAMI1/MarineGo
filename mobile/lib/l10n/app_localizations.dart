@@ -200,18 +200,6 @@ abstract class AppLocalizations {
   /// **'Showcase'**
   String get showcaseBadge;
 
-  /// No description provided for @showcaseNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'These trips are showcase content for demonstration. They are not real offers and cannot be booked.'**
-  String get showcaseNotice;
-
-  /// No description provided for @showcaseTripNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'This is a showcase trip for demonstration only and cannot be booked.'**
-  String get showcaseTripNotice;
-
   /// No description provided for @tripsFound.
   ///
   /// In en, this message translates to:
@@ -740,12 +728,6 @@ abstract class AppLocalizations {
   /// **'Choose how you will use MarineGo. Administrator accounts are assigned by the MarineGo team only.'**
   String get profileSetupHint;
 
-  /// No description provided for @boatOwnerSetupHint.
-  ///
-  /// In en, this message translates to:
-  /// **'A boat owner account can offer trips only after an administrator approves the listing documents.'**
-  String get boatOwnerSetupHint;
-
   /// No description provided for @saveProfile.
   ///
   /// In en, this message translates to:
@@ -901,12 +883,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Administrators'**
   String get adminAdministrators;
-
-  /// No description provided for @customerAreaHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Your trips are listed under My bookings.'**
-  String get customerAreaHint;
 
   /// No description provided for @sectionLoadFailed.
   ///
@@ -1237,12 +1213,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit listing'**
   String get editListingTitle;
-
-  /// No description provided for @draftSaveNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Saving keeps the listing as a private draft. Customers see it only after you submit it for review and an administrator approves it.'**
-  String get draftSaveNote;
 
   /// No description provided for @sectionBasics.
   ///
@@ -1825,12 +1795,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load the overview.'**
   String get summaryLoadFailed;
-
-  /// No description provided for @reviewDisclaimer.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatic checks cover only the file format and dates. Approval is an administrative decision by MarineGo, not a government verification.'**
-  String get reviewDisclaimer;
 
   /// No description provided for @adminCountPending.
   ///
@@ -3374,12 +3338,6 @@ abstract class AppLocalizations {
   /// **'Earlier documents'**
   String get legacyDocumentsTitle;
 
-  /// No description provided for @legacyDocumentsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Uploaded for this trip before owner verification existed. Kept for history only.'**
-  String get legacyDocumentsHint;
-
   /// No description provided for @listingSuspendedMessage.
   ///
   /// In en, this message translates to:
@@ -3787,12 +3745,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your verification could not be loaded.'**
   String get verificationLoadFailed;
-
-  /// No description provided for @verificationRequirements.
-  ///
-  /// In en, this message translates to:
-  /// **'To publish a trip you need a verified national ID, a verified boat (license and registration) and a captain with a verified license.'**
-  String get verificationRequirements;
 
   /// No description provided for @verificationTitle.
   ///

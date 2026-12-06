@@ -62,14 +62,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get showcaseBadge => 'عرض توضيحي';
 
   @override
-  String get showcaseNotice =>
-      'الرحلات المعروضة محتوى توضيحي لأغراض العرض، وليست عروضًا حقيقية ولا يمكن حجزها.';
-
-  @override
-  String get showcaseTripNotice =>
-      'هذه رحلة توضيحية لأغراض العرض فقط، ولا يمكن حجزها.';
-
-  @override
   String tripsFound(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -414,10 +406,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'اختر طريقة استخدامك لـ MarineGo. حسابات المشرفين يعيّنها فريق MarineGo فقط.';
 
   @override
-  String get boatOwnerSetupHint =>
-      'لا يمكن لحساب مالك القارب عرض رحلات إلا بعد اعتماد المشرف لوثائق الرحلة.';
-
-  @override
   String get saveProfile => 'حفظ الملف الشخصي';
 
   @override
@@ -502,9 +490,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get adminAdministrators => 'المشرفون';
-
-  @override
-  String get customerAreaHint => 'تجد رحلاتك في صفحة حجوزاتي.';
 
   @override
   String get sectionLoadFailed => 'تعذّر تحميل هذا القسم.';
@@ -712,10 +697,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get editListingTitle => 'تعديل الإعلان';
-
-  @override
-  String get draftSaveNote =>
-      'يُحفظ الإعلان كمسودة خاصة بك. لا يراه العملاء إلا بعد إرساله للمراجعة واعتماده من المشرف.';
 
   @override
   String get sectionBasics => 'معلومات الرحلة';
@@ -1048,10 +1029,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get summaryLoadFailed => 'تعذّر تحميل النظرة العامة.';
-
-  @override
-  String get reviewDisclaimer =>
-      'الفحوصات التلقائية تتحقق من صيغة الملف وتواريخه فقط، والاعتماد قرار إداري من MarineGo وليس تحققًا حكوميًا.';
 
   @override
   String get adminCountPending => 'طلبات بانتظار المراجعة';
@@ -1964,10 +1941,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get legacyDocumentsTitle => 'وثائق سابقة';
 
   @override
-  String get legacyDocumentsHint =>
-      'رُفعت لهذه الرحلة قبل نظام توثيق الملاك، وتُحفظ للسجل فقط.';
-
-  @override
   String get listingSuspendedMessage =>
       'تم إيقاف الرحلة. لم يعد بإمكان العملاء رؤيتها أو حجزها.';
 
@@ -2187,10 +2160,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get verificationLoadFailed => 'تعذّر تحميل التوثيق.';
-
-  @override
-  String get verificationRequirements =>
-      'لنشر رحلة تحتاج هوية وطنية موثّقة وقاربًا موثّقًا (الرخصة والاستمارة) وقبطانًا برخصة موثّقة.';
 
   @override
   String get verificationTitle => 'توثيقي';

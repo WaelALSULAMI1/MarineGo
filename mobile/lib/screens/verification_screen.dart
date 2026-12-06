@@ -293,8 +293,6 @@ class _VerificationScreenState extends State<VerificationScreen> with ActionRunn
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(status.hint(l10n), style: textTheme.bodyLarge),
-              const SizedBox(height: AppSpacing.md - 4),
-              InfoNote(message: l10n.verificationRequirements, icon: Icons.checklist_outlined),
             ],
           ),
         ),
@@ -560,7 +558,6 @@ class _OwnerBoat extends StatelessWidget {
                 message: l10n.boatDetailsWaitingOwner,
                 icon: Icons.hourglass_top,
                 color: AppColors.gold,
-                background: AppColors.goldSoft,
               ),
             if (boat.reviewNote != null) ...[
               const SizedBox(height: AppSpacing.sm),
