@@ -261,7 +261,7 @@ void main() {
 
       expect(find.text(arabic.weatherRiskLower), findsOneWidget);
       expect(find.text('لا تُظهر التوقعات ما يدعو للقلق.'), findsOneWidget);
-      expect(find.text(arabic.weatherExperimental), findsOneWidget);
+      expect(find.text(arabic.weatherAiNote), findsOneWidget);
       expect(find.textContaining(formatDay(firstDay, arabic)), findsWidgets);
       // The risk level comes first for the first bookable day, then the recommendation for that same date; the
       // panel's identical date does not repeat them.
@@ -295,7 +295,7 @@ void main() {
 
       expect(find.text(arabic.weatherLoadFailed), findsOneWidget);
       expect(find.text(arabic.weatherRiskLower), findsNothing);
-      expect(find.text(arabic.weatherExperimental), findsOneWidget);
+      expect(find.text(arabic.weatherAiNote), findsOneWidget);
 
       backend.weatherFails = false;
       await tap(tester, inCard);
