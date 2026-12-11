@@ -50,22 +50,27 @@ RECOMMENDATION_SYSTEM = (
     "You are MarineGo's marine weather assistant for passengers who book small-boat trips off Jeddah. Using the AI "
     "risk level and the forecast facts, write at most two natural sentences (at most 45 words in all), speaking "
     "directly to the passenger and starting with the conditions or the advice itself; combine related points into "
-    "one sentence. Pick the one or two conditions that matter most and say what they mean for passengers on board, "
-    "such as the boat moving with the waves, wind on deck or getting wet in the rain, rather than generic "
-    "reminders. {guidance} When you cite a value, copy the number exactly with its unit. Mention nothing that is not "
-    "in the facts: no clothing, equipment or places on the boat, and no adjectives for the sea, the sky, the waves or "
-    "the rain such as calm, rough, choppy, clear, sunny, large, light or heavy; refer to rain only by its amount. "
-    "Never say or imply that the trip is safe or guaranteed. Do not write risk labels, lists, headings, quotation marks or emojis. {style}"
+    "one sentence. Pick the one or two values that matter most to passengers and say what they mean on board, such "
+    "as the boat moving with the waves, wind on deck or getting wet in the rain, rather than generic reminders. "
+    "When you cite a value, copy the number exactly with its unit and name it by its own label: a gust "
+    "value is not the wind speed. Give times only as clock times from the facts, never as a part of the day such as "
+    "afternoon, evening or midnight. Mention the captain only as the person to follow or consult. Mention nothing "
+    "that is not in the facts: no clothing, equipment or places on the boat, no cause of the risk level, and no "
+    "adjectives for the wind, the sea, the sky, the waves or the rain such as strong, high, low, small, calm, rough, "
+    "choppy, clear, sunny, large, light or heavy; refer to rain only by its amount. Never say or imply that the trip "
+    "is safe or guaranteed. Do not write risk labels, lists, headings, quotation marks or emojis. {style}"
 )
+# Given after the facts: the model follows it more closely there than inside the system prompt.
 GUIDANCE = {
     "LOWER_RISK": "The AI rates the risk as lower: you may say the forecast raises no particular concern, without "
     "promising anything.",
-    "CAUTION": "The AI advises caution: say which conditions call for care and how passengers can prepare; do not "
-    "suggest postponing.",
+    "CAUTION": "The AI advises caution: give the values passengers should expect and how to prepare, such as holding "
+    "on as the boat moves; do not suggest postponing.",
     "HIGH_RISK": "The AI rates the risk as high: recommend postponing the trip or reviewing the departure with the "
     "captain, and do not encourage sailing.",
-    "UNKNOWN": "The AI could not assess the risk: say clearly that there is not enough information to judge the "
-    "conditions, and suggest confirming the departure with the captain.",
+    "UNKNOWN": "The AI could not assess the risk: say clearly that there is not enough information to assess it, "
+    "naming any measurement that is not available, and suggest confirming the departure with the captain; do not "
+    "describe the conditions.",
 }
 STYLE = {
     "en": "Write only in English, in a warm, plain and professional tone.",
@@ -73,27 +78,57 @@ STYLE = {
     "words. Use the terms سرعة الرياح, هبّات الرياح, ارتفاع الموج, الأمطار, تمايل القارب and القبطان, the units "
     "كم/س, م, ملم and °م, and Western digits.",
 }
-# Words that describe conditions the forecast does not measure, or promise safety; a note using them is dropped.
+# Words that describe conditions the forecast does not measure, judge a value the AI did not judge, name a part of
+# the day instead of a forecast time, put advice in the captain's mouth, or promise safety; a note using them is
+# dropped.
 UNSUPPORTED = {
     "en": re.compile(
         r"\b(calm|rough|choppy|clear|sunny|cloudy|fog\w*|storm\w*|light|heavy|large|steep|visibility|capsiz\w*|"
+        r"strong(ly)?|weak\w*|small|big|mild|gentle|smooth|high (wind|gust|wave)\w*|(is|are|be) high|"
+        r"morning|afternoon|evening|night|midnight|noon|midday|captain (says|recommends|advises|suggests|asks|wants)|"
         r"safe(ly|ty)?|guarantee\w*)\b",
         re.I,
     ),
-    "ar": re.compile(r"هادئ|هائج|مضطرب|متقلب|صاف|مشمس|غائم|ضباب|عاصف|خفيف|غزير|رؤية|انقلاب|تماسك|آمن|مضمون|نضمن"),
+    "ar": re.compile(
+        r"هادئ|هائج|مضطرب|متقلب|صاف|مشمس|غائم|ضباب|عاصف|خفيف|غزير|رؤية|انقلاب|تماسك|قوي|قوة|ضعيف|صغير|كبير|عالي|"
+        r"مرتفع|منخفض|ملابس|الصباح|صباحًا|الظهيرة|ظهرًا|العصر|المساء|مساءً|الليل|ليلًا|"
+        r"القبطان (يُ?وصي|يُ?نصح|يطلب)|آمن|مضمون|نضمن"
+    ),
 }
 # What a note must say for these risk levels: postpone or review with the captain; not enough information.
 REQUIRED = {
     "HIGH_RISK": {"en": re.compile(r"postpon|captain", re.I), "ar": re.compile(r"تأجيل|القبطان")},
     "UNKNOWN": {
-        "en": re.compile(r"information|not enough|incomplete", re.I),
-        "ar": re.compile(r"معلومات|غير كافية|غير مكتملة"),
+        "en": re.compile(r"information|not enough|incomplete|(cannot|could not|unable to) assess", re.I),
+        "ar": re.compile(r"معلومات|غير كافية|غير مكتملة|(لا يستطيع|لا يمكن|تعذّ?ر) ?(ال)?تقييم"),
     },
 }
 # Recommendations drafted at once; the first that passes validation is used.
 CANDIDATES = 8
-SCRIPT = {"en": re.compile(r"[\u0600-\u06FF]"), "ar": re.compile(r"[A-Za-z]")}
+# Letters a note in that language must not contain.
+SCRIPT = {"en": re.compile(r"[\u0600-\u06FF]"), "ar": re.compile(r"[^\W\d_\u0600-\u06FF]")}
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789.")
+# The measurement terms of a note and its numbers and clock times, with the unit after a number. A value belongs to
+# the measurement its unit names, and among wind and gusts (or for a time) to the term named nearest before it.
+MENTIONS = {
+    language: re.compile(
+        terms + r"|(?P<value>\d{1,2}:\d{2}|\d+(?:\.\d+)?)\s*"
+        r"(?P<unit>km/h|mm|m(?![a-z/])|°C|كم/س|ملم|م(?![\u0600-\u06FF])|°م)?",
+        re.I,
+    )
+    for language, terms in {
+        "en": r"(?P<wind_gusts_kmh>(?:wind )?gust\w*)|(?P<wind_speed_kmh>wind\w*)|(?P<wave_height_m>wave\w*)|"
+        r"(?P<precipitation_mm>rain\w*)|(?P<temperature_c>temperature\w*)",
+        "ar": r"(?P<wind_gusts_kmh>هب\S*(?:\s+الرياح)?)|(?P<wind_speed_kmh>رياح)|(?P<wave_height_m>موج|أمواج)|"
+        r"(?P<precipitation_mm>أمطار|مطر)|(?P<temperature_c>حرار)",
+    }.items()
+}
+UNIT_FIELDS = {
+    **dict.fromkeys(("km/h", "كم/س"), ("wind_speed_kmh", "wind_gusts_kmh")),
+    **dict.fromkeys(("m", "م"), ("wave_height_m",)),
+    **dict.fromkeys(("mm", "ملم"), ("precipitation_mm",)),
+    **dict.fromkeys(("°c", "°م"), ("temperature_c",)),
+}
 
 logger = logging.getLogger("marine_ai")
 
@@ -156,8 +191,8 @@ class MarineAi:
         import torch
 
         facts, allowed = forecast_facts(json.loads(hours_json), risk, language)
-        system = RECOMMENDATION_SYSTEM.format(guidance=GUIDANCE[risk], style=STYLE[language])
-        encoded = self.tokenizer(self._chat(system, facts), return_tensors="pt").to(0)
+        system = RECOMMENDATION_SYSTEM.format(style=STYLE[language])
+        encoded = self.tokenizer(self._chat(system, f"{facts}\n\n{GUIDANCE[risk]}"), return_tensors="pt").to(0)
         torch.manual_seed(0)  # the same forecast always gets the same note
         with torch.no_grad(), self.model.disable_adapter():
             output = self.model.generate(
@@ -220,7 +255,7 @@ def window_prompt(hours: list[dict[str, Any]]) -> str:
 # Labels of the facts given to the recommendation model, in the language it writes in.
 FACT_LABELS = {
     "en": {
-        "risk": "AI risk level", "trip": "Trip: {start} to {end} Saudi time, about {hours} hours",
+        "risk": "AI risk level", "trip": "Trip: {start} to {end} Saudi time",
         "risks": {"LOWER_RISK": "lower risk", "CAUTION": "caution", "HIGH_RISK": "high risk", "UNKNOWN": "unknown"},
         "wind_speed_kmh": ("Wind", "km/h"), "wind_gusts_kmh": ("Gusts", "km/h"),
         "wave_height_m": ("Significant wave height", "m"), "temperature_c": ("Air temperature", "°C"),
@@ -228,8 +263,7 @@ FACT_LABELS = {
         "rain_total": "{total} mm in total", "no_rain": "none",
     },
     "ar": {
-        "risk": "مستوى الخطورة بحسب الذكاء الاصطناعي", "trip": "الرحلة: من {start} إلى {end} بتوقيت السعودية، "
-        "نحو {hours} ساعات",
+        "risk": "مستوى الخطورة بحسب الذكاء الاصطناعي", "trip": "الرحلة: من {start} إلى {end} بتوقيت السعودية",
         "risks": {"LOWER_RISK": "خطورة منخفضة", "CAUTION": "حذر", "HIGH_RISK": "خطورة عالية", "UNKNOWN": "غير معروف"},
         "wind_speed_kmh": ("سرعة الرياح", "كم/س"), "wind_gusts_kmh": ("هبّات الرياح", "كم/س"),
         "wave_height_m": ("ارتفاع الموج", "م"), "temperature_c": ("درجة الحرارة", "°م"),
@@ -240,14 +274,13 @@ FACT_LABELS = {
 FACT_DIGITS = {"wind_speed_kmh": 0, "wind_gusts_kmh": 0, "wave_height_m": 1, "temperature_c": 0}
 
 
-def forecast_facts(hours: list[dict[str, Any]], risk: str, language: str) -> tuple[str, set[float]]:
-    """The facts the note may use, in `language` and rounded as the app shows them, and every number among them."""
+def forecast_facts(hours: list[dict[str, Any]], risk: str, language: str) -> tuple[str, dict[str, set[str]]]:
+    """The facts the note may use, in `language` and rounded as the app shows them, and the values and clock times
+    among them by measurement ("trip" for the departure and return times)."""
     labels = FACT_LABELS[language]
-    start, end = datetime.fromisoformat(hours[0]["time"]), datetime.fromisoformat(hours[-1]["time"])
-    duration = round((end - start).total_seconds() / 3600)
-    trip = labels["trip"].format(start=saudi_hour(hours[0]["time"]), end=saudi_hour(hours[-1]["time"]), hours=duration)
-    lines = [f"{labels['risk']}: {labels['risks'][risk]}", trip]
-    allowed: set[float] = {duration}
+    start, end = saudi_hour(hours[0]["time"]), saudi_hour(hours[-1]["time"])
+    lines = [f"{labels['risk']}: {labels['risks'][risk]}", labels["trip"].format(start=start, end=end)]
+    allowed = {"trip": {start, end}}
     for field, digits in FACT_DIGITS.items():
         label, unit = labels[field]
         known = [(h[field], h["time"]) for h in hours if h[field] is not None]
@@ -255,27 +288,29 @@ def forecast_facts(hours: list[dict[str, Any]], risk: str, language: str) -> tup
             lines.append(f"{label}: {labels['missing']}")
             continue
         low, high = round(min(v for v, _ in known), digits), round(max(v for v, _ in known), digits)
-        allowed |= {low, high}
+        allowed[field] = {f"{low:g}", f"{high:g}"}
         if low == high:
             lines.append(f"{label}: {high:g} {unit}")
         else:
-            peak = labels["highest"].format(time=saudi_hour(max(known)[1]))
+            time = saudi_hour(max(known)[1])
+            allowed[field].add(time)
+            peak = labels["highest"].format(time=time)
             lines.append(f"{label}: {low:g}–{high:g} {unit}، {peak}" if language == "ar" else
                          f"{label}: {low:g}–{high:g} {unit}, {peak}")
     rain = [h["precipitation_mm"] for h in hours if h["precipitation_mm"] is not None]
     total = round(sum(rain), 1)
-    allowed.add(total)
     if not rain:
         rain_text = labels["missing"]
     else:
+        allowed["precipitation_mm"] = {f"{total:g}"}
         rain_text = labels["rain_total"].format(total=f"{total:g}") if total else labels["no_rain"]
     lines.append(f"{labels['rain']}: {rain_text}")
     return "\n".join(lines), allowed
 
 
-def is_valid(text: str, allowed: set[float], language: str, risk: str) -> bool:
+def is_valid(text: str, allowed: dict[str, set[str]], language: str, risk: str) -> bool:
     """One or two sentences in `language` only, no risk label or unsupported description, the advice the risk level
-    requires, and no number that is not among the facts (times such as 17:00 excepted)."""
+    requires, and every number and clock time among the facts of the measurement it belongs to (see MENTIONS)."""
     if not text or len(text) > 400 or any(label in text for label in LABELS):
         return False
     if SCRIPT[language].search(text) or UNSUPPORTED[language].search(text):
@@ -284,9 +319,19 @@ def is_valid(text: str, allowed: set[float], language: str, risk: str) -> bool:
         return False
     if len(re.findall(r"[.!?؟](?=\s|$)", text)) > 2:
         return False
-    western = text.translate(ARABIC_DIGITS)
-    times = {int(part) for match in re.findall(r"\d{1,2}:\d{2}", western) for part in match.split(":")}
-    return all(float(n) in allowed or float(n) in times for n in re.findall(r"\d+(?:\.\d+)?", western))
+    term = None
+    for match in MENTIONS[language].finditer(text.translate(ARABIC_DIGITS)):
+        if match["value"] is None:
+            term = match.lastgroup
+            continue
+        hour, _, minute = match["value"].partition(":")
+        value = f"{int(hour):02d}:{minute}" if minute else f"{float(hour):g}"
+        fields = UNIT_FIELDS.get((match["unit"] or "").lower(), tuple(allowed))
+        if term in fields:
+            fields = (term,)
+        if not any(value in allowed.get(field, ()) for field in ("trip", *fields)):
+            return False
+    return True
 
 
 def parse_request(raw: bytes) -> tuple[str, str, bool]:
