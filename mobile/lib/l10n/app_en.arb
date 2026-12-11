@@ -79,7 +79,7 @@
   "scheduleNote": "Typical schedule in Saudi Arabia time (UTC+3). Not live availability.",
   "aboutTrip": "About this trip",
   "weatherTitle": "Smart weather assistant",
-  "weatherExperimental": "Experimental AI assessment, not a guarantee of marine safety. Always follow the captain and official weather warnings.",
+  "weatherAiNote": "This analysis is entirely AI-based, so some estimates may vary slightly. Always follow the captain and official weather warnings.",
   "weatherForTrip": "Forecast for {day}, {from} – {to}",
   "@weatherForTrip": {"placeholders": {"day": {"type": "String"}, "from": {"type": "String"}, "to": {"type": "String"}}},
   "weatherLoading": "Checking the marine forecast…",

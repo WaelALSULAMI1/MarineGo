@@ -164,8 +164,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get weatherTitle => 'Smart weather assistant';
 
   @override
-  String get weatherExperimental =>
-      'Experimental AI assessment, not a guarantee of marine safety. Always follow the captain and official weather warnings.';
+  String get weatherAiNote =>
+      'This analysis is entirely AI-based, so some estimates may vary slightly. Always follow the captain and official weather warnings.';
 
   @override
   String weatherForTrip(String day, String from, String to) {
