@@ -220,17 +220,24 @@ def test_parse_request_refuses_anything_else(body: bytes | dict[str, Any]) -> No
         service.parse_request(raw)
 
 
-def test_forecast_facts_are_rounded_as_the_app_shows_them_and_list_every_allowed_number() -> None:
+def test_forecast_facts_are_rounded_as_the_app_shows_them_and_list_the_allowed_values_by_measurement() -> None:
     assert EN_FACTS.splitlines() == [
         "AI risk level: caution",
-        "Trip: 16:00 to 18:00 Saudi time, about 2 hours",
+        "Trip: 16:00 to 18:00 Saudi time",
         "Wind: 12–16 km/h, highest at 17:00",
         "Gusts: 21–24 km/h, highest at 17:00",
         "Significant wave height: 0.6–0.8 m, highest at 17:00",
         "Air temperature: 27–29 °C, highest at 17:00",
         "Rain: 0.5 mm in total",
     ]
-    assert ALLOWED == {2, 12, 16, 21, 24, 0.6, 0.8, 27, 29, 0.5}
+    assert ALLOWED == {
+        "trip": {"16:00", "18:00"},
+        "wind_speed_kmh": {"12", "16", "17:00"},
+        "wind_gusts_kmh": {"21", "24", "17:00"},
+        "wave_height_m": {"0.6", "0.8", "17:00"},
+        "temperature_c": {"27", "29", "17:00"},
+        "precipitation_mm": {"0.5"},
+    }
 
     arabic, _ = service.forecast_facts(TRIP, "HIGH_RISK", "ar")
     assert arabic.splitlines()[0] == "مستوى الخطورة بحسب الذكاء الاصطناعي: خطورة عالية"
@@ -282,6 +289,27 @@ def test_forecast_facts_say_when_a_value_is_missing_or_there_is_no_rain() -> Non
         ("هبّات الرياح 24 km/h.", "ar", "CAUTION", False),
         ("نوصي بتأجيل الرحلة.", "ar", "HIGH_RISK", True),
         ("لا تتوفر معلومات كافية للحكم على الظروف.", "ar", "UNKNOWN", True),
+        # Each value and time must belong to the measurement it is given for (notes the model actually wrote).
+        ("Wind of 12–16 km/h and gusts up to 24 km/h at 17:00.", "en", "CAUTION", True),
+        ("Wind gusts reach 21–24 km/h, and waves 0.8 m.", "en", "CAUTION", True),
+        ("Wind will reach 21–24 km/h around 17:00.", "en", "CAUTION", False),  # the gust values as wind
+        ("تصل سرعة الرياح إلى 24 كم/س.", "ar", "CAUTION", False),
+        ("تصل هبّات الرياح إلى 24 كم/س وارتفاع الموج إلى 0.8 م.", "ar", "CAUTION", True),
+        ("Gusts reach 24 km/h at 17:30.", "en", "CAUTION", False),  # a time not in the facts
+        ("Expect gusts of 24 km/h; departure is at 16:00.", "en", "CAUTION", True),  # the trip's own times
+        ("Waves of 24 m may move the boat.", "en", "CAUTION", False),  # a gust value as a wave height
+        ("The air stays at 28 °C.", "en", "LOWER_RISK", False),
+        ("Gusts reach 24 km/h around midnight.", "en", "CAUTION", False),  # a part of the day, not a forecast time
+        ("تشتد الرياح في وقت الظهيرة.", "ar", "CAUTION", False),
+        ("High winds may make the trip difficult, so consider postponing it.", "en", "HIGH_RISK", False),
+        ("الرياح قوية، لذا يُنصح بتأجيل الرحلة.", "ar", "HIGH_RISK", False),
+        ("Wind and waves will be high, with gusts up to 24 km/h; follow the captain.", "en", "HIGH_RISK", False),
+        ("القبطان يوصي بالبقاء في مكان مظلل.", "ar", "LOWER_RISK", False),  # advice put in the captain's mouth
+        ("ارتدِ ملابس مغلقة واتبع تعليمات القبطان.", "ar", "LOWER_RISK", False),
+        ("The AI cannot assess the risk due to missing wave height data. Confirm with the captain before departure.",
+         "en", "UNKNOWN", True),
+        ("الذكاء الاصطناعي لا يستطيع تقييم الخطورة بسبب غياب بيانات ارتفاع الموج.", "ar", "UNKNOWN", True),
+        ("ارتفاع الموج 0.8 م، تأكد من تثبيت نفسك على甲板.", "ar", "CAUTION", False),  # another script
     ],
 )
 def test_is_valid_drops_unsupported_or_unsafe_recommendations(text: str, language: str, risk: str, valid: bool) -> None:
@@ -299,4 +327,4 @@ def test_the_apps_fallback_advice_passes_the_same_checks(language: str) -> None:
         "UNKNOWN": "weatherAdviceUnknown",
     }
     for risk, key in advice.items():
-        assert service.is_valid(arb[key], set(), language, risk), arb[key]
+        assert service.is_valid(arb[key], {}, language, risk), arb[key]
