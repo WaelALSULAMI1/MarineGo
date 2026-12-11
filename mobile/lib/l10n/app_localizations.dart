@@ -320,11 +320,11 @@ abstract class AppLocalizations {
   /// **'Smart weather assistant'**
   String get weatherTitle;
 
-  /// No description provided for @weatherExperimental.
+  /// No description provided for @weatherAiNote.
   ///
   /// In en, this message translates to:
-  /// **'Experimental AI assessment, not a guarantee of marine safety. Always follow the captain and official weather warnings.'**
-  String get weatherExperimental;
+  /// **'This analysis is entirely AI-based, so some estimates may vary slightly. Always follow the captain and official weather warnings.'**
+  String get weatherAiNote;
 
   /// No description provided for @weatherForTrip.
   ///

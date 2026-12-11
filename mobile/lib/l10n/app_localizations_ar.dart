@@ -171,8 +171,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get weatherTitle => 'مساعد الطقس الذكي';
 
   @override
-  String get weatherExperimental =>
-      'تقييم تجريبي بالذكاء الاصطناعي، وليس ضمانًا للسلامة البحرية. اتبع دائمًا تعليمات القبطان وتحذيرات الطقس الرسمية.';
+  String get weatherAiNote =>
+      'يعتمد هذا التحليل على الذكاء الاصطناعي بشكل كامل، لذلك قد تظهر بعض الفروقات البسيطة في التقدير. اتبع دائمًا تعليمات القبطان وتحذيرات الطقس الرسمية.';
 
   @override
   String weatherForTrip(String day, String from, String to) {
