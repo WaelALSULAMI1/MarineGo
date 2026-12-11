@@ -173,11 +173,7 @@ class _WeatherCardState extends State<WeatherCard> {
             const SizedBox(height: AppSpacing.md),
             Semantics(liveRegion: true, child: body),
             const SizedBox(height: AppSpacing.md),
-            InfoNote(
-              message: l10n.weatherExperimental,
-              icon: Icons.science_outlined,
-              color: AppColors.gold,
-            ),
+            InfoNote(message: l10n.weatherAiNote, icon: Icons.auto_awesome_outlined),
           ],
         ),
       ),
