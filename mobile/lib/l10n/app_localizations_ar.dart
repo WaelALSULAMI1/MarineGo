@@ -1377,9 +1377,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر الاتصال بـ MarineGo. حاول مرة أخرى، ولن يتكرر الحجز إذا كان قد حُفظ بالفعل.';
 
   @override
-  String get departureNoLongerAvailable => 'لم يعد هذا الموعد متاحًا';
-
-  @override
   String get chooseAnotherDate => 'اختر تاريخًا آخر';
 
   @override

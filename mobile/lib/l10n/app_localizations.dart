@@ -2390,12 +2390,6 @@ abstract class AppLocalizations {
   /// **'We could not reach MarineGo. Try again: if the booking was already saved, you will not be booked twice.'**
   String get bookingNetworkError;
 
-  /// No description provided for @departureNoLongerAvailable.
-  ///
-  /// In en, this message translates to:
-  /// **'This departure is no longer available'**
-  String get departureNoLongerAvailable;
-
   /// No description provided for @chooseAnotherDate.
   ///
   /// In en, this message translates to:

@@ -1380,10 +1380,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'We could not reach MarineGo. Try again: if the booking was already saved, you will not be booked twice.';
 
   @override
-  String get departureNoLongerAvailable =>
-      'This departure is no longer available';
-
-  @override
   String get chooseAnotherDate => 'Choose another date';
 
   @override

@@ -44,13 +44,15 @@ The weather risk comes from the local AI service. Start it in a separate termina
 |---|---|---|
 | `GET /health` | Service is running | `200 {"status": "ok"}` |
 | `GET /health/db` | PostgreSQL connection works | `200 {"status": "ok", "database": "connected"}`, otherwise `503` |
-| `GET /trips` | Approved, scheduled trip listings (summary), bookable trips first. Optional filters: `q` (title or marina, up to 100 characters), `marina`, `trip_type`, `booking_type`, `min_price`, `max_price`, `min_capacity` | `200` list, `[]` when none match; `422` for invalid values or `min_price > max_price` |
+| `GET /trips` | Published, scheduled trip listings whose verification requirements still hold (summary), bookable trips first. Optional filters: `q` (title or marina, up to 100 characters), `marina`, `trip_type`, `booking_type`, `min_price`, `max_price`, `min_capacity` | `200` list, `[]` when none match; `422` for invalid values or `min_price > max_price` |
 | `GET /trips/filters` | Marinas, trip types, price range and largest capacity among visible trips, for the browse filters | `200` |
 | `GET /trips/{trip_id}` | One visible trip with description, amenities on board, operator name and Google Maps link | `200`; `404` if not visible; `422` for an invalid id |
 | `GET /trips/{trip_id}/availability` | Seats left on one departure; optional `?date=YYYY-MM-DD` (default: first bookable day) and `?seats=n` for a price quote | `200`; `404` if not visible; `409` for showcase trips; `422` outside the booking window or for a party larger than the boat |
 | `GET /trips/{trip_id}/weather?date=YYYY-MM-DD&language=en\|ar&recommendation=true\|false` | Hourly forecast from departure to return on that date (default: the first bookable day), the experimental AI risk level and, unless `recommendation=false` (an answer in well under a second), the AI recommendation; source and freshness | `200` (also when `overall_risk` is `UNKNOWN`, see `status`); `404` if not visible; `422` for a past date, one after the booking window or another language |
 | `GET /me` | Signed-in user's profile and role | `200`; `404` until the profile is created |
 | `POST /me` | Create the profile once after sign-up: `full_name`, `role` (`customer` or `boat_owner`) and, for boat owners only, `business_name` | `201`; `409` if it already exists; `422` for invalid data |
+| `GET /me/notifications` | Any signed-in user: their latest 50 notifications, newest first, and `unread_count` | `200`; `403` without a profile |
+| `POST /me/notifications/{notification_id}/read` / `POST /me/notifications/read-all` | Mark one, or all, of the user's own notifications as read; returns the updated list | `200`; `404` for another user's notification |
 | `GET /owner/summary` | Boat owners only: `verification_status` (`unverified`, `pending`, `verified`, `expired`, `rejected` or `suspended`) and listing counts by status | `200` |
 | `GET /owner/marinas` | Boat owners only: the active registered marinas a listing can use | `200` list |
 | `GET /owner/documents` | Every version of the owner's identity, boat and captain documents, newest first, with review results | `200` list |
@@ -88,6 +90,9 @@ The weather risk comes from the local AI service. Start it in a separate termina
 | `GET /bookings` | Customers only: their own bookings, latest departure first | `200` list |
 | `GET /bookings/{booking_id}` | One of the customer's bookings | `200`; `404` (also for other customers' bookings) |
 | `POST /bookings/{booking_id}/cancel` | Cancels an upcoming `pending` or `confirmed` booking and releases its seats; repeating it changes nothing | `200`; `404`; `409` once departed or completed |
+| `POST /bookings/{booking_id}/rating` | Customers only: `{"rating": 1-5}` for their own `completed` booking, once | `201`; `404`; `409` if not completed or already rated; `422` |
+
+Passenger details, simulated payment and the owner's booking actions are listed in their sections below.
 
 ### Boat owner listings (Issues #6 and #11)
 
@@ -168,6 +173,21 @@ Administrators verify owners, boats, captains and documents by hand in `app/admi
 - **Errors**: a refused transition is `409` with the reason (for example "Add every passenger's details before paying"); another party's booking is `404`; the wrong role is `403`; request bodies accept only `reason` (`422` for anything else, such as a status).
 - **Concurrency**: every action locks the listing (paying and cancelling), then the booking row, then its payment row, in that order, and checks the state only after holding the locks. Paying and cancelling therefore run one after the other, as do a confirmation and a dispute, and repeated requests change nothing. The database enforces the same rules on its own (migration 0012): release needs both confirmations and no dispute, confirmations only on a held payment, a trigger compares every new confirmation and every release with the database's own clock (the trip's end must have passed and no confirmation may be dated in the future), and another trigger refuses every other transition, such as `released → refunded` or `refunded → released`. Confirmation and dispute times are recorded with the database's clock; if this server's clock runs a few seconds ahead at the trip's end, the database's refusal is returned as the same `409`. `tests/test_escrow.py` covers the rules, every endpoint, the database guards and races between independent connections.
 
+- **Limitations of the prototype**: nothing resolves a dispute (the payment stays `held`); release depends on the customer's confirmation, so a customer who never confirms leaves the payment `held`; and an unpaid `pending` booking has no payment deadline, so it holds its seats until it is cancelled or the trip departs.
+
+### Ratings (Issue #12)
+
+- `POST /bookings/{id}/rating` accepts whole stars only (`{"rating": 1-5}`; any other field, such as a comment, is `422`). Only the booking's customer can rate it, only once it is `completed` (both completion confirmations given) and only once (`409`).
+- The database repeats the rules: `rating_reviews_rating_range`, the unique `(booking_id, user_id)` and the `rating_reviews_enforce_verified` trigger, which accepts only participants of a completed booking.
+- `GET /trips/{id}` returns `operator_rating_average` (one decimal) and `operator_rating_count` over all of the operator's listings. Booking responses carry `rating` and `can_rate`.
+
+### In-app notifications (Issue #13)
+
+- `app/notifications.py` stores a notification after the booking change has committed: `new_booking` (to the boat owner), `booking_confirmation` (to the customer, after paying), `booking_cancelled` (to the other party; an owner's cancellation carries the reason) and `rating_request` (to the customer, after completion).
+- Each booking event is stored once per person (unique index of migration 0013), so a repeated request never duplicates it. If storing fails, the failure is logged and the booking change stands.
+- Notifications are stored in PostgreSQL and read by the app when the home screen or the notification list is opened. There are no push notifications (no Firebase Cloud Messaging) and no e-mail.
+- The stored message is English; the app shows its own Arabic or English text for each type. Users read and mark only their own notifications.
+
 ### Trip weather (Issue #10)
 
 Decision support only: an experimental AI risk category, never a safety guarantee, sailing permission or check of official warnings. It does not change, cancel or block bookings or listings.
@@ -176,7 +196,7 @@ Decision support only: an experimental AI risk category, never a safety guarante
 - **Open-Meteo**: Marine API (`models=meteofrance_wave`) `wave_height`, `wave_direction`, `wave_period`; Forecast API (`models=ecmwf_ifs`) `wind_speed_10m`, `wind_gusts_10m` (preceding-hour maximum), `wind_direction_10m`, `precipitation` (preceding-hour total), `visibility`, `temperature_2m`. These are the models the AI classifier was trained on. Both use `cell_selection=sea` and `WEATHER_FORECAST_DAYS` days (default 7; the Marine API allows at most 8). Each API's grid cell and its distance from the marina are returned. Timeouts `WEATHER_HTTP_TIMEOUT_SECONDS` (default 8 s), two attempts per API, and only network errors and `5xx` are retried. HTTPS uses the operating system's certificate store. Data are CC BY 4.0: show `source_attribution` ("Weather data by Open-Meteo.com", linking to https://open-meteo.com/) wherever the data appear. The free API is non-commercial only (under 10,000 calls a day); a commercial deployment needs an Open-Meteo subscription.
 - **Locations** (migration 0009): the listing's `marina_id` selects a registered marina, and the marina's `zone_key` its weather zone (Obhur or South Corniche). Each zone is forecast from the verified pin of its reference marina ([docs/marina-locations.md](../docs/marina-locations.md)), so every marina in a zone shares one cached forecast. `forecast_location.basis` is `exact_marina` when the departure marina is the reference point and `nearby_marina` otherwise (`approximate: true`, with `distance_from_reference_km` when the marina's own pin is verified). Listings without a registered marina, and zones without a reference point, get `status: LOCATION_UNAVAILABLE`; typed marina text is never matched. The forecast describes the area near the reference point, not the whole route.
 - **Interval**: the departure is the listing's `start_time` on the requested date and the return its `end_time` (Saudi time). Every forecast hour from the departure hour through the return hour is sent to the AI. Dates from today to the end of the booking window are accepted; a date beyond the forecast returns `FORECAST_UNAVAILABLE`.
-- **AI risk assessment** (`app/marine_ai.py` → `ml/marine_ai_service.py`): the only risk classifier, with no rule-based fallback or override. A local service keeps Qwen3-8B (4-bit) with the MarineGo QLoRA v2 adapter loaded and classifies each 4-hour window of the trip as `LOWER_RISK`, `CAUTION`, `HIGH_RISK` or `UNKNOWN`, with the policy frozen on validation data (`HIGH_RISK` when P(HIGH_RISK) ≥ 0.20); the trip gets its most severe window. The same model with the adapter switched off writes a one- or two-sentence recommendation in `language` from the risk level and the trip's forecast (a few seconds; the app first asks with `recommendation=false` and loads the text afterwards). Several drafts are generated and the first valid one is used; a draft is rejected if it cites a number not in the forecast, uses the other language, describes conditions the forecast does not measure, promises safety, or (for `HIGH_RISK` and `UNKNOWN`) leaves out the advice to postpone or the lack of information. With no valid draft, `recommendation` is `null` and the app shows its own localized text. The backend asks the AI only when every trip hour has wind, gusts and waves (otherwise `INSUFFICIENT_DATA`); if the service fails, `AI_UNAVAILABLE` with `retryable: true`. In both cases `overall_risk` is `UNKNOWN` and the forecast is still returned. Settings: `MARINE_AI_URL` (default `http://127.0.0.1:8765`), `MARINE_AI_TIMEOUT_SECONDS` (default 25; the app waits 35 s). At most two assessments wait for the service at once; further requests get `AI_UNAVAILABLE` with `retryable: true` at once, so slow AI answers cannot hold every worker thread of the API. The classifier was trained and evaluated on provisional, rule-derived labels: the result is not verified maritime safety.
+- **AI risk assessment** (`app/marine_ai.py` → `ml/marine_ai_service.py`): the only risk classifier, with no rule-based fallback or override. A local service keeps Qwen3-8B (4-bit) with the MarineGo QLoRA v2 adapter loaded and classifies each 4-hour window of the trip as `LOWER_RISK`, `CAUTION`, `HIGH_RISK` or `UNKNOWN`, with the policy frozen on validation data (`HIGH_RISK` when P(HIGH_RISK) ≥ 0.20); the trip gets its most severe window. The same model with the adapter switched off writes a one- or two-sentence recommendation in `language` from the risk level and the trip's forecast (a few seconds; the app first asks with `recommendation=false` and loads the text afterwards). Several drafts are generated and the first valid one is used; a draft is rejected if it cites a number not in the forecast, uses the other language, describes conditions the forecast does not measure, promises safety, or (for `HIGH_RISK` and `UNKNOWN`) leaves out the advice to postpone or the lack of information. With no valid draft, `recommendation` is `null` and the app shows its own localized text. The backend asks the AI only when every trip hour has wind, gusts and waves (otherwise `INSUFFICIENT_DATA`); if the service fails, `AI_UNAVAILABLE` with `retryable: true`. In both cases `overall_risk` is `UNKNOWN` and the forecast is still returned. Settings: `MARINE_AI_URL` (default `http://127.0.0.1:8765`), `MARINE_AI_TIMEOUT_SECONDS` (default 25; the app waits 35 s). At most two assessments wait for the service at once; further requests get `AI_UNAVAILABLE` with `retryable: true` at once, so slow AI answers cannot hold every worker thread of the API. The classifier was trained and evaluated on provisional, rule-derived labels: the result is not verified maritime safety. See [docs/ai-evaluation.md](../docs/ai-evaluation.md).
 - **Cache-aside** (migration 0008, `weather_forecasts`): one row per weather zone, shared by every trip from a marina in that zone. A request uses the cached copy while it is younger than `WEATHER_CACHE_TTL_MINUTES` (default 180) and covers the trip's hours (or a new download could not cover them either); otherwise it downloads, stores and uses a new forecast. There is no scheduler or background refresh, and a re-download does not mean the provider issued a newer forecast (Open-Meteo does not report model run times). Concurrent requests for the same location wait for one download (a per-process lock, not held in a database transaction; each worker process downloads at most once per TTL). Rows whose forecast ended more than a day ago are deleted on the next save.
 - **Failures**: if Open-Meteo fails, a cached forecast up to 24 hours old is used with `stale: true`, its original `retrieved_at` and a `STALE_FORECAST` limitation; otherwise `status: WEATHER_UNAVAILABLE`, `overall_risk: UNKNOWN`, `retryable: true`.
 - Responses give UTC times, stable `code`s with English `message`s (for the app to translate) and no owner, customer or passenger data.
@@ -204,7 +224,7 @@ Users sign up and sign in with Firebase Authentication (email and password) in t
 - `app/auth.py` verifies the token with the Firebase Admin SDK (signature, expiry, project and issuer). A missing, malformed, expired or forged token returns `401`. Only `FIREBASE_PROJECT_ID` is needed: tokens are checked against Google's public certificates, so no service account key is stored. Until it is set, protected endpoints return `503`.
 - The user's identity comes only from the verified token (`uid`, `email`). Roles are stored in PostgreSQL (`users.role`, with `boat_owners` and `administrators`) and read on every request. Roles or other claims sent by the app, or placed inside the token, are ignored.
 - `require_role(...)` protects role endpoints. A signed-in user without the right role, or without a profile, gets `403`.
-- `POST /me` creates the profile once. Users can only choose `customer` or `boat_owner`; any other role or extra field is rejected with `422`. The full name (and a boat owner's business name) is validated again on the server, independently of the app: 2 to 150 characters, trimmed with repeated spaces collapsed, letters of any script with their accents or diacritics, spaces and the punctuation `' ’ - .`; business names may also contain digits and `, & ( ) /`. Values without letters such as `12345` are refused. Boat owners start as **unverified operators**: `verified_operator` becomes `true` only after an administrator approves one of their listings.
+- `POST /me` creates the profile once. Users can only choose `customer` or `boat_owner`; any other role or extra field is rejected with `422`. The full name (and a boat owner's business name) is validated again on the server, independently of the app: 2 to 150 characters, trimmed with repeated spaces collapsed, letters of any script with their accents or diacritics, spaces and the punctuation `' ’ - .`; business names may also contain digits and `, & ( ) /`. Values without letters such as `12345` are refused. Boat owners start as **unverified operators**: `verified_operator` is `true` while an administrator-approved identity document is valid and the owner is not suspended (see *Verification documents* above). Listings themselves are not approved by an administrator.
 - Administrators are never self-assigned. A team member with database access promotes an existing customer account:
 
   ```powershell
@@ -263,6 +283,7 @@ backend/
 │   ├── bookings.py    # Availability policy, booking transactions, history, cancellation and escrow actions
 │   ├── escrow.py      # Simulated payment protection: states and transition rules (Issue #11)
 │   ├── passengers.py  # Passenger details of a booking and the owner's passenger manifest
+│   ├── notifications.py # In-app notifications of booking events (Issue #13)
 │   ├── document_storage.py # Private file storage and PDF/JPEG/PNG content checks
 │   ├── weather_provider.py # Provider-independent forecast models and the WeatherProvider interface
 │   ├── open_meteo.py  # Open-Meteo adapter (Adapter pattern)
@@ -273,11 +294,11 @@ backend/
 │   └── routers/
 │       ├── health.py  # Health endpoints
 │       ├── trips.py   # Trip search, details, filter options, availability and weather endpoints
-│       ├── me.py      # Signed-in user's profile
+│       ├── me.py      # Signed-in user's profile and notifications
 │       ├── owner.py   # Boat owner summary, boats, captains, listings, and booking completion/cancellation
 │       ├── documents.py # Verification document upload, download and withdraw endpoints
 │       ├── admin.py   # Administrator summary, verification, suspension and moderation endpoints
-│       └── bookings.py # Customer booking, passenger detail and simulated payment endpoints
+│       └── bookings.py # Customer booking, passenger detail, simulated payment and rating endpoints
 └── tests/
 ```
 
@@ -290,7 +311,7 @@ backend/
 | pydantic-settings | Typed configuration from environment variables | MIT |
 | psycopg (v3) | PostgreSQL driver | LGPL-3.0 |
 | firebase-admin | Verifies Firebase Authentication ID tokens | Apache-2.0 |
-| httpx | HTTP client for the Open-Meteo weather APIs; also used by FastAPI's `TestClient` | BSD-3-Clause |
+| httpx | HTTP client for the Open-Meteo weather APIs and the local AI service; also used by FastAPI's `TestClient` | BSD-3-Clause |
 | pytest (dev) | Test runner | MIT |
 
 All are free and open source. psycopg is LGPL-licensed; it is used unmodified as a library, which LGPL permits, but confirm it is acceptable under university policy.

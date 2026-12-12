@@ -2,7 +2,8 @@
 
 Availability policy for the prototype
 -------------------------------------
-- A bookable listing is approved, has a schedule, is not showcase content and has a booking type.
+- A bookable listing is published and still eligible (app/eligibility.py), has a schedule, is not showcase content
+  and has a booking type.
 - The listing's `start_time` and `end_time` are a daily schedule in Saudi Arabia local time (UTC+03:00, no
   daylight saving). Every day in the booking window has one departure at `start_time`.
 - The booking window starts tomorrow (Saudi date) and ends `BOOKING_WINDOW_DAYS` days after today, so the
