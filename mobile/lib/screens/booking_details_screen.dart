@@ -41,7 +41,7 @@ class BookingDetailsScreen extends StatefulWidget {
   State<BookingDetailsScreen> createState() => _BookingDetailsScreenState();
 }
 
-class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
+class _BookingDetailsScreenState extends State<BookingDetailsScreen> with WidgetsBindingObserver {
   late Booking? _booking = widget.initial;
   Object? _loadError;
   bool _cancelling = false;
@@ -49,13 +49,38 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   bool _paymentBusy = false;
   String? _paymentFailure;
 
+  /// The time to pay ran out on this device, or the server refused the payment for it; payment stays disabled.
+  bool _holdOver = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (_booking == null) {
       _load();
     }
   }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back in the app, an unpaid booking is reloaded: the server may have released it meanwhile.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _booking?.status == BookingStatus.pending) {
+      _load();
+    }
+  }
+
+  void _onHoldExpired() {
+    setState(() => _holdOver = true);
+    _load();
+  }
+
+  void _browseTrips() => Navigator.of(context).popUntil((route) => route.isFirst);
 
   Future<void> _load() async {
     setState(() => _loadError = null);
@@ -136,7 +161,11 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
         return;
       }
       final changed = error is ApiException && error.statusCode == 409;
-      setState(() => _paymentFailure = changed ? l10n.escrowStateChanged : l10n.escrowActionFailed);
+      final expired = error is ApiException && error.detail == holdExpiredDetail;
+      setState(() {
+        _holdOver = _holdOver || expired;
+        _paymentFailure = expired ? null : (changed ? l10n.escrowStateChanged : l10n.escrowActionFailed);
+      });
       if (changed) {
         await _load();
       }
@@ -368,9 +397,12 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
             booking: booking,
             busy: _paymentBusy,
             failure: _paymentFailure,
+            holdExpired: _holdOver || booking.holdExpired,
             onPay: () => _pay(booking),
             onConfirmTrip: () => _confirmTrip(booking),
             onDispute: () => _dispute(booking),
+            onHoldExpired: _onHoldExpired,
+            onBrowseTrips: _browseTrips,
           ),
         ],
         if (booking.canRate || booking.rating != null) ...[
@@ -444,6 +476,9 @@ class SimulatedPaymentCard extends StatelessWidget {
     required this.onPay,
     required this.onConfirmTrip,
     required this.onDispute,
+    this.holdExpired = false,
+    this.onHoldExpired,
+    this.onBrowseTrips,
   });
 
   final Booking booking;
@@ -452,6 +487,11 @@ class SimulatedPaymentCard extends StatelessWidget {
   final VoidCallback onPay;
   final VoidCallback onConfirmTrip;
   final VoidCallback onDispute;
+
+  /// The unpaid booking's time to pay has run out: payment is disabled and the customer is sent back to the trips.
+  final bool holdExpired;
+  final VoidCallback? onHoldExpired;
+  final VoidCallback? onBrowseTrips;
 
   String _explanation(SimulatedPayment payment, AppLocalizations l10n) => switch (payment.status) {
         PaymentStatus.pending => l10n.paymentPendingHint,
@@ -513,10 +553,26 @@ class SimulatedPaymentCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             FormErrorText(message: failure!),
           ],
+          if (holdExpired) ...[
+            const SizedBox(height: AppSpacing.md),
+            InfoNote(message: l10n.holdExpiredMessage, icon: Icons.timer_off_outlined, color: AppColors.error),
+            if (onBrowseTrips != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              OutlinedButton.icon(
+                onPressed: onBrowseTrips,
+                icon: const Icon(Icons.travel_explore),
+                label: Text(l10n.browseTrips),
+              ),
+            ],
+          ] else if (payment.status == PaymentStatus.pending && booking.holdLeft != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            // Keyed by the booking, so every booking received from the server starts the count from its own time.
+            HoldCountdown(key: ObjectKey(booking), left: booking.holdLeft!, onExpired: onHoldExpired ?? () {}),
+          ],
           if (booking.canPay) ...[
             const SizedBox(height: AppSpacing.md),
             FilledButton.icon(
-              onPressed: busy ? null : onPay,
+              onPressed: busy || holdExpired ? null : onPay,
               style: FilledButton.styleFrom(backgroundColor: AppColors.teal),
               icon: const Icon(Icons.lock_outline),
               label: Text(l10n.payNow),

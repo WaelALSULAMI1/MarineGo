@@ -13,8 +13,8 @@ from app.document_storage import DocumentStorage, get_document_storage
 from app.eligibility import Blocker
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
 from app.escrow import EscrowRefused
-from app.fleet import Boat, BoatInput, Captain, CaptainInput, InUse, UnknownBoat, UnknownCaptain
-from app.listings import ListingInput, NotPublishable, OwnerListing, StatusAction
+from app.fleet import Boat, BoatInput, BookedCapacity, Captain, CaptainInput, InUse, UnknownBoat, UnknownCaptain
+from app.listings import BookedListingChange, ListingInput, NotPublishable, OwnerListing, StatusAction
 from app.marinas import Marina, UnknownMarina
 from app.passengers import PassengerManifest
 from app.routers.bookings import BOOKING_NOT_FOUND, BUSY, CANNOT_CANCEL
@@ -38,11 +38,16 @@ NOT_FOUND = "Listing not found"
 SHOWCASE_READ_ONLY = "Showcase listings cannot be changed"
 WRONG_STATUS = "This action is not allowed for the listing's current status"
 HAS_BOOKINGS = "Listings with bookings cannot be deleted; archive it instead"
+BOOKED_CHANGE = (
+    "This trip has upcoming bookings: its times, booking type, trip type, marina, boat and captain cannot change, "
+    "amenities can only be added, and its capacity cannot be lower than the seats already booked on a departure"
+)
 BOAT_NOT_FOUND = "Boat not found"
 CAPTAIN_NOT_FOUND = "Captain not found"
 UNKNOWN_BOAT = "Choose one of your registered boats"
 UNKNOWN_CAPTAIN = "Choose one of your registered captains"
-IN_USE = "A published listing uses it; unpublish or archive that listing first"
+IN_USE = "A published listing or an upcoming booking uses it; unpublish the listing, or wait until its bookings are over"
+BOAT_CAPACITY_BOOKED = "The capacity cannot be lower than the seats already booked on an upcoming trip with this boat"
 DUPLICATE = "You already registered this"
 
 NOT_FOUND_RESPONSE = {status.HTTP_404_NOT_FOUND: {"model": ErrorResponse, "description": NOT_FOUND}}
@@ -173,12 +178,15 @@ def read_own_listing(listing_id: ListingId, owner: BoatOwner, connection: Connec
 def update_listing(
     listing_id: ListingId, body: ListingInput, owner: BoatOwner, connection: Connection
 ) -> OwnerListing:
-    """Edits a draft. Unpublish a published listing first."""
+    """Edits a draft. Unpublish a published listing first. While upcoming bookings hold seats, the schedule, booking
+    type and marina stay as booked and the capacity cannot drop below the seats booked on a departure (409)."""
     owner_id = owner_id_of(owner)
     try:
         listing = listings.update_listing(connection, owner_id, listing_id, body)
     except (UnknownMarina, UnknownBoat, UnknownCaptain) as error:
         raise _reference_error(error) from error
+    except BookedListingChange as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, BOOKED_CHANGE) from error
     if listing is None:
         _refuse_change(connection, owner_id, listing_id)
     return listing
@@ -273,6 +281,8 @@ def update_boat(boat_id: BoatId, body: BoatInput, owner: BoatOwner, connection: 
         boat = fleet.update_boat(connection, owner_id_of(owner), boat_id, body)
     except psycopg.errors.UniqueViolation as error:
         raise HTTPException(status.HTTP_409_CONFLICT, DUPLICATE) from error
+    except BookedCapacity as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, BOAT_CAPACITY_BOOKED) from error
     if boat is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, BOAT_NOT_FOUND)
     return boat

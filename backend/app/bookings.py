@@ -9,7 +9,16 @@ Availability policy for the prototype
 - The booking window starts tomorrow (Saudi date) and ends `BOOKING_WINDOW_DAYS` days after today, so the
   operator always has at least a day's notice and nothing is booked in the past.
 - A departure is identified by its exact `departure_at` (date + start time). Capacity is counted per departure.
-- Bookings in every status except `cancelled` hold seats (`pending`, `confirmed`, `completed`).
+- Bookings in every status except `cancelled` hold seats (`pending`, `confirmed`, `completed`), except that an
+  unpaid `pending` booking holds them only for `BOOKING_HOLD_MINUTES` after it was made (see "Unpaid holds").
+
+Unpaid holds
+------------
+A `pending` booking whose hold has run out (`hold_expired`) counts as cancelled everywhere: it holds no seats, cannot
+be paid or edited, and is shown as cancelled. The change is stored lazily, with no background job: the next booking,
+payment or cancellation that locks the listing marks it `cancelled` (its payment `cancelled`, `cancelled_at` = the
+moment the hold ran out) before it reads the seats, so the `bookings_enforce_capacity` trigger counts the same seats
+as this code. Paid bookings are `confirmed` and never expire.
 
 Lifecycle and simulated payment protection (Issue #11)
 -------------------------------------------------------
@@ -37,9 +46,10 @@ cancelling therefore run one after the other, as do the completion confirmations
 order means transactions cannot deadlock.
 """
 
+import math
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Literal
@@ -75,6 +85,7 @@ from app.escrow import (
     pay_refusal,
     status_after_cancellation,
 )
+from app.config import get_settings
 from app.notifications import notify_booking
 
 SAUDI_TIME = timezone(timedelta(hours=3), "AST")
@@ -93,6 +104,62 @@ LOCK_TIMEOUT = "5s"
 def utc_now() -> datetime:
     """The current time. Tests replace it to move the clock."""
     return datetime.now(UTC)
+
+
+# --- Unpaid holds ----------------------------------------------------------------------------------
+
+
+def hold_duration() -> timedelta:
+    return timedelta(minutes=get_settings().booking_hold_minutes)
+
+
+def hold_expires_at(created_at: datetime) -> datetime:
+    return created_at + hold_duration()
+
+
+def hold_expired(status: str, created_at: datetime, now: datetime) -> bool:
+    """An unpaid booking whose hold has run out; from that moment on it is treated as cancelled."""
+    return status == "pending" and now >= hold_expires_at(created_at)
+
+
+def cancelled_by_expiry(
+    status: str, payment_status: str | None, created_at: datetime, cancelled_at: datetime | None
+) -> bool:
+    """A stored expiry: cancelled unpaid, at (or after) the moment the hold ran out. Cancellations before then were
+    made by the customer or the boat owner."""
+    return (
+        status == "cancelled"
+        and payment_status == "cancelled"
+        and cancelled_at is not None
+        and cancelled_at >= hold_expires_at(created_at)
+    )
+
+
+def _expire_holds(connection: psycopg.Connection, scope: str, scope_id: int) -> list[int]:
+    """Stores the expiry of the unpaid holds that have run out among the bookings matching `scope` (for example
+    `b.listing_id = %s`). The caller holds the listing lock. Returns the bookings that expired now."""
+    hold = hold_duration()
+    expired = [
+        row[0]
+        for row in connection.execute(
+            f"UPDATE bookings b SET status = 'cancelled', cancelled_at = b.created_at + %s "
+            f"WHERE {scope} AND b.status = 'pending' AND b.created_at <= %s RETURNING b.booking_id",
+            (hold, scope_id, utc_now() - hold),
+        )
+    ]
+    if expired:
+        connection.execute(
+            "UPDATE payment_protections SET payment_status = 'cancelled' "
+            "WHERE booking_id = ANY(%s) AND payment_status = 'pending'",
+            (expired,),
+        )
+    return expired
+
+
+def _notify_expired(connection: psycopg.Connection, booking_ids: list[int]) -> None:
+    # The boat owner was told about the new booking, so they are told that it was released, as for a cancellation.
+    for booking_id in booking_ids:
+        notify_booking(connection, booking_id, "booking_cancelled", to_owner=True)
 
 
 # --- Schedule policy -----------------------------------------------------------------------------
@@ -239,6 +306,14 @@ class Booking(BaseModel):
     can_dispute: bool
     rating: int | None = Field(description="The customer's stars for this completed trip (Issue #12), if given.")
     can_rate: bool
+    hold_expires_at: datetime | None = Field(
+        description="While the booking is unpaid (`pending`): when its seats are released unless it is paid."
+    )
+    hold_seconds_left: int | None = Field(
+        description="While the booking is unpaid: whole seconds until `hold_expires_at`, by the server's clock. The app "
+        "counts down from this with its own elapsed time, so a wrong device clock does not change the countdown."
+    )
+    hold_expired: bool = Field(description="The booking was cancelled because it was not paid in time.")
 
 
 MIN_STARS, MAX_STARS = 1, 5  # the database's rating_reviews_rating_range
@@ -309,8 +384,17 @@ class _BookingRow(EscrowColumns):
 
     def to_booking(self, now: datetime) -> Booking:
         departure = self.departure_at.astimezone(SAUDI_TIME)
-        return_at = None if self.end_time is None else datetime.combine(departure.date(), self.end_time, SAUDI_TIME)
         escrow = escrow_of(self)
+        expires_at = hold_expires_at(self.created_at)
+        if hold_expired(self.status, self.created_at, now):
+            # Not stored yet (see "Unpaid holds"); shown exactly as it will be stored.
+            self.status, self.cancelled_at = "cancelled", expires_at
+            escrow = None if escrow is None else replace(escrow, payment_status="cancelled")
+        # The trip end fixed with the payment when the booking was made; a later schedule edit cannot change it.
+        if escrow is not None and escrow.trip_ends_at is not None:
+            return_at: datetime | None = escrow.trip_ends_at.astimezone(SAUDI_TIME)
+        else:
+            return_at = None if self.end_time is None else datetime.combine(departure.date(), self.end_time, SAUDI_TIME)
         passengers_complete = self.passengers_submitted >= self.seat_count
         return Booking(
             id=self.id,
@@ -338,6 +422,11 @@ class _BookingRow(EscrowColumns):
             can_dispute=dispute_refusal(escrow, self.status, now) is None,
             rating=self.rating,
             can_rate=self.status == "completed" and self.rating is None,
+            hold_expires_at=expires_at if self.status == "pending" else None,
+            hold_seconds_left=math.ceil((expires_at - now).total_seconds()) if self.status == "pending" else None,
+            hold_expired=cancelled_by_expiry(
+                self.status, None if escrow is None else escrow.payment_status, self.created_at, self.cancelled_at
+            ),
         )
 
 
@@ -350,10 +439,34 @@ FIND_LISTING = f"""
     WHERE l.listing_id = %s AND {VISIBLE_TO_CUSTOMERS}
 """
 
-OCCUPANCY = """
-    SELECT coalesce(sum(seat_count), 0)::int, coalesce(bool_or(booking_type = 'full_charter'), false)
-    FROM bookings
-    WHERE listing_id = %s AND departure_at = %s AND status <> 'cancelled'
+# Bookings (alias b) that hold seats at the hold cutoff `%s` (now minus the hold time): not cancelled, and not an
+# unpaid booking whose hold has run out.
+HOLDS_SEATS = "b.status <> 'cancelled' AND NOT (b.status = 'pending' AND b.created_at <= %s)"
+
+def most_booked_seats(
+    connection: psycopg.Connection, column: Literal["l.listing_id", "l.boat_id", "l.captain_id"], value: int
+) -> int | None:
+    """The most seats held on one upcoming departure of the listings whose `column` is `value`, or None when no
+    upcoming booking holds seats. Callers lock those listings first (as bookings do), so the answer stays true until
+    they commit."""
+    now = utc_now()
+    return connection.execute(
+        f"""
+        SELECT max(reserved) FROM (
+            SELECT sum(b.seat_count) AS reserved
+            FROM bookings b JOIN trip_listings l ON l.listing_id = b.listing_id
+            WHERE {column} = %s AND b.departure_at > %s AND {HOLDS_SEATS}
+            GROUP BY b.listing_id, b.departure_at
+        ) departures
+        """,
+        (value, now, now - hold_duration()),
+    ).fetchone()[0]  # type: ignore[index]
+
+
+OCCUPANCY = f"""
+    SELECT coalesce(sum(b.seat_count), 0)::int, coalesce(bool_or(b.booking_type = 'full_charter'), false)
+    FROM bookings b
+    WHERE b.listing_id = %s AND b.departure_at = %s AND {HOLDS_SEATS}
 """
 
 ESCROW_FIELDS = [field.name for field in fields(Escrow)]
@@ -383,7 +496,7 @@ def _find_listing(connection: psycopg.Connection, trip_id: int, *, lock: bool = 
 
 
 def _occupancy(connection: psycopg.Connection, listing: _Listing, departure_at: datetime) -> Occupancy:
-    row = connection.execute(OCCUPANCY, (listing.listing_id, departure_at)).fetchone()
+    row = connection.execute(OCCUPANCY, (listing.listing_id, departure_at, utc_now() - hold_duration())).fetchone()
     assert row is not None
     return Occupancy(capacity=listing.capacity, reserved_seats=row[0], has_full_charter=row[1])
 
@@ -470,6 +583,7 @@ def create_booking(connection: psycopg.Connection, user_id: int, request: Bookin
     existing = _by_request(connection, user_id, request.request_id)
     if existing is not None:
         return _replay(existing, request), False
+    expired: list[int] = []
     try:
         with connection.transaction():
             connection.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
@@ -487,6 +601,8 @@ def create_booking(connection: psycopg.Connection, user_id: int, request: Bookin
             strategy = strategy_for(listing.booking_type)
             _check_date(request.departure_date, booking_window())
             departure_at, trip_ends_at = departure_times(request.departure_date, listing.start_time, listing.end_time)
+            # Under the listing lock, so the trigger's seat count below agrees with this code's.
+            expired = _expire_holds(connection, "b.listing_id = %s", listing.listing_id)
             # Read only now, while holding the lock: no other booking for this listing can commit meanwhile.
             check_booking(strategy, _occupancy(connection, listing, departure_at), request.seat_count)
             row = connection.execute(
@@ -526,6 +642,7 @@ def create_booking(connection: psycopg.Connection, user_id: int, request: Bookin
     except CheckViolation as error:
         # The trigger's own check. Unreachable while this code holds the lock, kept as the last line of defence.
         raise DepartureUnavailable(Availability(False, 0, 0, "not_enough_seats")) from error
+    _notify_expired(connection, expired)
     notify_booking(connection, booking_id, "new_booking", to_owner=True)
     booking = get_booking(connection, user_id, booking_id)
     assert booking is not None
@@ -582,6 +699,8 @@ class _LockedBooking:
     status: BookingStatus
     departure_at: datetime
     seat_count: int
+    created_at: datetime
+    cancelled_at: datetime | None
 
 
 TRIP_END_GUARD = "payment_protections_completed_after_trip_end"  # migration 0012 trigger
@@ -619,7 +738,8 @@ def _lock(
         connection.execute("SELECT 1 FROM trip_listings WHERE listing_id = %s FOR NO KEY UPDATE", (found[0],))
     with connection.cursor(row_factory=class_row(_LockedBooking)) as cursor:
         booking = cursor.execute(
-            "SELECT b.booking_id, b.user_id, b.listing_id, l.title, b.status, b.departure_at, b.seat_count "
+            "SELECT b.booking_id, b.user_id, b.listing_id, l.title, b.status, b.departure_at, b.seat_count, "
+            "b.created_at, b.cancelled_at "
             f"{access} FOR UPDATE OF b",
             (booking_id, party_id),
         ).fetchone()
@@ -646,6 +766,15 @@ def _set_status(connection: psycopg.Connection, booking_id: int, status: Booking
     connection.execute("UPDATE bookings SET status = %s WHERE booking_id = %s", (status, booking_id))
 
 
+def _expire_if_due(connection: psycopg.Connection, booking: _LockedBooking) -> bool:
+    """Stores the expiry of this locked booking if its unpaid hold has run out (its listing is locked first)."""
+    if not hold_expired(booking.status, booking.created_at, utc_now()):
+        return False
+    _expire_holds(connection, "b.booking_id = %s", booking.booking_id)
+    booking.status = "cancelled"
+    return True
+
+
 def _cancel(connection: psycopg.Connection, booking: _LockedBooking, escrow: Escrow | None) -> bool:
     """pending/confirmed → cancelled before departure; a held payment is refunded in full and an unpaid one
     cancelled. Returns False if the booking was already cancelled."""
@@ -662,19 +791,25 @@ def _cancel(connection: psycopg.Connection, booking: _LockedBooking, escrow: Esc
 
 
 def cancel_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
-    """The customer cancels before departure. Cancelling a cancelled booking again changes nothing."""
+    """The customer cancels before departure. Cancelling a cancelled or expired booking changes nothing."""
     with _locking_transaction(connection):
-        cancelled = _cancel(connection, *_lock(connection, booking_id, CUSTOMER, user_id, listing_first=True))
-    if cancelled:
+        booking, escrow = _lock(connection, booking_id, CUSTOMER, user_id, listing_first=True)
+        expired = _expire_if_due(connection, booking)
+        cancelled = _cancel(connection, booking, escrow)
+    if cancelled or expired:
         notify_booking(connection, booking_id, "booking_cancelled", to_owner=True)
     return _customer_view(connection, user_id, booking_id)
 
 
 def cancel_by_owner(connection: psycopg.Connection, owner_id: int, booking_id: int, reason: str) -> int:
-    """The boat owner cancels before departure and the customer is notified with the reason. Returns the listing."""
+    """The boat owner cancels before departure and the customer is notified with the reason. Returns the listing.
+    An expired unpaid booking is already released, so nothing more happens to it."""
     with _locking_transaction(connection):
         booking, escrow = _lock(connection, booking_id, OWNER, owner_id, listing_first=True)
+        expired = _expire_if_due(connection, booking)
         cancelled = _cancel(connection, booking, escrow)
+    if expired:
+        _notify_expired(connection, [booking_id])
     if cancelled:
         notify_booking(connection, booking_id, "booking_cancelled", reason=reason)
     return booking.listing_id
@@ -682,10 +817,15 @@ def cancel_by_owner(connection: psycopg.Connection, owner_id: int, booking_id: i
 
 def pay_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
     """Simulated payment: pending → held, and the booking pending → confirmed, together. Paying a booking that is
-    already paid changes nothing."""
+    already paid changes nothing. Paying after the hold has run out is refused, and the expiry is kept."""
     with _locking_transaction(connection):
         booking, escrow = _lock(connection, booking_id, CUSTOMER, user_id, listing_first=True)
-        if not (booking.status == "confirmed" and escrow is not None and escrow.status == "held"):
+        # The refusal is raised after this transaction commits, so the stored expiry is not undone.
+        expired = _expire_if_due(connection, booking)
+        payment_status = None if escrow is None else escrow.payment_status
+        if cancelled_by_expiry(booking.status, payment_status, booking.created_at, booking.cancelled_at):
+            raise EscrowRefused("hold_expired")
+        if not expired and not (booking.status == "confirmed" and escrow is not None and escrow.status == "held"):
             submitted = connection.execute(
                 "SELECT count(*) FROM passenger_info WHERE booking_id = %s", (booking_id,)
             ).fetchone()[0]  # type: ignore[index]
@@ -698,6 +838,9 @@ def pay_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -
                 raise EscrowRefused("trip_unavailable")
             _set_payment(connection, booking_id, "payment_status = 'held'")
             _set_status(connection, booking_id, "confirmed")
+    if expired:
+        _notify_expired(connection, [booking_id])
+        raise EscrowRefused("hold_expired")
     notify_booking(connection, booking_id, "booking_confirmation")
     return _customer_view(connection, user_id, booking_id)
 

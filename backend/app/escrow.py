@@ -8,7 +8,8 @@ Lifecycle (stored in `payment_protections`, migration 0012):
     pending ──cancelled──▶ cancelled (nothing was held, so nothing is refunded)
     held ──cancelled before departure──▶ refunded (in full)
 
-- Paying holds the payment and confirms the booking together; it needs every passenger's details first.
+- Paying holds the payment and confirms the booking together; it needs every passenger's details first, within the
+  booking's hold time (`app.bookings.hold_expired`). An unpaid booking whose hold has run out is cancelled.
 - Release needs both confirmations, after the trip's scheduled end, and no dispute. The owner confirms first; the
   customer's confirmation then releases the payment and completes the booking. The owner can never release it.
 - A customer who disputes the trip instead keeps the payment held for review. Nothing is released or refunded
@@ -38,6 +39,7 @@ Refusal = Literal[
     "trip_not_ended",
     "awaiting_owner",
     "already_confirmed",
+    "hold_expired",
 ]
 REFUSALS: dict[Refusal, str] = {
     "no_payment": "This booking has no simulated payment",
@@ -50,6 +52,7 @@ REFUSALS: dict[Refusal, str] = {
     "trip_not_ended": "The trip can be confirmed as completed only after its scheduled end",
     "awaiting_owner": "The boat owner has not confirmed the trip yet",
     "already_confirmed": "You already confirmed that this trip took place",
+    "hold_expired": "The time to pay for this booking has run out and its seats were released",
 }
 DISPUTE_REASON_MAX_LENGTH = 500
 CANCELLATION_REASON_MAX_LENGTH = 200

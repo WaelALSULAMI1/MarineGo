@@ -51,10 +51,16 @@ List<(IconData, String, String)> tripFacts(
 const showcaseReadOnlyDetail = 'Showcase listings cannot be changed';
 const hasBookingsDetail = 'Listings with bookings cannot be deleted; archive it instead';
 const notPublishableDetail = 'The listing cannot be published yet';
+const bookedChangeDetail =
+    'This trip has upcoming bookings: its times, booking type, trip type, marina, boat and captain cannot change, '
+    'amenities can only be added, and its capacity cannot be lower than the seats already booked on a departure';
 
 /// Server `detail` texts of the owner boat and captain endpoints.
 const fleetDuplicateDetail = 'You already registered this';
-const fleetInUseDetail = 'A published listing uses it; unpublish or archive that listing first';
+const fleetInUseDetail =
+    'A published listing or an upcoming booking uses it; unpublish the listing, or wait until its bookings are over';
+const fleetCapacityBookedDetail =
+    'The capacity cannot be lower than the seats already booked on an upcoming trip with this boat';
 
 /// A message for a failed verification request: a document upload, or a boat or captain change.
 String verificationFailureText(Object error, AppLocalizations l10n) {
@@ -64,6 +70,8 @@ String verificationFailureText(Object error, AppLocalizations l10n) {
         return l10n.fleetDuplicate;
       case 409 when error.detail == fleetInUseDetail:
         return l10n.fleetInUse;
+      case 409 when error.detail == fleetCapacityBookedDetail:
+        return l10n.fleetCapacityBooked;
       case 404 when error.detail == 'Boat not found' || error.detail == 'Captain not found':
         return l10n.fleetNotFound;
       case 422 when error.detail == null:
@@ -156,6 +164,7 @@ String listingFailureText(Object error, AppLocalizations l10n) {
     409 when error.detail == showcaseReadOnlyDetail => l10n.showcaseReadOnly,
     409 when error.detail == hasBookingsDetail => l10n.listingHasBookings,
     409 when error.detail == notPublishableDetail => l10n.listingIncompleteNotice,
+    409 when error.detail == bookedChangeDetail => l10n.listingBookedChange,
     409 => l10n.listingActionConflict,
     422 => l10n.listingRejectedByServer,
     _ => l10n.authErrorUnavailable,

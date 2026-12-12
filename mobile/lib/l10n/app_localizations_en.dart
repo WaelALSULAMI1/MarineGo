@@ -850,6 +850,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This action is not available for the listing\'s current status. The listing has been refreshed.';
 
   @override
+  String get listingBookedChange =>
+      'This trip has upcoming bookings, so its times, booking type, trip type, marina, boat and captain cannot change, amenities can only be added, and its capacity cannot be lower than the seats already booked.';
+
+  @override
   String get listingHasBookings =>
       'This listing has bookings and cannot be deleted. Archive it instead.';
 
@@ -1917,7 +1921,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fleetInUse =>
-      'A published trip uses it. Unpublish or archive that trip first.';
+      'A published trip or an upcoming booking uses it. Unpublish the trip, or wait until its bookings are over.';
+
+  @override
+  String get fleetCapacityBooked =>
+      'The capacity cannot be lower than the seats already booked on an upcoming trip with this boat.';
 
   @override
   String get fleetLoadFailed => 'Your boats and captains could not be loaded.';
@@ -2362,6 +2370,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payNow => 'Pay now (simulation)';
+
+  @override
+  String holdTimeLeft(String time) {
+    return 'Time left to pay: $time';
+  }
+
+  @override
+  String get holdExpiredMessage =>
+      'The time to pay for this booking has run out, so it was cancelled and its seats were released. You can book the trip again.';
 
   @override
   String get payConfirmTitle => 'Simulated payment';

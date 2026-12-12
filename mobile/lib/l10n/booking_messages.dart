@@ -15,6 +15,9 @@ const unavailableDetails = {
 };
 const notBookableDetail = 'This trip cannot be booked';
 
+/// Server `detail` (backend/app/escrow.py) when an unpaid booking's time to pay has run out.
+const holdExpiredDetail = 'The time to pay for this booking has run out and its seats were released';
+
 String sar(num amount, AppLocalizations l10n) => l10n.priceSar(formatPrice(amount, l10n.localeName));
 
 /// "Friday, 4 December 2026" in the app language, for a calendar date.

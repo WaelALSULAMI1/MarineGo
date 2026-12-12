@@ -190,11 +190,14 @@ class _PassengerDetailsScreenState extends State<PassengerDetailsScreen> {
         return;
       }
       if (error.statusCode == 409) {
-        // Either another device saved first, or the booking was cancelled or has departed meanwhile.
+        // Another device saved first, the time to pay ran out, or the booking was cancelled or has departed.
         final outdated = error.detail == outdatedListDetail;
+        final expired = error.detail == holdExpiredDetail;
         await _load();
         if (mounted) {
-          setState(() => outdated ? _notice = l10n.passengersOutdated : _failure = l10n.passengersLocked);
+          setState(() => outdated
+              ? _notice = l10n.passengersOutdated
+              : _failure = expired ? l10n.holdExpiredMessage : l10n.passengersLocked);
         }
       } else {
         setState(() => _failure = switch (error.statusCode) {

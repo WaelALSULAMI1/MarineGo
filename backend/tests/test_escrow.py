@@ -17,6 +17,7 @@ from psycopg.errors import CheckViolation
 
 from app import bookings, passengers
 from app.bookings import SAUDI_TIME
+from app.config import get_settings
 from app.escrow import (
     Escrow,
     EscrowRefused,
@@ -251,8 +252,10 @@ def test_a_customer_cannot_pay_another_customers_booking(client: TestClient, db:
 
 
 def test_a_departed_or_cancelled_booking_cannot_be_paid(
-    client: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    client: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A hold longer than the wait, so the departure rule is what refuses (an unpaid hold normally runs out first).
+    monkeypatch.setattr(get_settings(), "booking_hold_minutes", 3 * 24 * 60)
     _, cancelled = booked(client, db)
     client.post(f"/bookings/{cancelled}/cancel", headers=CUSTOMER)
     _, departed = booked(client, db)

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marinego/l10n/listing_messages.dart' show fleetInUseDetail;
 import 'package:marinego/models/trip.dart';
 import 'package:marinego/services/document_files.dart';
 import 'package:marinego/screens/owner_dashboard_screen.dart';
@@ -678,7 +679,7 @@ void main() {
     testWidgets('a change the server refuses explains why', (tester) async {
       final backend = await openVerification(tester, setUp: (backend) => backend.ownerBoats.add(boatJson()));
       backend.verificationStatus = 409;
-      backend.verificationDetail = 'A published listing uses it; unpublish or archive that listing first';
+      backend.verificationDetail = fleetInUseDetail;
 
       await tap(tester, find.text(arabic.actionArchive).first);
       await tap(tester, inDialog(arabic.actionArchive));

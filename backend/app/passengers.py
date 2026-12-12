@@ -54,8 +54,11 @@ from app.bookings import (
     LOCK_TIMEOUT,
     PASSENGERS_EDITABLE,
     SAUDI_TIME,
+    HOLDS_SEATS,
     BookingStatus,
     escrow_of,
+    hold_duration,
+    hold_expired,
     utc_now,
 )
 from app.escrow import OwnerPayment, owner_confirm_refusal
@@ -78,6 +81,10 @@ class BookingNotFound(Exception):
 
 class PassengersLocked(Exception):
     """409: the booking is cancelled, completed or has departed."""
+
+
+class HoldExpired(Exception):
+    """409: the booking was not paid in time, so its seats were released (app.bookings, "Unpaid holds")."""
 
 
 class OutdatedList(Exception):
@@ -247,14 +254,18 @@ class _BookingState:
     departure_at: datetime
     seat_count: int
     passengers_version: int
+    created_at: datetime
+
+    def expired(self, now: datetime) -> bool:
+        return hold_expired(self.status, self.created_at, now)
 
     def editable(self, now: datetime) -> bool:
-        return self.status in PASSENGERS_EDITABLE and self.departure_at > now
+        return self.status in PASSENGERS_EDITABLE and self.departure_at > now and not self.expired(now)
 
 
 SELECT_BOOKING = """
     SELECT b.booking_id, l.title AS trip_title, b.booking_type, b.status,
-           b.departure_at, b.seat_count, b.passengers_version
+           b.departure_at, b.seat_count, b.passengers_version, b.created_at
     FROM bookings b JOIN trip_listings l ON l.listing_id = b.listing_id
     WHERE b.booking_id = %s AND b.user_id = %s
 """
@@ -283,17 +294,18 @@ def _passengers(connection: psycopg.Connection, booking_id: int) -> list[Passeng
 
 def _view(booking: _BookingState, passengers: list[Passenger]) -> BookingPassengers:
     submitted = len(passengers)
+    now = utc_now()
     return BookingPassengers(
         booking_id=booking.booking_id,
         trip_title=booking.trip_title,
         booking_type=booking.booking_type,
-        status=booking.status,
+        status="cancelled" if booking.expired(now) else booking.status,
         departure_at=booking.departure_at.astimezone(SAUDI_TIME),
         seat_count=booking.seat_count,
         submitted=submitted,
         remaining=max(booking.seat_count - submitted, 0),
         complete=submitted >= booking.seat_count,
-        can_edit=booking.editable(utc_now()),
+        can_edit=booking.editable(now),
         version=booking.passengers_version,
         passengers=passengers,
     )
@@ -312,6 +324,8 @@ def save_passengers(
         with connection.transaction():
             connection.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
             booking = _booking(connection, user_id, booking_id, lock=True)
+            if booking.expired(utc_now()):
+                raise HoldExpired
             if not booking.editable(utc_now()):
                 raise PassengersLocked
             if booking.passengers_version != update.expected_version:
@@ -401,12 +415,10 @@ def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int)
             f"""
             SELECT b.booking_id, b.booking_type, b.status, b.departure_at, b.seat_count, {ESCROW_COLUMNS}
             FROM bookings b LEFT JOIN payment_protections p ON p.booking_id = b.booking_id
-            WHERE b.listing_id = %s AND (
-                (b.status <> 'cancelled' AND b.departure_at >= %s) OR b.status = 'confirmed'
-            )
+            WHERE b.listing_id = %s AND (({HOLDS_SEATS} AND b.departure_at >= %s) OR b.status = 'confirmed')
             ORDER BY b.departure_at, b.booking_id
             """,
-            (listing_id, today),
+            (listing_id, utc_now() - hold_duration(), today),
         ).fetchall()
     names: dict[int, list[ManifestPassenger]] = defaultdict(list)
     for booking_id, full_name, last4 in connection.execute(
