@@ -854,6 +854,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'هذا الإجراء غير متاح لحالة الإعلان الحالية. تم تحديث الإعلان.';
 
   @override
+  String get listingBookedChange =>
+      'لهذه الرحلة حجوزات قادمة، لذلك لا يمكن تغيير أوقاتها ولا نوع الحجز ولا نوع الرحلة ولا المرسى ولا القارب ولا القبطان، ويمكن إضافة المرافق دون حذفها، ولا يمكن تقليل السعة إلى أقل من المقاعد المحجوزة.';
+
+  @override
   String get listingHasBookings =>
       'لهذا الإعلان حجوزات ولا يمكن حذفه. أرشفه بدلًا من ذلك.';
 
@@ -1916,7 +1920,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fleetInUse =>
-      'تستخدمه رحلة منشورة. ألغِ نشر تلك الرحلة أو أرشفها أولًا.';
+      'تستخدمه رحلة منشورة أو حجز قادم. ألغِ نشر الرحلة، أو انتظر حتى تنتهي حجوزاتها.';
+
+  @override
+  String get fleetCapacityBooked =>
+      'لا يمكن أن تقل السعة عن المقاعد المحجوزة في رحلة قادمة بهذا القارب.';
 
   @override
   String get fleetLoadFailed => 'تعذّر تحميل قواربك وقباطنتك.';
@@ -2361,6 +2369,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get payNow => 'ادفع الآن (محاكاة)';
+
+  @override
+  String holdTimeLeft(String time) {
+    return 'الوقت المتبقي للدفع: $time';
+  }
+
+  @override
+  String get holdExpiredMessage =>
+      'انتهى وقت الدفع لهذا الحجز، فأُلغي وأصبحت مقاعده متاحة لغيرك. يمكنك حجز الرحلة مرة أخرى.';
 
   @override
   String get payConfirmTitle => 'دفع تجريبي';

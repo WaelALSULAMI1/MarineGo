@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     max_document_bytes: int = Field(default=5 * 1024 * 1024, ge=1024, le=20 * 1024 * 1024)
     # Documents expiring within this many days are flagged for the reviewer. A project choice, not a regulation.
     document_expiry_warning_days: int = Field(default=30, ge=0, le=365)
+    # How long an unpaid (pending) booking holds its seats. Expired holds are released on the next request that needs
+    # them, so nothing runs in the background.
+    booking_hold_minutes: int = Field(default=10, ge=1, le=1440)
     # Cache-aside TTL for weather forecasts. Expiry re-fetches on the next request; nothing refreshes on a timer.
     weather_cache_ttl_minutes: int = Field(default=180, ge=15, le=720)
     # The Open-Meteo Marine API serves at most 8 days.

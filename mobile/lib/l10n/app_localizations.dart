@@ -1502,6 +1502,12 @@ abstract class AppLocalizations {
   /// **'This action is not available for the listing\'s current status. The listing has been refreshed.'**
   String get listingActionConflict;
 
+  /// No description provided for @listingBookedChange.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip has upcoming bookings, so its times, booking type, trip type, marina, boat and captain cannot change, amenities can only be added, and its capacity cannot be lower than the seats already booked.'**
+  String get listingBookedChange;
+
   /// No description provided for @listingHasBookings.
   ///
   /// In en, this message translates to:
@@ -3293,8 +3299,14 @@ abstract class AppLocalizations {
   /// No description provided for @fleetInUse.
   ///
   /// In en, this message translates to:
-  /// **'A published trip uses it. Unpublish or archive that trip first.'**
+  /// **'A published trip or an upcoming booking uses it. Unpublish the trip, or wait until its bookings are over.'**
   String get fleetInUse;
+
+  /// No description provided for @fleetCapacityBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'The capacity cannot be lower than the seats already booked on an upcoming trip with this boat.'**
+  String get fleetCapacityBooked;
 
   /// No description provided for @fleetLoadFailed.
   ///
@@ -4021,6 +4033,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pay now (simulation)'**
   String get payNow;
+
+  /// No description provided for @holdTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Time left to pay: {time}'**
+  String holdTimeLeft(String time);
+
+  /// No description provided for @holdExpiredMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The time to pay for this booking has run out, so it was cancelled and its seats were released. You can book the trip again.'**
+  String get holdExpiredMessage;
 
   /// No description provided for @payConfirmTitle.
   ///
