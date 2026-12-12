@@ -382,7 +382,6 @@
   "bookingNoPaymentNote": "لن يُخصم أي مبلغ الآن. ستُحجز مقاعدك كحجز قيد الانتظار، وبعد إضافة بيانات الركاب تدفع دفعًا تجريبيًا (محاكاة) يحتجزه MarineGo حتى تكتمل الرحلة.",
   "bookingFailed": "تعذّر إتمام الحجز.",
   "bookingNetworkError": "تعذّر الاتصال بـ MarineGo. حاول مرة أخرى، ولن يتكرر الحجز إذا كان قد حُفظ بالفعل.",
-  "departureNoLongerAvailable": "لم يعد هذا الموعد متاحًا",
   "chooseAnotherDate": "اختر تاريخًا آخر",
   "bookingCreatedTitle": "تم استلام حجزك",
   "bookingCreatedBody": "تم حجز مقاعدك، ولم يُخصم أي مبلغ.",

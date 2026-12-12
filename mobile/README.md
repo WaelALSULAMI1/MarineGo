@@ -59,42 +59,32 @@ flutter test
 
 ## What is implemented
 
-- Browse screen: trips loaded from `GET /trips`, with search, category filters, a responsive grid (1, 2 or 3 columns) and backend connection status. It shows a loading indicator, an error with a retry button when the backend cannot be reached, and a "no trips" message when the database has none.
-- Trip details screen: loaded from `GET /trips/{id}`, showing price, capacity, departure and return times, duration, operator, description, the marina with its Google Maps link, and a weather assistant placeholder.
-- Arabic (default) and English with a language switch; layout direction follows the language. Interface text comes from the ARB files; trip text comes from the database in Arabic, with English shown when a translation exists.
-- Account screen (person icon in the browse screen's top bar): email/password sign-in and sign-up with Firebase Authentication, sessions that survive app restarts, and sign-out. The sign-up form collects the full name, email, password and confirmation, the account type (customer or boat owner) and, for boat owners, the business name; the Firebase account is created first and the profile is then stored in PostgreSQL through `POST /me`. If that second step fails, a completion screen shows the typed details again with the reason, so they can be saved with one tap once the server is reachable. The administrator role is never offered in the app. The signed-in screen shows the role, whether the email is verified, and a role-specific section: boat owners see their verification status (new boat owners start unverified) and listing counts, administrators see items awaiting review. Trip browsing does not require an account.
-- Personalized greeting: once the profile is loaded from `GET /me`, the browse screen greets the user by first name ("أهلاً، محمد 👋" / "Welcome, Mohammed 👋"). It follows the selected language and disappears as soon as the user signs out.
-- Form checks before anything is sent: a valid email address (spaces around it are removed), a password of 8 to 128 characters with at least one letter and one number for new accounts, a matching confirmation, and names of 2 to 150 characters made of letters in any script (Arabic, English, accents and diacritics) with spaces, hyphens, apostrophes and periods; business names may also contain digits. Names are trimmed and repeated spaces are collapsed, and the backend applies the same rules again. Sign-in only checks that a password was entered. Firebase errors are shown as translated messages; a wrong password and an unknown email give the same message.
+The app contains no business rules of its own that the server does not check again: buttons and sections only reflect what the server allows, and the backend checks the token, the role and every booking and payment rule on every request. Arabic (default, right to left) and English are supported throughout; times are Saudi Arabia local time.
 
-- Boat owner dashboard (Issue #6): opened automatically after a boat owner signs in or completes sign-up, from the dashboard icon in the browse screen's top bar, or from the account screen. It greets the owner, shows the business name, counts of all listings and of each status, and the owner's listings from `GET /owner/listings`, with loading, empty and error states and pull-to-refresh.
-- Listing form: create and edit listings with title, optional English title, trip type, description and optional English description, how the trip is sold (shared seats priced per person, or full charter priced for the whole boat), price, capacity, optional boat details, departure marina with optional English name and Google Maps link, usual departure and return time, and an optional illustrative cover photo chosen from the bundled photos. Each field is checked in the app with the same rules the server applies (Arabic-Indic digits are accepted for numbers), errors are shown in the selected language, and the save button cannot send twice.
-- Listing page: status with an explanation, the listing details, and only the actions the server allows for its status (edit, submit for review, withdraw, archive, restore, delete draft). Submitting, archiving and deleting ask for confirmation. Showcase listings are read-only. Owners cannot approve their own listings; administrator review is Issue #7.
-- Listing documents: the listing page has a Documents card with the four required documents (owner ID, captain licence, boat licence, boat registration). Owners pick a PDF, JPEG or PNG file (up to 5 MB) from the device, the app checks the size and the file's own content before sending it, asks for an optional expiry date, and shows progress while uploading. Each document shows its file name, size, upload and expiry dates and review status, with replace, delete (confirmed), download (saved through the system save dialog) and, for images, an in-app preview. Changes are only offered while the listing is a draft or rejected, and the listing explains which documents are still missing before it can be submitted. Downloads use the signed-in owner's token; there are no public document links.
+- **Browse and trip details** (Issues #4 and #8): trips from `GET /trips` with search, filters (marina, trip type, booking type, price, capacity) and a responsive grid; trip details with operator, rating average, amenities, the marina's map link and a share button. A shared link (`/#/trips/<id>`) opens that trip.
+- **Accounts** (Issue #5): sign-up and sign-in with Firebase Authentication. Sign-up creates the profile through `POST /me` as a customer or a boat owner; the administrator role is never offered in the app.
+- **Booking, passengers and simulated payment** (Issues #8, #9 and #11): customers choose a date and party size, confirm the booking, enter every passenger's details and then make a **simulated payment** (every payment area is labelled "DEMO · SIMULATION"; no card or money is involved). They can cancel before departure, confirm completion after the trip, or report a problem.
+- **Ratings** (Issue #12): 1–5 stars for a completed booking, once.
+- **Notifications** (Issue #13): a bell with the unread count and a list of booking notifications, loaded from the server when shown; there are no push notifications.
+- **Weather** (Issue #10): the trip page shows the hourly forecast for the chosen date, the AI risk level and, loaded afterwards, the AI recommendation, with the source attribution. See [docs/ai-evaluation.md](../docs/ai-evaluation.md) for what the assessment can and cannot claim.
+- **Boat owners** (Issues #6 and #11): a dashboard with listing counts; verification of the owner's identity document, boats and captains; a three-tab listing form (details, amenities, review and publish) where a draft is published directly once the verification requirements hold; and a passenger list per listing, where the owner confirms finished trips or cancels a booking with a reason.
+- **Administrators** (Issues #7 and #11): verification requests, owner, boat and document review with decision history, and suspension or restoration of owners, boats and listings.
 
-- Bookings, passengers and simulated payment (Issues #8, #9 and #11): customers book a departure, add every passenger's details, then make a **simulated payment** that MarineGo holds (no card, no money; every payment area is labelled "DEMO · SIMULATION" in Arabic and English). The booking details screen shows the payment state (awaiting payment, held, released, refunded, nothing charged) with what it means: the boat owner does not receive the payment until, after the trip, the owner and then the customer confirm it took place; a cancellation before departure refunds it in full; a reported problem keeps it held for review. Boat owners see each booking's payment state in their passenger list, confirm finished trips (which never releases the payment by itself) and can cancel a booking with a reason that is sent to the customer.
-
-The app contains no trip data of its own: if the backend is down, no trips are shown. During development, the database's six showcase trips (see [database/README.md](../database/README.md)) are marked "Showcase" and cannot be booked. Photo uploads are not implemented: owners choose one of the bundled photos. The role sections and buttons only reflect what the server allows; the backend checks the token, the role and every booking and payment rule on every request. Times are shown in Saudi Arabia local time.
+The six showcase trips seeded for development are marked "Showcase" and cannot be booked. Owners choose one of the bundled photos as a cover image; photo uploads are not implemented.
 
 ## Structure
 
 ```text
 lib/
-├── main.dart             # Entry point
-├── app.dart              # MaterialApp, theme and language state
-├── l10n/                 # ARB translations, generated AppLocalizations and formatters
-├── theme/app_theme.dart  # Colours, spacing and theme from the CPIT498 design
-├── models/               # Trip, owner listing and user profile data parsed from API JSON
-├── services/
-│   ├── api_client.dart          # Backend requests (trips, profile, role summaries, owner listings)
-│   ├── auth_service.dart        # Firebase Authentication setup and error codes
-│   ├── auth_controller.dart     # Session state: signed out, profile setup, signed in
-│   ├── validators.dart          # Email, password and name rules
-│   ├── listing_validators.dart  # Listing field rules, matching backend/app/listings.py
-│   └── document_files.dart      # File picking, saving and PDF/JPEG/PNG checks for listing documents
-├── screens/              # Home (browse), trip details, account, sign-in/sign-up, owner dashboard,
-│                         # owner listing page and listing form
-└── widgets/              # Reusable widgets
-assets/images/            # Trip photos (sources in docs/image-sources.md)
+├── main.dart     # Entry point
+├── app.dart      # MaterialApp, theme, language and shared-link routes
+├── l10n/         # ARB translations, generated AppLocalizations and message helpers
+├── theme/        # Colours, spacing and theme from the CPIT498 design
+├── models/       # Data parsed from the API's JSON
+├── services/     # API client, Firebase sign-in, session state, validators and document file checks
+├── screens/      # Customer, boat owner and administrator screens
+└── widgets/      # Reusable widgets
+assets/images/    # Trip photos (sources in docs/image-sources.md)
 ```
 
 To add or change text, edit `lib/l10n/app_en.arb` and `lib/l10n/app_ar.arb`, then run `flutter gen-l10n` (also run automatically by `flutter pub get`).

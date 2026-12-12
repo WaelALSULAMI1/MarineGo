@@ -592,7 +592,6 @@
   "bookingNoPaymentNote": "No payment is taken now. Your seats are held as a pending booking. After adding the passengers' details you make a simulated payment (demo), which MarineGo holds until the trip is completed.",
   "bookingFailed": "Could not complete the booking.",
   "bookingNetworkError": "We could not reach MarineGo. Try again: if the booking was already saved, you will not be booked twice.",
-  "departureNoLongerAvailable": "This departure is no longer available",
   "chooseAnotherDate": "Choose another date",
   "bookingCreatedTitle": "Booking received",
   "bookingCreatedBody": "Your seats are reserved. No payment has been taken.",

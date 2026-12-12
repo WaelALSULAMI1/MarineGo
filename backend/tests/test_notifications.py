@@ -18,7 +18,7 @@ from tests.test_bookings import (  # noqa: F401  (client and trusted_certificate
     trusted_certificates,
 )
 from tests.test_escrow import booked, customer_confirms, end_trip, owner_cancels, owner_confirms, paid
-from tests.test_passengers import NO_PROFILE, owned_listing, owners  # noqa: F401
+from tests.test_passengers import NO_PROFILE, owners  # noqa: F401
 
 
 def inbox(client: TestClient, headers: dict[str, str]) -> dict:
