@@ -6,13 +6,13 @@ because those are what the administrator checked against its documents; other de
 
 import re
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 import psycopg
 from psycopg.rows import class_row
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app import eligibility
+from app import bookings, eligibility
 from app.eligibility import BoatStatus, CaptainStatus, DocumentState
 from app.users import clean_name, clean_text
 
@@ -29,7 +29,11 @@ class UnknownCaptain(LookupError):
 
 
 class InUse(Exception):
-    """The boat or captain is used by a published listing."""
+    """The boat or captain is used by a published listing or by upcoming bookings."""
+
+
+class BookedCapacity(Exception):
+    """409: upcoming bookings of a trip that uses the boat hold more seats than the new capacity."""
 
 
 class BoatInput(BaseModel):
@@ -145,10 +149,15 @@ def create_boat(connection: psycopg.Connection, owner_id: int, data: BoatInput) 
 
 
 def update_boat(connection: psycopg.Connection, owner_id: int, boat_id: int, data: BoatInput) -> Boat | None:
-    """Saves the changes; a change to a reviewed field sends the boat back to review."""
+    """Saves the changes; a change to a reviewed field sends the boat back to review. The capacity cannot drop below
+    the seats held on an upcoming departure of a trip that uses the boat (BookedCapacity)."""
     changed = " OR ".join(f"{field} IS DISTINCT FROM %({field})s" for field in SENSITIVE)
     with connection.transaction():
-        eligibility.lock_listings(connection, "boat_id", boat_id)
+        if not _lock_own(connection, "boats", "boat_id", owner_id, boat_id):
+            return None
+        booked = bookings.most_booked_seats(connection, "l.boat_id", boat_id)
+        if booked is not None and data.capacity < booked:
+            raise BookedCapacity
         row = connection.execute(
             f"""
             UPDATE boats
@@ -166,25 +175,48 @@ def update_boat(connection: psycopg.Connection, owner_id: int, boat_id: int, dat
     return None if row is None else get_boat(connection, owner_id, boat_id)
 
 
-def _archive(connection: psycopg.Connection, table: str, column: str, owner_id: int, item_id: int) -> bool:
+def _lock_own(
+    connection: psycopg.Connection,
+    table: Literal["boats", "captains"],
+    column: Literal["boat_id", "captain_id"],
+    owner_id: int,
+    item_id: int,
+) -> bool:
+    """Locks the owner's boat or captain, then the listings that use it, as administrator decisions do (the row
+    first, then its listings). Bookings take the same listing locks, so none can start on those listings until the
+    caller commits. False if the owner has no such boat or captain."""
+    row = connection.execute(
+        f"SELECT 1 FROM {table} WHERE {column} = %s AND owner_id = %s AND NOT is_archived FOR UPDATE",
+        (item_id, owner_id),
+    ).fetchone()
+    if row is None:
+        return False
+    eligibility.lock_listings(connection, column, item_id)
+    return True
+
+
+def _archive(
+    connection: psycopg.Connection,
+    table: Literal["boats", "captains"],
+    column: Literal["boat_id", "captain_id"],
+    owner_id: int,
+    item_id: int,
+) -> bool:
     with connection.transaction():
-        row = connection.execute(
-            f"SELECT 1 FROM {table} WHERE {column} = %s AND owner_id = %s AND NOT is_archived FOR UPDATE",
-            (item_id, owner_id),
-        ).fetchone()
-        if row is None:
+        if not _lock_own(connection, table, column, owner_id, item_id):
             return False
         published = connection.execute(
             f"SELECT 1 FROM trip_listings WHERE {column} = %s AND status = 'published' LIMIT 1", (item_id,)
         ).fetchone()
-        if published is not None:
+        booked = bookings.most_booked_seats(connection, "l.boat_id" if column == "boat_id" else "l.captain_id", item_id)
+        if published is not None or booked is not None:
             raise InUse
         connection.execute(f"UPDATE {table} SET is_archived = true WHERE {column} = %s", (item_id,))
     return True
 
 
 def archive_boat(connection: psycopg.Connection, owner_id: int, boat_id: int) -> bool:
-    """Hides the boat from new trips. Refused while a published trip uses it."""
+    """Hides the boat from new trips. Refused while a published trip or an upcoming booking uses it."""
     return _archive(connection, "boats", "boat_id", owner_id, boat_id)
 
 

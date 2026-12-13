@@ -45,7 +45,7 @@ def list_trips(
     max_price: Price = None,
     min_capacity: Annotated[int | None, Query(ge=1, le=500, description="Passengers the boat must take")] = None,
 ) -> list[TripSummary]:
-    """Approved trips customers can see, optionally filtered. Without parameters, every visible trip."""
+    """Published trips customers can see, optionally filtered. Without parameters, every visible trip."""
     try:
         search = TripSearch(
             q=q.strip() if q else None,

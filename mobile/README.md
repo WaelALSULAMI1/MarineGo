@@ -21,7 +21,7 @@ flutter run -d chrome --web-port=5000
 
 Always use the same port. The browser keeps the Firebase sign-in session per origin (host and port), so a run on a random port looks like a different website and the user appears signed out.
 
-The app calls `GET /health` on the backend and shows whether it is reachable. The backend address defaults to `http://localhost:8000` and can be changed at build time:
+The app calls `GET /health` on the backend when it opens and tells the user, with a retry, only if it cannot be reached; a debug build writes the address and the result to the console. The backend address defaults to `http://localhost:8000` and can be changed at build time:
 
 ```powershell
 flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
@@ -50,6 +50,52 @@ flutter run -d chrome --dart-define-from-file=firebase_config.json
 
 These client values identify the project but are not secret; access is controlled by Firebase Authentication and by the backend. Do not put service account keys or passwords in this file.
 
+### Quick demo sign-in (local demonstrations only)
+
+The sign-in screen can offer one-tap sign-in as a customer, a boat owner and an administrator, using accounts that already exist in the Firebase project and PostgreSQL. It is the normal email and password sign-in with the fields filled in: Firebase checks the password, and the role comes from the server, not from the button. Nobody is signed in until a button is tapped.
+
+1. Copy `demo_accounts.example.json` to `demo_accounts.json` (ignored by Git) and fill in the email and password of one account per role. An account left empty is not offered.
+2. Check that Git ignores the file: `git check-ignore demo_accounts.json` must print its name.
+3. Run the app with both files:
+
+```powershell
+flutter run -d chrome --web-hostname=localhost --web-port=5000 --dart-define-from-file=firebase_config.json --dart-define-from-file=demo_accounts.json
+```
+
+To turn it off, leave out the second file or set `DEMO_SIGN_IN` to `"false"`; without it the app has no quick sign-in. To switch accounts, open **Account**, sign out and choose another one.
+
+**Never publish a debug build made with this file.** A debug build contains the passwords, and hiding the buttons would not protect them. Release and profile builds cannot contain them: the list is a compile-time constant that is empty outside debug mode (`lib/services/demo_accounts.dart`), so the compiler drops the values even if the file is passed by mistake. Do not upload the output of `flutter build web --debug` or `flutter run` anywhere.
+
+## Running a demonstration
+
+Start in this order, each in its own PowerShell window, and keep the windows open. An internet connection is needed for Firebase, Open-Meteo and, on the web, the Arabic font and rendering engine.
+
+1. **PostgreSQL**: normally already running as a Windows service.
+2. **AI service** (about 25 seconds until `ready`): the command is in [backend/README.md](../backend/README.md#run).
+3. **Backend**, from `backend`. If sign-in returns `503`, see the antivirus note in [backend/README.md](../backend/README.md#run):
+
+   ```powershell
+   $env:REQUESTS_CA_BUNDLE = "$PWD\local-ca.pem"   # only with antivirus HTTPS scanning
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+   ```
+
+   `http://127.0.0.1:8000/health/db` must answer `connected`.
+4. **App**, from `mobile`, with the quick demo sign-in command above. The first load of a debug build can take a while, longer when antivirus software scans it, so load the page before the audience arrives.
+
+The AI service, the backend and the app listen on this computer only. To change role, open **Account**, sign out and choose another button.
+
+| Role | What to show |
+|---|---|
+| Customer | Filters, a trip with its weather risk and recommendation; book it, watch the 10-minute countdown, add passengers (`DEMO…` IDs), make the simulated payment; cancel for a refund; notifications; after the trip's end, confirm it and rate it |
+| Boat owner | My Verification, boats and captains, listings, the passenger list; after the trip's end, **Confirm trip completed** (before the customer does) |
+| Administrator | Requests, a document preview, approving or rejecting with a note, suspending and restoring a trip |
+
+Completion and rating need a trip that has really ended: pay for a booking of the next day's trip beforehand, and confirm it once its return time has passed. Cancel a booking you no longer need; an unpaid one is released after 10 minutes.
+
+**If something stops:** the app keeps the user signed in and offers **Retry**. Start the stopped window's command again, then retry. Without the AI service, the trip page still shows the forecast and says that the assessment is unavailable.
+
+**Stopping:** press `q` in the app's window and `Ctrl+C` in the backend's and AI service's. PostgreSQL can keep running.
+
 ## Test
 
 ```powershell
@@ -57,47 +103,53 @@ flutter analyze
 flutter test
 ```
 
+## Start-up, icons and errors
+
+- **Splash screen** (`lib/screens/splash_screen.dart`, started by `startApp` in `lib/main.dart`): the MarineGo sailboat on navy while Firebase starts and a saved session is restored, then the trips screen with the user already signed in or not. It adds no delay of its own. If Firebase does not answer in 15 seconds or the profile in 6, the app opens anyway. On the web, `web/index.html` shows the same layout while the app downloads; on Android, the launch screen uses the same mark and colour.
+- **App icon**: the sailboat of the app header (`Icons.sailing`, from Google's Material Icons, Apache License 2.0) in cyan `#00B4D8` on navy `#0A1628`. Files: `web/favicon.png` and `web/icons/`, `android/app/src/main/res/mipmap-*` with a vector for adaptive icons, and `windows/runner/resources/app_icon.ico`. They were made once from the font's own outline; no icon package is used.
+- **Errors**: `ApiClient` turns every failure into an `ApiException` with the status and the server's `detail`, or no status when the server could not be reached in time. The functions in `lib/l10n/*_messages.dart` turn it into Arabic or English text; the raw error is never shown. A `401` or an expired Firebase session signs the user out with a notice. A network failure, a server error or a busy Firebase does not: the session is kept and can be retried.
+
 ## What is implemented
 
-- Browse screen: trips loaded from `GET /trips`, with search, category filters, a responsive grid (1, 2 or 3 columns) and backend connection status. It shows a loading indicator, an error with a retry button when the backend cannot be reached, and a "no trips" message when the database has none.
-- Trip details screen: loaded from `GET /trips/{id}`, showing price, capacity, departure and return times, duration, operator, description, the marina with its Google Maps link, and a weather assistant placeholder.
-- Arabic (default) and English with a language switch; layout direction follows the language. Interface text comes from the ARB files; trip text comes from the database in Arabic, with English shown when a translation exists.
-- Account screen (person icon in the browse screen's top bar): email/password sign-in and sign-up with Firebase Authentication, sessions that survive app restarts, and sign-out. The sign-up form collects the full name, email, password and confirmation, the account type (customer or boat owner) and, for boat owners, the business name; the Firebase account is created first and the profile is then stored in PostgreSQL through `POST /me`. If that second step fails, a completion screen shows the typed details again with the reason, so they can be saved with one tap once the server is reachable. The administrator role is never offered in the app. The signed-in screen shows the role, whether the email is verified, and a role-specific section: boat owners see their verification status (new boat owners start unverified) and listing counts, administrators see items awaiting review. Trip browsing does not require an account.
-- Personalized greeting: once the profile is loaded from `GET /me`, the browse screen greets the user by first name ("أهلاً، محمد 👋" / "Welcome, Mohammed 👋"). It follows the selected language and disappears as soon as the user signs out.
-- Form checks before anything is sent: a valid email address (spaces around it are removed), a password of 8 to 128 characters with at least one letter and one number for new accounts, a matching confirmation, and names of 2 to 150 characters made of letters in any script (Arabic, English, accents and diacritics) with spaces, hyphens, apostrophes and periods; business names may also contain digits. Names are trimmed and repeated spaces are collapsed, and the backend applies the same rules again. Sign-in only checks that a password was entered. Firebase errors are shown as translated messages; a wrong password and an unknown email give the same message.
+The app contains no business rules of its own that the server does not check again: buttons and sections only reflect what the server allows, and the backend checks the token, the role and every booking and payment rule on every request. Arabic (default, right to left) and English are supported throughout; times are Saudi Arabia local time.
 
-- Boat owner dashboard (Issue #6): opened automatically after a boat owner signs in or completes sign-up, from the dashboard icon in the browse screen's top bar, or from the account screen. It greets the owner, shows the business name, counts of all listings and of each status, and the owner's listings from `GET /owner/listings`, with loading, empty and error states and pull-to-refresh.
-- Listing form: create and edit listings with title, optional English title, trip type, description and optional English description, how the trip is sold (shared seats priced per person, or full charter priced for the whole boat), price, capacity, optional boat details, departure marina with optional English name and Google Maps link, usual departure and return time, and an optional illustrative cover photo chosen from the bundled photos. Each field is checked in the app with the same rules the server applies (Arabic-Indic digits are accepted for numbers), errors are shown in the selected language, and the save button cannot send twice.
-- Listing page: status with an explanation, the listing details, and only the actions the server allows for its status (edit, submit for review, withdraw, archive, restore, delete draft). Submitting, archiving and deleting ask for confirmation. Showcase listings are read-only. Owners cannot approve their own listings; administrator review is Issue #7.
-- Listing documents: the listing page has a Documents card with the four required documents (owner ID, captain licence, boat licence, boat registration). Owners pick a PDF, JPEG or PNG file (up to 5 MB) from the device, the app checks the size and the file's own content before sending it, asks for an optional expiry date, and shows progress while uploading. Each document shows its file name, size, upload and expiry dates and review status, with replace, delete (confirmed), download (saved through the system save dialog) and, for images, an in-app preview. Changes are only offered while the listing is a draft or rejected, and the listing explains which documents are still missing before it can be submitted. Downloads use the signed-in owner's token; there are no public document links.
+- **Browse and trip details** (Issues #4 and #8): trips from `GET /trips` with search, filters (marina, trip type, booking type, price, capacity) and a responsive grid; trip details with operator, rating average, amenities, the marina's map link and a share button. A shared link (`/#/trips/<id>`) opens that trip.
+- **Accounts** (Issue #5): sign-up and sign-in with Firebase Authentication. Sign-up creates the profile through `POST /me` as a customer or a boat owner; the administrator role is never offered in the app.
+- **Booking, passengers and simulated payment** (Issues #8, #9 and #11): customers choose a date and party size, confirm the booking, enter every passenger's details and then make a **simulated payment** (every payment area is labelled "DEMO · SIMULATION"; no card or money is involved). While a booking is unpaid, the payment card counts down the time left to pay (MM:SS, red under two minutes) from the server's `hold_seconds_left`, measuring the time since with a `Stopwatch` instead of the device clock, so a wrong device clock or reopening the screen does not change it; the booking is reloaded when the app comes back to the foreground and when the time runs out. Payment is then disabled and the app explains that the seats were released, with a way back to the trips; the server still decides. An upcoming booking whose trip no longer meets the verification requirements shows a warning above the details, with the existing cancellation (full refund of a held payment); a trip that is under review, or whose owner or boat is, says that it cannot be confirmed yet and the payment stays held. They can cancel before departure, confirm completion after the trip, or report a problem.
+- **Ratings** (Issue #12): 1–5 stars for a completed booking, once.
+- **Notifications** (Issue #13): a bell with the unread count and a list of booking notifications, loaded from the server when shown; there are no push notifications.
+- **Weather** (Issue #10): the trip page shows the hourly forecast for the chosen date, the AI risk level and, loaded afterwards, the AI recommendation, with the source attribution. See [docs/ai-evaluation.md](../docs/ai-evaluation.md) for what the assessment can and cannot claim.
+- **Boat owners** (Issues #6 and #11): a dashboard with listing counts; verification of the owner's identity document, boats and captains; a three-tab listing form (details, amenities, review and publish) where a draft is published directly once the verification requirements hold; and a passenger list per listing, where the owner confirms finished trips or cancels a booking with a reason.
+- **Administrators** (Issues #7 and #11): verification requests, owner, boat and document review with decision history, and suspension or restoration of owners, boats and listings.
 
-- Bookings, passengers and simulated payment (Issues #8, #9 and #11): customers book a departure, add every passenger's details, then make a **simulated payment** that MarineGo holds (no card, no money; every payment area is labelled "DEMO · SIMULATION" in Arabic and English). The booking details screen shows the payment state (awaiting payment, held, released, refunded, nothing charged) with what it means: the boat owner does not receive the payment until, after the trip, the owner and then the customer confirm it took place; a cancellation before departure refunds it in full; a reported problem keeps it held for review. Boat owners see each booking's payment state in their passenger list, confirm finished trips (which never releases the payment by itself) and can cancel a booking with a reason that is sent to the customer.
-
-The app contains no trip data of its own: if the backend is down, no trips are shown. During development, the database's six showcase trips (see [database/README.md](../database/README.md)) are marked "Showcase" and cannot be booked. Photo uploads are not implemented: owners choose one of the bundled photos. The role sections and buttons only reflect what the server allows; the backend checks the token, the role and every booking and payment rule on every request. Times are shown in Saudi Arabia local time.
+The six showcase trips seeded for development are marked "Showcase" and cannot be booked. Owners choose one of the bundled photos as a cover image; photo uploads are not implemented.
 
 ## Structure
 
 ```text
 lib/
-├── main.dart             # Entry point
-├── app.dart              # MaterialApp, theme and language state
-├── l10n/                 # ARB translations, generated AppLocalizations and formatters
-├── theme/app_theme.dart  # Colours, spacing and theme from the CPIT498 design
-├── models/               # Trip, owner listing and user profile data parsed from API JSON
-├── services/
-│   ├── api_client.dart          # Backend requests (trips, profile, role summaries, owner listings)
-│   ├── auth_service.dart        # Firebase Authentication setup and error codes
-│   ├── auth_controller.dart     # Session state: signed out, profile setup, signed in
-│   ├── validators.dart          # Email, password and name rules
-│   ├── listing_validators.dart  # Listing field rules, matching backend/app/listings.py
-│   └── document_files.dart      # File picking, saving and PDF/JPEG/PNG checks for listing documents
-├── screens/              # Home (browse), trip details, account, sign-in/sign-up, owner dashboard,
-│                         # owner listing page and listing form
-└── widgets/              # Reusable widgets
-assets/images/            # Trip photos (sources in docs/image-sources.md)
+├── main.dart     # Entry point
+├── app.dart      # MaterialApp, theme, language and shared-link routes
+├── l10n/         # ARB translations, generated AppLocalizations and message helpers
+├── theme/        # Colours, spacing and theme from the CPIT498 design
+├── models/       # Data parsed from the API's JSON
+├── services/     # API client, Firebase sign-in, session state, validators and document file checks
+├── screens/      # Customer, boat owner and administrator screens
+└── widgets/      # Reusable widgets
+assets/images/    # Trip photos (sources in docs/image-sources.md)
 ```
 
 To add or change text, edit `lib/l10n/app_en.arb` and `lib/l10n/app_ar.arb`, then run `flutter gen-l10n` (also run automatically by `flutter pub get`).
+
+When the ARB files have changed since the last build, `flutter build web` can delete the generated `lib/l10n/app_localizations*.dart` files, which are checked in. Run `flutter gen-l10n` after the build, and check `git status` before committing:
+
+```powershell
+flutter build web
+flutter gen-l10n
+git status --short lib/l10n
+```
+
+No generated file should be listed as deleted (` D`).
 
 ## Dependencies
 

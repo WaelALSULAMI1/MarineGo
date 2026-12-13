@@ -1,6 +1,7 @@
 // Issue #13: in-app notifications, and sharing and opening public trip links.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:marinego/screens/booking_details_screen.dart';
 import 'package:marinego/screens/notifications_screen.dart';
@@ -253,5 +254,25 @@ void main() {
         expect(find.byType(TripCard), findsOneWidget);  // back leads to the trip list
       });
     }
+
+    testWidgets('a link that could not be loaded is not called unavailable, and can be retried', (tester) async {
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = '/trips/10';
+      addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      var failing = true;
+      final trips = [bookableTripJson()];
+      await pumpApp(tester, size: const Size(800, 3000),
+          apiClient: ApiClient(
+            baseUrl: testBaseUrl,
+            httpClient: MockClient((request) async => failing && request.url.path == '/trips/10'
+                ? throw http.ClientException('Connection refused')
+                : tripRoutes(request, trips: trips)),
+          ));
+      expect(find.text(arabic.sharedTripUnavailable), findsNothing);
+      expect(find.text(arabic.tripLoadFailed), findsOneWidget);
+
+      failing = false;
+      await tap(tester, find.text(arabic.retry));
+      expect(find.byType(TripDetailsScreen), findsOneWidget);
+    });
   });
 }

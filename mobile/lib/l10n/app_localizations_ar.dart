@@ -319,13 +319,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get serverChecking => 'جارٍ التحقق من الاتصال بالخادم...';
 
   @override
-  String get serverConnected => 'الخادم متصل';
-
-  @override
-  String get serverUnavailable => 'تعذّر الاتصال بالخادم';
-
-  @override
-  String get serverUnavailableHint => 'تأكد من تشغيل الخادم ثم أعد المحاولة.';
+  String get serverUnavailable =>
+      'تعذر الاتصال بالخدمة. يرجى المحاولة مرة أخرى بعد قليل.';
 
   @override
   String get retry => 'إعادة المحاولة';
@@ -347,6 +342,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get signInTitle => 'سجّل الدخول إلى MarineGo';
+
+  @override
+  String get demoSignInTitle => 'دخول سريع للعرض التجريبي';
 
   @override
   String get createAccount => 'إنشاء حساب';
@@ -852,6 +850,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get listingActionConflict =>
       'هذا الإجراء غير متاح لحالة الإعلان الحالية. تم تحديث الإعلان.';
+
+  @override
+  String get listingBookedChange =>
+      'لهذه الرحلة حجوزات قادمة، لذلك لا يمكن تغيير أوقاتها ولا نوع الحجز ولا نوع الرحلة ولا المرسى ولا القارب ولا القبطان، ويمكن إضافة المرافق دون حذفها، ولا يمكن تقليل السعة إلى أقل من المقاعد المحجوزة.';
 
   @override
   String get listingHasBookings =>
@@ -1375,9 +1377,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get bookingNetworkError =>
       'تعذّر الاتصال بـ MarineGo. حاول مرة أخرى، ولن يتكرر الحجز إذا كان قد حُفظ بالفعل.';
-
-  @override
-  String get departureNoLongerAvailable => 'لم يعد هذا الموعد متاحًا';
 
   @override
   String get chooseAnotherDate => 'اختر تاريخًا آخر';
@@ -1919,7 +1918,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get fleetInUse =>
-      'تستخدمه رحلة منشورة. ألغِ نشر تلك الرحلة أو أرشفها أولًا.';
+      'تستخدمه رحلة منشورة أو حجز قادم. ألغِ نشر الرحلة، أو انتظر حتى تنتهي حجوزاتها.';
+
+  @override
+  String get fleetCapacityBooked =>
+      'لا يمكن أن تقل السعة عن المقاعد المحجوزة في رحلة قادمة بهذا القارب.';
 
   @override
   String get fleetLoadFailed => 'تعذّر تحميل قواربك وقباطنتك.';
@@ -2364,6 +2367,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get payNow => 'ادفع الآن (محاكاة)';
+
+  @override
+  String holdTimeLeft(String time) {
+    return 'الوقت المتبقي للدفع: $time';
+  }
+
+  @override
+  String get tripNotVerifiedWarning =>
+      'لم تعد هذه الرحلة مستوفية لمتطلبات التحقق في MarineGo، وقد لا تُنفَّذ كما حُجزت. يمكنك إلغاؤها أدناه، ويُسترد أي مبلغ محتجز كاملًا.';
+
+  @override
+  String get completionOnHold =>
+      'هذه الرحلة موقوفة قيد مراجعة MarineGo، لذا لا يمكن تأكيدها الآن، ويبقى المبلغ المحاكى محتجزًا.';
+
+  @override
+  String get holdExpiredMessage =>
+      'انتهى وقت الدفع لهذا الحجز، فأُلغي وأصبحت مقاعده متاحة لغيرك. يمكنك حجز الرحلة مرة أخرى.';
 
   @override
   String get payConfirmTitle => 'دفع تجريبي';

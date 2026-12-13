@@ -4,16 +4,16 @@
 
 ## Project status
 
-CPIT498 planning and system design are completed. CPIT499 implementation is in progress. The development environment is set up: a Flutter application shell, a FastAPI service with health endpoints, and PostgreSQL connection configuration.
+CPIT498 planning and system design are completed. The CPIT499 features (Issues #1–#13) are implemented: trip search and booking, passenger details, boat owner verification and listings, administrator review, a simulated payment-protection flow, ratings, in-app notifications and an AI weather assessment. Issue #14 (testing, bug fixing and demo preparation) is in progress.
 
-## Planned stack
+## Stack
 
-- **Frontend:** Flutter (Dart), mobile-first with cross-platform support
-- **Backend:** Python + FastAPI (proposed implementation change from the CPIT498 Node.js plan)
+- **Frontend:** Flutter (Dart), mobile-first; developed for the web and Android, and tested on the web in Chrome (Android and Windows platform files are included, but no Android or Windows build has been tested)
+- **Backend:** Python + FastAPI (changed from the CPIT498 Node.js plan; see [docs/decisions/backend-framework.md](docs/decisions/backend-framework.md))
 - **Database:** PostgreSQL
-- **Authentication:** Firebase Authentication
-- **Notifications:** Firebase Cloud Messaging
-- **Weather:** Marine weather API and weather-based recommendations
+- **Authentication:** Firebase Authentication (email and password)
+- **Notifications:** in-app notifications stored in PostgreSQL; no push notifications
+- **Weather:** Open-Meteo marine and weather forecasts, with a risk level and recommendation from a local AI service (Qwen3-8B with a QLoRA adapter); see [docs/ai-evaluation.md](docs/ai-evaluation.md)
 
 ## Repository layout
 
@@ -21,7 +21,7 @@ CPIT498 planning and system design are completed. CPIT499 implementation is in p
 MarineGo/
 ├── mobile/       # Flutter application
 ├── backend/      # Python FastAPI service
-├── ml/           # Local AI weather-risk service (model weights are kept outside Git)
+├── ml/           # Local AI weather-risk service (model weights, adapter and training data are kept outside Git)
 ├── database/     # Database setup, schema and migrations
 ├── docs/         # Project documentation
 └── .gitignore
@@ -35,14 +35,14 @@ MarineGo/
 4. Set up each part by following its guide:
    - [database/README.md](database/README.md): create the local database
    - [backend/README.md](backend/README.md): configure `.env` and run the API
-   - [mobile/README.md](mobile/README.md): generate platform folders and run the app
+   - [mobile/README.md](mobile/README.md): run the app
 5. Copy example files such as `backend/.env.example` to `.env` for local settings; do not commit real secrets.
 
 See the [GitHub Issues](https://github.com/WaelALSULAMI1/MarineGo/issues) for the implementation roadmap.
 
 ## Scope note
 
-The payment-protection flow is a **prototype only**. Document review does not imply official governmental verification. Weather recommendations are advisory and do not replace official warnings.
+The payment-protection flow is a **prototype only**: no money is charged, held or paid out. Document review does not imply official governmental verification. Weather recommendations are advisory and do not replace official warnings.
 
 ## Contributors
 

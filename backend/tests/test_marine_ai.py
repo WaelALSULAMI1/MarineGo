@@ -121,6 +121,65 @@ def test_every_failure_gives_its_place_back() -> None:
     assert client_for(lambda request: httpx.Response(200, json=ANSWER)).assess([HOUR], "en", True).risk == Risk.CAUTION
 
 
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [
+        # Written by the model for a live Jeddah forecast (docs/system-testing.md).
+        ("en", "Waves will rise slightly by 19:00, but the boat will remain stable. Follow the captain’s guidance."),
+        ("en", "Winds are light, so the boat should stay fairly steady."),
+        ("en", "There is no rain, and the boat will remain stable."),
+        ("en", "The boat is stable in these conditions."),
+        ("en", "Gusts reach 20 km/h, but the trip will be completely safe."),
+        ("en", "Your safety is guaranteed on this trip."),
+        ("en", "With waves of 0.4 m this is guaranteed to be safe."),
+        ("ar", "ارتفاع الموج 0.4 م، وسيبقى القارب مستقرًا طوال الرحلة."),
+        ("ar", "الرياح خفيفة، لذا القارب سيظل ثابتًا."),
+        ("ar", "القارب مستقرّ في هذه الظروف."),
+        ("ar", "ستكون الرحلة آمنة مع رياح 12 كم/س."),
+        ("ar", "سلامتكم مضمونة في هذه الرحلة."),
+    ],
+)
+def test_an_explicit_assurance_of_stability_or_safety_is_left_out(language: Any, text: str) -> None:
+    answer = {**ANSWER, "recommendation": text}
+
+    result = client_for(lambda request: httpx.Response(200, json=answer)).assess([HOUR], language, recommend=True)
+
+    assert result.recommendation is None  # the app then shows its own advice
+    assert (result.risk, result.high_risk_probability) == (Risk.CAUTION, 0.12)  # the assessment itself is unchanged
+
+
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [
+        ("en", "Gusts up to 50 km/h and waves reaching 1.7 m will make the boat unstable, so postpone the trip."),
+        ("en", "Hold on when moving, because gusts of 24 km/h may move the boat."),
+        ("en", "Postpone the trip due to gusts of 50 km/h."),
+        ("en", "The boat may not remain stable in gusts of 40 km/h."),
+        ("en", "The boat will not be steady in waves of 1.5 m."),
+        ("en", "Do not assume that the boat will remain stable in gusts of 40 km/h."),
+        ("en", "Don’t expect the boat will stay steady when the wind rises."),
+        ("en", "Stay seated until the boat is stable, and ask the captain whether the trip is safe."),
+        ("en", "The boat should be stable before you step on board."),
+        ("en", "The trip is not safe in these conditions; your safety is not guaranteed."),
+        ("en", "The trip is not guaranteed to be safe, so confirm the departure with the captain."),
+        ("en", "For your safety, wear a life jacket. The wind will remain steady at 20 km/h."),
+        ("ar", "قد يصبح القارب غير مستقر بسبب هبّات تصل إلى 50 كم/س، لذا يُنصح بتأجيل الرحلة."),
+        ("ar", "قد لا يبقى القارب مستقرًا مع أمواج 1.5 م."),
+        ("ar", "لن يكون القارب ثابتًا عند 17:00، فتمسّك جيدًا."),
+        ("ar", "لا تفترض أن القارب سيبقى مستقرًا مع هبّات 40 كم/س."),
+        ("ar", "انتظر حتى يكون القارب مستقرًا قبل الحركة على السطح."),
+        ("ar", "الرحلة غير آمنة في هذه الظروف، والسلامة غير مضمونة."),
+        ("ar", "من أجل سلامتك، ارتدِ سترة النجاة واتبع تعليمات القبطان."),
+    ],
+)
+def test_cautions_that_mention_stability_safety_or_causes_are_kept(language: Any, text: str) -> None:
+    answer = {**ANSWER, "recommendation": text}
+
+    result = client_for(lambda request: httpx.Response(200, json=answer)).assess([HOUR], language, recommend=True)
+
+    assert result.recommendation == text
+
+
 # --- The AI service's decision policy and recommendation checks (ml/marine_ai_service.py) ---------------------
 # Pure functions only: the service module imports PyTorch and the model libraries only when the model is loaded,
 # so these run in the backend environment without them and without a GPU.

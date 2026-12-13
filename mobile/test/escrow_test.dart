@@ -244,4 +244,49 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('trip that lost its verification', () {
+    testWidgets('an upcoming booking warns and keeps the cancellation', (tester) async {
+      await openBooking(tester, [bookingJson(status: 'confirmed', passengersSubmitted: 2, tripVerified: false)]);
+
+      expect(find.text(arabic.tripNotVerifiedWarning), findsOneWidget);
+      expect(button(arabic.cancelBooking), findsOneWidget);
+    });
+
+    testWidgets('a completed booking shows no warning', (tester) async {
+      await openBooking(tester, [
+        bookingJson(status: 'completed', canCancel: false, passengersSubmitted: 2, tripVerified: false),
+      ]);
+
+      expect(find.text(arabic.tripNotVerifiedWarning), findsNothing);
+    });
+
+    testWidgets('a trip on hold explains why it cannot be confirmed, in English too', (tester) async {
+      await openBooking(
+        tester,
+        [bookingJson(status: 'confirmed', passengersSubmitted: 2, canCancel: false, ownerConfirmed: true,
+            completionOnHold: true, canDispute: true)],
+        inEnglish: true,
+      );
+
+      expect(find.text(english.completionOnHold), findsOneWidget);
+      expect(button(english.confirmTripCompleted), findsNothing);
+      expect(button(english.reportProblem), findsOneWidget);
+    });
+
+    testWidgets('a confirmation refused because the trip went on hold says so', (tester) async {
+      final backend = await openBooking(tester, [
+        bookingJson(status: 'confirmed', passengersSubmitted: 2, canCancel: false, ownerConfirmed: true,
+            canConfirmCompletion: true, canDispute: true),
+      ]);
+      backend.bookings.single['completion_on_hold'] = true; // suspended meanwhile
+
+      await tap(tester, button(arabic.confirmTripCompleted));
+      await tap(tester, button(arabic.confirmAndRelease));
+
+      expect(find.text(arabic.completionOnHold), findsWidgets);
+      expect(find.text(arabic.escrowStateChanged), findsNothing);
+      expect(backend.bookings.single['payment']['status'], 'held');
+    });
+  });
 }

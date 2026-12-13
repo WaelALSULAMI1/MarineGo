@@ -2,6 +2,8 @@
 
 The schema implements the CPIT498 Entity Relationship Diagram (report Chapter IV, Figure 4.3) in PostgreSQL 16+. It is defined in [migrations/0001_initial_schema.sql](migrations/0001_initial_schema.sql), with listing details added by [migrations/0002_trip_listing_details.sql](migrations/0002_trip_listing_details.sql), owner listing management by [migrations/0003_owner_listing_management.sql](migrations/0003_owner_listing_management.sql), listing document files by [migrations/0004_document_files.sql](migrations/0004_document_files.sql) the administrator review by [migrations/0005_admin_review.sql](migrations/0005_admin_review.sql), customer bookings by [migrations/0006_customer_bookings.sql](migrations/0006_customer_bookings.sql), passenger details by [migrations/0007_passenger_details.sql](migrations/0007_passenger_details.sql), the weather forecast cache by [migrations/0008_weather_forecast_cache.sql](migrations/0008_weather_forecast_cache.sql), the marina registry by [migrations/0009_marina_registry.sql](migrations/0009_marina_registry.sql) owner verification with direct publishing by [migrations/0010_owner_verification.sql](migrations/0010_owner_verification.sql) the single listing text with amenities by [migrations/0011_listing_text_and_amenities.sql](migrations/0011_listing_text_and_amenities.sql), the simulated payment protection by [migrations/0012_payment_escrow.sql](migrations/0012_payment_escrow.sql) and in-app notification state by [migrations/0013_notification_state.sql](migrations/0013_notification_state.sql).
 
+The migration sections below are a change log: a later migration can replace what an earlier one describes. In particular, the per-listing documents and administrator listing review of migrations 0004 and 0005 were replaced by owner verification and direct publishing in migration 0010; their old columns were dropped or kept only as history.
+
 ## Listing details (migration 0002)
 
 The browse and trip details screens (Issue #4) need data the ERD did not include. Migration 0002 adds nullable columns, so existing rows are unchanged:
@@ -21,7 +23,7 @@ Marina links and the places they resolve to are recorded in [docs/marina-locatio
 
 ## Owner listing management (migration 0003, Issue #6)
 
-Boat owners create and manage their own listings through `/owner/listings` (see [backend/README.md](../backend/README.md#boat-owner-listings-issue-6)). Migration 0003 adds:
+Boat owners create and manage their own listings through `/owner/listings` (see [backend/README.md](../backend/README.md#boat-owner-listings-issues-6-and-11)). Migration 0003 adds:
 
 | Column | Purpose |
 |---|---|
@@ -53,11 +55,11 @@ Owners upload their listing documents through the API; the files are kept in pri
 
 The four columns are either all set or all `NULL` (demo seed rows have no file). A unique index on `(listing_id, document_type)` keeps one current document of each type per listing; uploading again replaces it, clears `reviewed_by_admin_id` and `reviewed_at`, and sets `validation_status` back to `pending_review`. Deleting a listing still deletes its document rows (`ON DELETE CASCADE`); the API removes the files.
 
-A listing can be submitted for review only when every type in `REQUIRED_DOCUMENT_TYPES` (currently all four) has a file whose status is `pending_review` or `approved`. Documents can change only while the listing is `draft` or `rejected`. The administrator decision itself belongs to Issue #7, and it is a manual review, not a government verification.
+Until migration 0010, a listing could be submitted for review only when every type in `REQUIRED_DOCUMENT_TYPES` (all four) had a file whose status is `pending_review` or `approved`. Documents could change only while the listing was `draft` or `rejected`. The administrator decision itself belongs to Issue #7, and it is a manual review, not a government verification.
 
 ## Administrator review (migration 0005, Issue #7)
 
-Administrators approve or reject documents and listings through `/admin/listings` (see [backend/README.md](../backend/README.md#administrator-review-issue-7)). Migration 0005 only adds columns, a table, triggers and indexes; no existing value is changed except `submitted_at`, which is filled from `updated_at` for listings already waiting for review.
+Until migration 0010, administrators approved or rejected documents and listings through `/admin/listings` (now see [backend/README.md](../backend/README.md#administrator-verification-and-moderation-issue-11)). Migration 0005 only adds columns, a table, triggers and indexes; no existing value is changed except `submitted_at`, which is filled from `updated_at` for listings already waiting for review.
 
 | Column or table | Purpose |
 |---|---|
@@ -87,7 +89,7 @@ Saving passengers never changes a booking's seats, price or status, so the capac
 
 ## Weather forecast cache (migration 0008, Issue #10)
 
-`weather_forecasts` is a cache-aside copy of provider forecasts for the trip weather assessment (see [backend/README.md](../backend/README.md#trip-weather-issue-10-phase-a)). It has no foreign keys and holds no user, booking or passenger data.
+`weather_forecasts` is a cache-aside copy of provider forecasts for the trip weather assessment (see [backend/README.md](../backend/README.md#trip-weather-issue-10)). It has no foreign keys and holds no user, booking or passenger data.
 
 | Column | Purpose |
 |---|---|
@@ -190,10 +192,10 @@ A boat owner counts as a *verified operator* while an administrator-approved ide
 | BOAT_OWNER | `boat_owners` | One per `users` row with role `boat_owner`; owns many `trip_listings`, `boats`, `captains` and `documents` |
 | ADMINISTRATOR | `administrators` | One per `users` row with role `administrator`; reviews `documents` and `boats` and moderates `trip_listings`, recorded in `review_events` |
 | TRIP_LISTING | `trip_listings` | Belongs to one boat owner; uses one of the owner's `boats` and `captains`; has many `bookings` |
-| BOOKING | `bookings` | Made by one user for one listing; has passengers, weather checks, one mock payment and reviews |
+| BOOKING | `bookings` | Made by one user for one listing; has passengers, one mock payment and reviews |
 | PASSENGER_INFO | `passenger_info` | Belongs to one booking; records which user submitted it |
 | DOCUMENT | `documents` | Belongs to one owner, and to one of their boats or captains when it is a boat or captain document (before migration 0010: to one listing); optionally reviewed by one administrator |
-| WEATHER_RECOMMENDATION | `weather_recommendations` | Belongs to one booking |
+| WEATHER_RECOMMENDATION | `weather_recommendations` | Belongs to one booking. Created from the ERD in migration 0001 and filled only by the demo seed; the application neither writes nor reads it (see *Deviations*) |
 | PAYMENT_PROTECTION | `payment_protections` | At most one per booking |
 | RATING_REVIEW | `rating_reviews` | Written by one user about one booking; one review per user per booking |
 | NOTIFICATION | `notifications` | Belongs to one user |
@@ -206,8 +208,9 @@ All primary keys are `bigint` identity columns. Every foreign key column is inde
 
 - `shared`: the customer reserves `seat_count` seats on a departure that other customers can also book.
 - `full_charter`: the customer reserves the whole boat for a departure. No other booking can exist for that departure.
+- A listing has one `price`: per seat for `shared`, for the whole boat for `full_charter`. A booking must use the listing's booking type; listings without one (created before Issue #6) cannot be booked.
 
-**Booking statuses**: `pending` → `confirmed` → `completed`, or `cancelled` from `pending` or `confirmed`. Every status except `cancelled` holds seats. Since Issue #8 the booking API creates bookings as `pending` (seats reserved, not paid, not confirmed). Since Issue #11 a booking becomes `confirmed` only together with its simulated payment becoming `held` (which needs a passenger for every seat), and `completed` only together with its release.
+**Booking statuses**: `pending` → `confirmed` → `completed`, or `cancelled` from `pending` or `confirmed`. Every status except `cancelled` holds seats; an unpaid `pending` booking only for `BOOKING_HOLD_MINUTES` (default 10) after it was made, after which it is stored as `cancelled` by the next booking, payment or cancellation of its listing (Issue #14, no background job). Since Issue #8 the booking API creates bookings as `pending` (seats reserved, not paid, not confirmed). Since Issue #11 a booking becomes `confirmed` only together with its simulated payment becoming `held` (which needs a passenger for every seat), and `completed` only together with its release.
 
 **Since migration 0006**: `unit_price` and `total_price` record the price calculated by the server when the booking was made (per seat for `shared`, for the whole boat for `full_charter`); it is not a payment. `request_id` is a client-generated UUID, unique per user, so a retried request returns the first booking. `cancelled_at` records when the customer cancelled. Rows created before 0006 keep `NULL` in all four.
 
@@ -240,9 +243,10 @@ Violations raise SQLSTATE `23514` (`check_violation`) with a descriptive message
 - Departure must be in the bookable window and match the listing's daily schedule (see `backend/app/bookings.py`), and booking-status transitions must follow the order above.
 - Who may submit passenger details (since Issue #9: only the customer who made the booking, for shared seats and charter groups alike) and that they can change only while the booking is `pending` or `confirmed` and has not departed.
 - A booking is confirmed only by the simulated payment, and only once passenger details exist for every seat; afterwards its list must stay complete (Issue #11).
-- Lowering a listing's `capacity`, or a booking's `seat_count`, below what is already booked or submitted.
-- Mock payment release only after the trip's scheduled end, when the boat owner and then the customer confirm it (the database also requires both confirmations).
+- A booking's `seat_count` cannot change after booking (no endpoint changes it). While upcoming bookings hold seats, a listing edit cannot change its schedule, booking type, trip type, marina, boat or captain, remove an amenity, or lower its capacity below the seats booked on a departure; the boat and captain cannot be archived and the boat's capacity cannot drop below those seats (Issue #14, `app/listings.py`, `app/fleet.py`). Existing bookings keep their seats, price, departure time and payment `trip_ends_at` in any case.
+- Mock payment release only after the trip's scheduled end, when the boat owner and then the customer confirm it (the database also requires both confirmations), and not while the listing, its owner or its boat is suspended.
 - Cancellation and refund policy: before departure only; a held payment is refunded in full, an unpaid one is cancelled.
+- Expiring unpaid holds: the trigger counts every non-cancelled booking, so the booking API stores an expired hold as `cancelled` under the listing lock before inserting (see `app/bookings.py`, "Unpaid holds").
 - That the booking and its payment change together (`confirmed` with `held`, `completed` with `released`, `cancelled` with `refunded` or `cancelled`).
 
 ## Deviations from the CPIT498 ERD
@@ -259,7 +263,7 @@ Violations raise SQLSTATE `23514` (`check_violation`) with a descriptive message
 | `NOTIFICATION.type`, `sentDate` | `notification_type`, `sent_at` | Clearer names; the timestamp keeps the time of day |
 | `RATING_REVIEW.reviewDate` | `created_at` | Consistent timestamp naming |
 | `windSpeed`, `waveHeight`, `visibility` | `wind_speed_kmh`, `wave_height_m`, `visibility_m` | Units in names, matching Open-Meteo output units |
-| WEATHER_RECOMMENDATION 0..1 per booking (class diagram) | Many per booking | Conditions change; keeping each check gives history. The latest row is the current recommendation. |
+| WEATHER_RECOMMENDATION 0..1 per booking (class diagram) | Table `weather_recommendations` exists (many per booking) but is not used by the application | Weather assessments are computed on request for a trip and date, from the forecast cached per weather zone (`weather_forecasts`, migration 0008), and are not stored per booking. The table is kept so the schema still matches the ERD; it is not dropped because that needs a new migration. |
 | — | `documents.reviewed_at`, `documents.uploaded_at` | Audit trail for the administrator review |
 | — | `created_at` on main tables | Basic auditing |
 
@@ -267,8 +271,7 @@ Allowed values for each status and type column are listed in the migration's `CH
 
 ## Open questions for later issues
 
-- **Pricing:** the ERD has one `price` per listing. Since migration 0003, `booking_type` says whether that price is per seat (`shared`) or for the whole boat (`full_charter`). The booking issue should only accept bookings of the listing's type, and decide how listings with `NULL` (created earlier) are priced.
 - **Listing photos:** owners currently pick an illustrative photo bundled with the app. Uploading their own photos is left for a later issue.
 - **Document storage in production:** documents are on the backend server's local disk (migration 0004). A real deployment needs durable shared storage, backups, encryption at rest and a retention policy.
 - **Passenger identity data:** `national_id` is personal data. Since Issue #9 access is limited to the booking's customer (full value) and the listing's owner (name and last 4 characters), and the prototype accepts only fictional `DEMO` IDs. Before real use, decide on real ID formats, a retention period (for example removing passengers some time after the trip or a cancellation) and column-level encryption.
-- The ERD's rain forecast and the captain details mentioned in the report are not stored (boat details are free text in `boat_details` since migration 0003). Add them when those features are implemented.
+- Since migration 0010, boats and captains are registered records (`boats`, `captains`); `boat_details` remains optional free text on a listing. Hourly rain is part of the cached forecast (`weather_forecasts`), not a column of its own.

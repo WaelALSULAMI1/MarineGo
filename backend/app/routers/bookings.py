@@ -8,7 +8,7 @@ from app.auth import ROLE_ERROR_RESPONSES, Connection, require_role
 from app.booking_strategies import BookingRuleError, DepartureUnavailable
 from app.bookings import Booking, BookingRequest, RatingRequest, Reason
 from app.errors import VALIDATION_ERROR_RESPONSES, ErrorResponse
-from app.escrow import EscrowRefused
+from app.escrow import REFUSALS, EscrowRefused
 from app.passengers import BookingPassengers, PassengerListUpdate
 from app.routers.trips import BIGINT_MAX
 from app.users import UserAccount
@@ -223,6 +223,8 @@ def save_passengers(
         raise HTTPException(status.HTTP_404_NOT_FOUND, BOOKING_NOT_FOUND) from error
     except passengers.PassengersLocked as error:
         raise HTTPException(status.HTTP_409_CONFLICT, PASSENGERS_LOCKED) from error
+    except passengers.HoldExpired as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, REFUSALS["hold_expired"]) from error
     except passengers.OutdatedList as error:
         raise HTTPException(status.HTTP_409_CONFLICT, OUTDATED_LIST) from error
     except passengers.PassengersRequired as error:

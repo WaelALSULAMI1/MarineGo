@@ -14,7 +14,7 @@ import psycopg
 from psycopg.rows import class_row
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 
-from app import fleet, marinas
+from app import bookings, fleet, marinas
 from app.bookings import BIGINT_MAX
 from app.documents import storage_keys_for_listing
 from app.eligibility import ELIGIBILITY, Blocker
@@ -55,6 +55,11 @@ class NotPublishable(Exception):
     def __init__(self, blockers: list[Blocker]) -> None:
         super().__init__(", ".join(blockers))
         self.blockers = blockers
+
+
+class BookedListingChange(Exception):
+    """409: upcoming bookings depend on the departure and return times, booking type and marina, and on the seats
+    they reserved, so the edit would change what those customers booked."""
 
 
 def minutes_between(start: time, end: time) -> int:
@@ -260,17 +265,44 @@ def update_listing(
     unpublished first, so customers never see a half-edited trip. A listing typed before the marina registry loses
     its typed marina once one is chosen."""
     _check_references(connection, owner_id, data)
-    return _write(
-        connection,
-        owner_id,
-        f"""
-        UPDATE trip_listings
-        SET {INPUT_ASSIGNMENTS}, updated_at = now()
-        WHERE {WRITABLE} AND status = ANY(%(editable)s)
-        RETURNING listing_id
-        """,
-        {**data.model_dump(), "listing_id": listing_id, "editable": list(EDITABLE)},
-    )
+    with connection.transaction():
+        _check_booked(connection, owner_id, listing_id, data)
+        return _write(
+            connection,
+            owner_id,
+            f"""
+            UPDATE trip_listings
+            SET {INPUT_ASSIGNMENTS}, updated_at = now()
+            WHERE {WRITABLE} AND status = ANY(%(editable)s)
+            RETURNING listing_id
+            """,
+            {**data.model_dump(), "listing_id": listing_id, "editable": list(EDITABLE)},
+        )
+
+
+def _check_booked(connection: psycopg.Connection, owner_id: int, listing_id: int, data: ListingInput) -> None:
+    """Raises BookedListingChange if the edit would change what upcoming bookings (still holding seats) were made for:
+    the schedule, booking type, trip type, marina, boat or captain, an amenity they were offered, or seats they hold.
+
+    Takes the listing lock that bookings take first, so no booking can be made between this check and the update.
+    Cancelled bookings, expired unpaid holds and departed trips do not count. Price and text may change (a booking
+    keeps the price it was made at), and amenities may be added."""
+    current = connection.execute(
+        "SELECT start_time, end_time, booking_type, trip_type, marina_id, boat_id, captain_id, amenities "
+        "FROM trip_listings "
+        "WHERE listing_id = %s AND owner_id = %s AND NOT is_showcase AND status = ANY(%s) FOR NO KEY UPDATE",
+        (listing_id, owner_id, list(EDITABLE)),
+    ).fetchone()
+    if current is None:
+        return  # not the owner's editable draft: the update matches no row and the caller explains why
+    booked = bookings.most_booked_seats(connection, "l.listing_id", listing_id)
+    if booked is None:
+        return
+    *fixed, amenities = current
+    edited = (data.start_time, data.end_time, data.booking_type, data.trip_type, data.marina_id, data.boat_id,
+              data.captain_id)
+    if edited != tuple(fixed) or not set(amenities) <= set(data.amenities) or data.capacity < booked:
+        raise BookedListingChange
 
 
 def publish(connection: psycopg.Connection, owner_id: int, listing_id: int) -> OwnerListing | None:

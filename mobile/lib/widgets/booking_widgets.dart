@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
@@ -277,4 +279,108 @@ List<(IconData, String, String)> departureRows({
       l10n.passengers(seats),
     ),
   ];
+}
+
+/// "MM:SS", rounded up, so 00:00 is shown exactly when the time is up.
+String formatCountdown(Duration left) {
+  final seconds = (left.inMilliseconds + 999) ~/ 1000;
+  return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
+/// The time left to pay an unpaid booking, counted down every second (red under two minutes) from [left], the
+/// server's remaining time when the booking was received. Elapsed time is measured with a [Stopwatch], not the device
+/// clock, and a new [left] starts the count again. Nothing is sent to the server while it counts. When the time is
+/// up, [onExpired] runs once; the server still decides whether a payment is accepted.
+class HoldCountdown extends StatefulWidget {
+  const HoldCountdown({super.key, required this.left, required this.onExpired, this.newStopwatch = Stopwatch.new});
+
+  final Duration left;
+  final VoidCallback onExpired;
+
+  /// Creates the stopwatch that measures the time since [left] was received; tests replace it.
+  final Stopwatch Function() newStopwatch;
+
+  static const warning = Duration(minutes: 2);
+
+  @override
+  State<HoldCountdown> createState() => _HoldCountdownState();
+}
+
+class _HoldCountdownState extends State<HoldCountdown> {
+  late Stopwatch _elapsed;
+  Timer? _timer;
+  late Duration _shown;
+  bool _expiredReported = false;
+
+  Duration _remaining() {
+    final left = widget.left - _elapsed.elapsed;
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Starts counting from [HoldCountdown.left], with a running timer unless the time is already up.
+  void _anchor() {
+    _timer?.cancel();
+    _elapsed = widget.newStopwatch()..start();
+    _expiredReported = false;
+    _shown = _remaining();
+    if (_shown == Duration.zero) {
+      _timer = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tick());
+    } else {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _anchor();
+  }
+
+  @override
+  void didUpdateWidget(HoldCountdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.left != oldWidget.left) {
+      _anchor(); // fresh server data: count from it, restarting the timer even if it had stopped at 00:00
+    }
+  }
+
+  void _tick() {
+    if (!mounted) {
+      return;
+    }
+    setState(() => _shown = _remaining());
+    if (_shown == Duration.zero) {
+      _timer?.cancel();
+      if (!_expiredReported) {
+        _expiredReported = true;
+        widget.onExpired();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _elapsed.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final color = _shown < HoldCountdown.warning ? AppColors.error : AppColors.ink;
+    return Row(
+      children: [
+        Icon(Icons.timer_outlined, size: 20, color: color),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            l10n.holdTimeLeft(formatCountdown(_shown)),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
 }

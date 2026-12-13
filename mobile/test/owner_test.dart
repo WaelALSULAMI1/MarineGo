@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marinego/l10n/listing_messages.dart' show fleetInUseDetail;
 import 'package:marinego/models/trip.dart';
 import 'package:marinego/services/document_files.dart';
 import 'package:marinego/screens/owner_dashboard_screen.dart';
@@ -574,6 +575,33 @@ void main() {
       return backend;
     }
 
+    testWidgets('a lost connection shows one error that can be retried', (tester) async {
+      final backend = await start(tester, size: const Size(800, 6000));
+      await openDashboard(tester);
+      backend.offline = true;
+      await tap(tester, find.text(arabic.verificationTitle).first);
+      expect(find.text(arabic.verificationLoadFailed), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      backend.offline = false;
+      await tap(tester, find.text(arabic.retry));
+      expect(find.text(arabic.identityTitle), findsOneWidget);
+    });
+
+    testWidgets('a boat registered from the trip form can be chosen on return', (tester) async {
+      final backend = await start(tester, size: const Size(800, 6000));
+      await openDashboard(tester);
+      await openNewListingForm(tester);
+      await tap(tester, find.text(arabic.registerFleetAction));
+      expect(find.byType(VerificationScreen), findsOneWidget);
+      backend.ownerBoats.add(boatJson());
+      await tap(tester, find.byType(BackButton));
+
+      expect(tester.takeException(), isNull);
+      await tap(tester, find.widgetWithText(DropdownButtonFormField<int>, arabic.boatLabel));
+      expect(find.textContaining('Blue Pearl'), findsWidgets);
+    });
+
     testWidgets('the dashboard shows the status; uploading the national ID sends it for review', (tester) async {
       pickFile('national-id.pdf', pdf);
       final backend = await openVerification(tester);
@@ -678,7 +706,7 @@ void main() {
     testWidgets('a change the server refuses explains why', (tester) async {
       final backend = await openVerification(tester, setUp: (backend) => backend.ownerBoats.add(boatJson()));
       backend.verificationStatus = 409;
-      backend.verificationDetail = 'A published listing uses it; unpublish or archive that listing first';
+      backend.verificationDetail = fleetInUseDetail;
 
       await tap(tester, find.text(arabic.actionArchive).first);
       await tap(tester, inDialog(arabic.actionArchive));

@@ -7,7 +7,7 @@ moved by replacing `utc_now`, so trips can end without waiting. No real money ex
 """
 
 from collections.abc import Callable
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 import psycopg
@@ -15,8 +15,9 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.errors import CheckViolation
 
-from app import bookings, passengers
+from app import admin_review, bookings, passengers
 from app.bookings import SAUDI_TIME
+from app.config import get_settings
 from app.escrow import (
     Escrow,
     EscrowRefused,
@@ -251,8 +252,10 @@ def test_a_customer_cannot_pay_another_customers_booking(client: TestClient, db:
 
 
 def test_a_departed_or_cancelled_booking_cannot_be_paid(
-    client: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None]
+    client: TestClient, db: psycopg.Connection, clock: Callable[[datetime], None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A hold longer than the wait, so the departure rule is what refuses (an unpaid hold normally runs out first).
+    monkeypatch.setattr(get_settings(), "booking_hold_minutes", 3 * 24 * 60)
     _, cancelled = booked(client, db)
     client.post(f"/bookings/{cancelled}/cancel", headers=CUSTOMER)
     _, departed = booked(client, db)
@@ -815,3 +818,159 @@ def test_escrow_migration_keeps_existing_payments_and_adds_missing_ones(connect:
         ends = datetime(2027, 3, 1, 19, tzinfo=SAUDI_TIME)
         assert added[made["pending"]] == ("pending", Decimal("150.00"), ends)
         assert added[made["cancelled"]] == ("cancelled", Decimal("150.00"), ends)
+
+
+# === Suspended listing, owner or boat: completion on hold (Issue #14) ============================
+
+ON_HOLD = "This trip is on hold under MarineGo review, so it cannot be confirmed now; the simulated payment stays held"
+
+
+def suspend(client: TestClient, db: psycopg.Connection, booking_id: int, target: str, restore: bool = False) -> None:
+    target_id = db.execute(
+        f"SELECT l.{target}_id FROM bookings b JOIN trip_listings l USING (listing_id) WHERE b.booking_id = %s",
+        (booking_id,),
+    ).fetchone()[0]
+    path = f"/admin/{target}s/{target_id}"
+    response = (client.post(f"{path}/restore", headers=ADMIN) if restore
+                else client.post(f"{path}/suspend", headers=ADMIN, json={"reason": "Safety review in progress"}))
+    assert response.status_code == 200, response.text
+
+
+def view(client: TestClient, booking_id: int) -> dict:
+    return client.get(f"/bookings/{booking_id}", headers=CUSTOMER).json()
+
+
+SUSPENDED = pytest.mark.parametrize("target", ["owner", "boat", "listing"])
+
+
+@SUSPENDED
+def test_a_suspension_puts_completion_on_hold_until_it_is_restored(
+    client: TestClient, db: psycopg.Connection, target: str
+) -> None:
+    _, booking_id = paid(client, db)
+    end_trip(db, booking_id)
+    suspend(client, db, booking_id, target)
+
+    refused = owner_confirms(client, booking_id)
+    assert (refused.status_code, refused.json()["detail"]) == (409, ON_HOLD)
+    booking = view(client, booking_id)
+    assert (booking["completion_on_hold"], booking["trip_verified"], booking["can_confirm_completion"]) == (
+        True, False, False)
+    assert booking["can_dispute"] is True  # a dispute stays possible
+    assert payment(db, booking_id)[:4] == ("confirmed", "held", "not_released", False)
+
+    suspend(client, db, booking_id, target, restore=True)
+    assert owner_confirms(client, booking_id).status_code == 200
+    assert view(client, booking_id)["completion_on_hold"] is False
+    assert customer_confirms(client, booking_id).json()["payment"]["status"] == "released"
+
+
+@SUSPENDED
+def test_the_release_is_refused_while_suspended_even_after_the_owner_confirmed(
+    client: TestClient, db: psycopg.Connection, target: str
+) -> None:
+    _, booking_id = paid(client, db)
+    end_trip(db, booking_id)
+    assert owner_confirms(client, booking_id).status_code == 200
+    suspend(client, db, booking_id, target)
+
+    refused = customer_confirms(client, booking_id)
+    assert (refused.status_code, refused.json()["detail"]) == (409, ON_HOLD)
+    assert payment(db, booking_id)[:3] == ("confirmed", "held", "not_released")
+    manifest = client.get(f"/owner/listings/{bookings_listing(db, booking_id)}/manifest", headers=OWNER).json()
+    assert all(not b["can_confirm_completion"] for d in manifest["departures"] for b in d["bookings"])
+
+
+def bookings_listing(db: psycopg.Connection, booking_id: int) -> int:
+    return db.execute("SELECT listing_id FROM bookings WHERE booking_id = %s", (booking_id,)).fetchone()[0]
+
+
+@SUSPENDED
+def test_an_upcoming_booking_of_a_suspended_trip_is_flagged_and_can_still_be_refunded(
+    client: TestClient, db: psycopg.Connection, target: str
+) -> None:
+    _, booking_id = paid(client, db)
+    assert view(client, booking_id)["trip_verified"] is True
+    suspend(client, db, booking_id, target)
+
+    booking = view(client, booking_id)
+    assert (booking["trip_verified"], booking["can_cancel"]) == (False, True)
+    assert "Safety review" not in str(booking)  # the administrator's reason is not shown to customers
+    cancelled = client.post(f"/bookings/{booking_id}/cancel", headers=CUSTOMER).json()
+    assert (cancelled["status"], cancelled["payment"]["status"]) == ("cancelled", "refunded")
+
+
+@pytest.mark.parametrize("action", ["archive", "unpublish"])
+def test_a_past_trip_of_a_listing_its_owner_took_down_can_still_be_completed(
+    client: TestClient, db: psycopg.Connection, action: str
+) -> None:
+    trip, booking_id = paid(client, db)
+    end_trip(db, booking_id)
+    assert client.post(f"/owner/listings/{trip}/{action}", headers=OWNER).status_code == 200
+
+    assert view(client, booking_id)["completion_on_hold"] is False
+    assert owner_confirms(client, booking_id).status_code == 200
+    assert customer_confirms(client, booking_id).json()["payment"]["status"] == "released"
+
+
+def test_a_dispute_of_a_suspended_listings_trip_is_recorded_and_keeps_the_payment_held(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    _, booking_id = paid(client, db)
+    end_trip(db, booking_id)
+    suspend(client, db, booking_id, "listing")
+
+    disputed = client.post(f"/bookings/{booking_id}/dispute", headers=CUSTOMER, json={"reason": "No boat came"})
+
+    assert disputed.status_code == 200, disputed.text
+    assert disputed.json()["payment"]["disputed_at"] is not None
+    assert payment(db, booking_id)[:3] == ("confirmed", "held", "not_released")
+
+
+def test_a_document_that_expires_after_the_trip_does_not_hold_back_its_completion(
+    client: TestClient, db: psycopg.Connection
+) -> None:
+    trip, booking_id = paid(client, db)
+    end_trip(db, booking_id)
+    db.execute(
+        "UPDATE documents SET expiry_date = current_date - 1 WHERE document_type = 'boat_license' "
+        "AND boat_id = (SELECT boat_id FROM trip_listings WHERE listing_id = %s)",
+        (trip,),
+    )
+
+    assert view(client, booking_id)["trip_verified"] is False  # no longer eligible for new trips
+    assert owner_confirms(client, booking_id).status_code == 200
+    assert customer_confirms(client, booking_id).json()["payment"]["status"] == "released"
+
+
+@pytest.mark.parametrize("target", ["boat", "listing"])
+def test_a_suspension_and_a_release_at_once_never_release_a_suspended_trip(
+    client: TestClient, db: psycopg.Connection, connect: ConnectionFactory, target: str
+) -> None:
+    trip, booking_id = paid(client, db)
+    end_trip(db, booking_id)
+    assert owner_confirms(client, booking_id).status_code == 200
+    customer, _ = _ids(db)
+    boat_id = db.execute(
+        "SELECT l.boat_id FROM bookings b JOIN trip_listings l USING (listing_id) WHERE b.booking_id = %s",
+        (booking_id,),
+    ).fetchone()[0]
+    admin = db.execute("SELECT admin_id FROM administrators ORDER BY admin_id LIMIT 1").fetchone()[0]
+
+    checks = admin_review.CheckContext(None, 1, 30, date.today())  # type: ignore[arg-type]
+
+    result = race(connect, [
+        lambda c: bookings.confirm_completion(c, customer, booking_id).id,
+        lambda c: (
+            admin_review.set_boat_suspension(c, admin, boat_id, "Safety review in progress")
+            if target == "boat"
+            else admin_review.set_listing_suspension(c, checks, admin, trip, "Safety review in progress")
+        ).id,
+    ])
+
+    released = payment(db, booking_id)[2] == "released"
+    if released:  # the release committed before the suspension
+        assert not result.refused
+    else:
+        [refused] = result.refused
+        assert isinstance(refused, EscrowRefused) and refused.reason == "trip_suspended"
