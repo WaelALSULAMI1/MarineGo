@@ -2377,6 +2377,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get tripNotVerifiedWarning =>
+      'This trip no longer meets MarineGo\'s verification requirements, so it may not take place as booked. You can cancel it below; a held payment is refunded in full.';
+
+  @override
+  String get completionOnHold =>
+      'This trip is on hold under MarineGo review, so it cannot be confirmed now. The simulated payment stays held.';
+
+  @override
   String get holdExpiredMessage =>
       'The time to pay for this booking has run out, so it was cancelled and its seats were released. You can book the trip again.';
 

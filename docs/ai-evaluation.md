@@ -148,6 +148,11 @@ languages (46 notes), in which 11 notes fell back to the fixed text (15 before t
 Arabic grammar errors and unsupported qualitative phrases remain. The checks reduce, but do not prove the absence of,
 unsupported statements.
 
+The service's checks let through "the boat will remain stable" for a live forecast (Issue #14). The backend's AI client
+(`backend/app/marine_ai.py`) therefore leaves out a recommendation that explicitly states that the boat will be stable or
+the trip safe, and the app shows its fixed text. It matches a few sentence forms in each language, so other wordings,
+wrong causes and Arabic grammar errors still pass.
+
 ## 9. Why a model, when the labels come from rules?
 
 The labels are defined by thresholds that could be written as a few `if` statements. This section answers the question

@@ -1032,6 +1032,8 @@
   "payNow": "Pay now (simulation)",
   "holdTimeLeft": "Time left to pay: {time}",
   "@holdTimeLeft": {"placeholders": {"time": {"type": "String"}}},
+  "tripNotVerifiedWarning": "This trip no longer meets MarineGo's verification requirements, so it may not take place as booked. You can cancel it below; a held payment is refunded in full.",
+  "completionOnHold": "This trip is on hold under MarineGo review, so it cannot be confirmed now. The simulated payment stays held.",
   "holdExpiredMessage": "The time to pay for this booking has run out, so it was cancelled and its seats were released. You can book the trip again.",
   "payConfirmTitle": "Simulated payment",
   "payConfirmBody": "This is a demo: no card is used and no money is charged. {amount} will be marked as held by MarineGo until the trip is completed.",

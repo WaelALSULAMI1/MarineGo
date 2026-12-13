@@ -71,7 +71,7 @@ from app.booking_strategies import (
     check_booking,
     strategy_for,
 )
-from app.eligibility import PUBLIC_LISTINGS, VISIBLE_TO_CUSTOMERS
+from app.eligibility import ELIGIBILITY, PUBLIC_LISTINGS, TRIP_SUSPENDED, VISIBLE_TO_CUSTOMERS
 from app.escrow import (
     CANCELLATION_REASON_MAX_LENGTH,
     DISPUTE_REASON_MAX_LENGTH,
@@ -314,6 +314,14 @@ class Booking(BaseModel):
         "counts down from this with its own elapsed time, so a wrong device clock does not change the countdown."
     )
     hold_expired: bool = Field(description="The booking was cancelled because it was not paid in time.")
+    trip_verified: bool = Field(
+        description="The trip still meets MarineGo's verification requirements and is not suspended by an "
+        "administrator. The app warns about an upcoming booking when it is false."
+    )
+    completion_on_hold: bool = Field(
+        description="The listing, its owner or its boat is suspended, so the trip cannot be confirmed and its "
+        "simulated payment stays held until it is restored."
+    )
 
 
 MIN_STARS, MAX_STARS = 1, 5  # the database's rating_reviews_rating_range
@@ -381,6 +389,8 @@ class _BookingRow(EscrowColumns):
     request_id: UUID | None
     passengers_submitted: int
     rating: int | None
+    trip_verified: bool
+    trip_suspended: bool
 
     def to_booking(self, now: datetime) -> Booking:
         departure = self.departure_at.astimezone(SAUDI_TIME)
@@ -418,7 +428,7 @@ class _BookingRow(EscrowColumns):
             can_edit_passengers=self.status in PASSENGERS_EDITABLE and self.departure_at > now,
             payment=None if escrow is None else escrow.view(),
             can_pay=pay_refusal(escrow, self.status, self.departure_at, passengers_complete, now) is None,
-            can_confirm_completion=customer_confirm_refusal(escrow, self.status, now) is None,
+            can_confirm_completion=customer_confirm_refusal(escrow, self.status, now, self.trip_suspended) is None,
             can_dispute=dispute_refusal(escrow, self.status, now) is None,
             rating=self.rating,
             can_rate=self.status == "completed" and self.rating is None,
@@ -427,6 +437,11 @@ class _BookingRow(EscrowColumns):
             hold_expired=cancelled_by_expiry(
                 self.status, None if escrow is None else escrow.payment_status, self.created_at, self.cancelled_at
             ),
+            trip_verified=self.trip_verified,
+            completion_on_hold=self.trip_suspended
+            and self.status == "confirmed"
+            and escrow is not None
+            and escrow.status == "held",
         )
 
 
@@ -478,7 +493,9 @@ BOOKING_COLUMNS = f"""
     b.total_price AS total_price_sar, b.status, b.created_at, b.cancelled_at, b.request_id,
     (SELECT count(*) FROM passenger_info pi WHERE pi.booking_id = b.booking_id)::int AS passengers_submitted,
     {ESCROW_COLUMNS},
-    (SELECT r.rating FROM rating_reviews r WHERE r.booking_id = b.booking_id AND r.user_id = b.user_id) AS rating
+    (SELECT r.rating FROM rating_reviews r WHERE r.booking_id = b.booking_id AND r.user_id = b.user_id) AS rating,
+    cardinality(eligibility.blockers) = 0 AND l.status <> 'suspended' AS trip_verified,
+    {TRIP_SUSPENDED} AS trip_suspended
 """
 SELECT_BOOKINGS = f"""
     SELECT {BOOKING_COLUMNS}
@@ -486,6 +503,7 @@ SELECT_BOOKINGS = f"""
     JOIN trip_listings l ON l.listing_id = b.listing_id
     JOIN listing_marinas lm ON lm.listing_id = l.listing_id
     LEFT JOIN payment_protections p ON p.booking_id = b.booking_id
+    {ELIGIBILITY}
 """
 
 
@@ -845,22 +863,35 @@ def pay_booking(connection: psycopg.Connection, user_id: int, booking_id: int) -
     return _customer_view(connection, user_id, booking_id)
 
 
+def trip_suspended(connection: psycopg.Connection, listing_id: int) -> bool:
+    """Whether the listing, its owner or its boat is suspended (eligibility.TRIP_SUSPENDED)."""
+    row = connection.execute(f"SELECT {TRIP_SUSPENDED} FROM trip_listings l WHERE l.listing_id = %s", (listing_id,))
+    return bool(row.fetchone()[0])  # type: ignore[index]
+
+
 def confirm_by_owner(connection: psycopg.Connection, owner_id: int, booking_id: int) -> int:
-    """The boat owner confirms the trip took place. It never releases the payment. Returns the listing."""
+    """The boat owner confirms the trip took place. It never releases the payment. Returns the listing.
+
+    The listing is locked first, as administrator suspensions lock it, so a suspension either commits before this
+    check or waits for it."""
     with _locking_transaction(connection):
-        booking, escrow = _lock(connection, booking_id, OWNER, owner_id, listing_first=False)
+        booking, escrow = _lock(connection, booking_id, OWNER, owner_id, listing_first=True)
         if escrow is None or escrow.owner_confirmed_at is None:
-            _refuse(owner_confirm_refusal(escrow, booking.status, utc_now()))
+            suspended = trip_suspended(connection, booking.listing_id)
+            _refuse(owner_confirm_refusal(escrow, booking.status, utc_now(), suspended))
             _set_payment(connection, booking_id, "owner_confirmed_at = statement_timestamp()")
     return booking.listing_id
 
 
 def confirm_completion(connection: psycopg.Connection, user_id: int, booking_id: int) -> Booking:
-    """The customer confirms the trip after the owner did: held → released, and the booking → completed."""
+    """The customer confirms the trip after the owner did: held → released, and the booking → completed. This is the
+    only way a payment is released; it is refused while the listing, owner or boat is suspended (the listing is
+    locked first)."""
     with _locking_transaction(connection):
-        booking, escrow = _lock(connection, booking_id, CUSTOMER, user_id, listing_first=False)
+        booking, escrow = _lock(connection, booking_id, CUSTOMER, user_id, listing_first=True)
         if escrow is None or escrow.status != "released":
-            _refuse(customer_confirm_refusal(escrow, booking.status, utc_now()))
+            suspended = trip_suspended(connection, booking.listing_id)
+            _refuse(customer_confirm_refusal(escrow, booking.status, utc_now(), suspended))
             _set_payment(
                 connection, booking_id, "customer_confirmed_at = statement_timestamp(), release_status = 'released'"
             )
