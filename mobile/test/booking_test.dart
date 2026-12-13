@@ -304,6 +304,44 @@ void main() {
       expect(find.text(arabic.weatherRiskLower), findsOneWidget);
     });
 
+    // The assessments the server could not make: each explains why in the app language, shows no risk level, and
+    // offers a retry only when the server says trying again may help.
+    for (final (status, retryable, inEnglish) in [
+      ('AI_UNAVAILABLE', true, false),
+      ('INSUFFICIENT_DATA', false, false),
+      ('WEATHER_UNAVAILABLE', true, true),
+    ]) {
+      testWidgets('$status is explained without a risk level${inEnglish ? ' (English)' : ''}', (tester) async {
+        final backend = await start(tester)
+          ..weatherStatus = status
+          ..weatherRetryable = retryable;
+        if (inEnglish) {
+          await tap(tester, find.byType(LanguageButton).last);
+        }
+        await openTrip(tester);
+        final l10n = inEnglish ? english : arabic;
+        final message = switch (status) {
+          'AI_UNAVAILABLE' => l10n.weatherAiUnavailable,
+          'INSUFFICIENT_DATA' => l10n.weatherInsufficientData,
+          _ => l10n.weatherServiceUnavailable,
+        };
+        final inCard = find.descendant(of: find.byType(WeatherCard), matching: find.text(l10n.retry));
+
+        expect(find.text(message), findsOneWidget);
+        for (final level in [l10n.weatherRiskLower, l10n.weatherRiskCaution, l10n.weatherRiskHigh]) {
+          expect(find.text(level), findsNothing);
+        }
+        expect(inCard, retryable ? findsOneWidget : findsNothing);
+
+        if (retryable) {
+          backend.weatherStatus = 'ASSESSED';
+          await tap(tester, inCard);
+          expect(find.text(message), findsNothing);
+          expect(find.text(l10n.weatherRiskLower), findsOneWidget);
+        }
+      });
+    }
+
     testWidgets('the recommendation follows the app language, and so does its fallback', (tester) async {
       const arabicNote = 'لا تُظهر التوقعات ما يدعو للقلق.';
       const englishNote = 'No notable concerns are forecast.';

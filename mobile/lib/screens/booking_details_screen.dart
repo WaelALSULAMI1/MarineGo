@@ -162,9 +162,14 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> with Widget
       }
       final changed = error is ApiException && error.statusCode == 409;
       final expired = error is ApiException && error.detail == holdExpiredDetail;
+      final onHold = error is ApiException && error.detail == tripSuspendedDetail;
       setState(() {
         _holdOver = _holdOver || expired;
-        _paymentFailure = expired ? null : (changed ? l10n.escrowStateChanged : l10n.escrowActionFailed);
+        _paymentFailure = expired
+            ? null
+            : onHold
+                ? l10n.completionOnHold
+                : (changed ? l10n.escrowStateChanged : l10n.escrowActionFailed);
       });
       if (changed) {
         await _load();
@@ -324,6 +329,11 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> with Widget
               color: AppColors.success,
             ),
           ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        // Only while the booking can still be cancelled: completed, cancelled and departed bookings show no warning.
+        if (!booking.tripVerified && booking.canCancel) ...[
+          InfoNote(message: l10n.tripNotVerifiedWarning, icon: Icons.warning_amber_rounded, color: AppColors.error),
           const SizedBox(height: AppSpacing.md),
         ],
         AdminSurface(
@@ -548,6 +558,10 @@ class SimulatedPaymentCard extends StatelessWidget {
               l10n.paymentAfterTripHint('${formatSaudiDay(tripEnds, l10n)} · ${formatSaudiTime(tripEnds, l10n)}'),
               style: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
             ),
+          ],
+          if (booking.completionOnHold && failure == null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            InfoNote(message: l10n.completionOnHold, icon: Icons.pause_circle_outline, color: AppColors.gold),
           ],
           if (failure != null) ...[
             const SizedBox(height: AppSpacing.sm),

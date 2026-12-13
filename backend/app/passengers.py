@@ -59,6 +59,7 @@ from app.bookings import (
     escrow_of,
     hold_duration,
     hold_expired,
+    trip_suspended,
     utc_now,
 )
 from app.escrow import OwnerPayment, owner_confirm_refusal
@@ -431,6 +432,7 @@ def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int)
         names[booking_id].append(ManifestPassenger(full_name=full_name, id_number_last4=last4))
 
     now = utc_now()
+    suspended = trip_suspended(connection, listing_id)
     departures: dict[datetime, list[ManifestBooking]] = defaultdict(list)
     for row in rows:
         passengers = names[row.booking_id]
@@ -446,7 +448,7 @@ def get_manifest(connection: psycopg.Connection, owner_id: int, listing_id: int)
                 passengers=passengers,
                 payment=None if escrow is None else escrow.owner_view(),
                 # No refusal means there is a held payment; the owner confirms it only once.
-                can_confirm_completion=owner_confirm_refusal(escrow, row.status, now) is None
+                can_confirm_completion=owner_confirm_refusal(escrow, row.status, now, suspended) is None
                 and escrow.owner_confirmed_at is None,
                 can_cancel=row.status in CANCELLABLE and row.departure_at > now,
             )

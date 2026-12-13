@@ -219,7 +219,9 @@ class Booking {
         rating = json['rating'] as int?,
         canRate = json['can_rate'] as bool? ?? false,
         holdLeft = json['hold_seconds_left'] == null ? null : Duration(seconds: json['hold_seconds_left'] as int),
-        holdExpired = json['hold_expired'] as bool? ?? false;
+        holdExpired = json['hold_expired'] as bool? ?? false,
+        tripVerified = json['trip_verified'] as bool? ?? true,
+        completionOnHold = json['completion_on_hold'] as bool? ?? false;
 
   final int id;
   final int tripId;
@@ -261,6 +263,13 @@ class Booking {
 
   /// The server cancelled the booking because it was not paid in time.
   final bool holdExpired;
+
+  /// The trip still meets MarineGo's verification requirements; when it does not, an upcoming booking shows a
+  /// warning (the reason is not shown to customers).
+  final bool tripVerified;
+
+  /// The trip, its owner or its boat is under review, so the trip cannot be confirmed and the payment stays held.
+  final bool completionOnHold;
 
   bool get passengersComplete => passengersSubmitted >= seatCount;
 

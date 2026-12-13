@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:marinego/app.dart';
 import 'package:marinego/l10n/app_localizations.dart';
-import 'package:marinego/l10n/booking_messages.dart' show holdExpiredDetail;
+import 'package:marinego/l10n/booking_messages.dart' show holdExpiredDetail, tripSuspendedDetail;
 import 'package:marinego/services/api_client.dart';
 import 'package:marinego/services/auth_controller.dart';
 import 'package:marinego/services/auth_service.dart';
@@ -466,6 +466,8 @@ Map<String, dynamic> bookingJson({
   bool disputed = false,
   int? holdSecondsLeft,
   bool holdExpired = false,
+  bool tripVerified = true,
+  bool completionOnHold = false,
 }) {
   final charter = bookingType == 'full_charter';
   final total = charter ? '1200.00' : '${150 * seatCount}.00';
@@ -505,6 +507,8 @@ Map<String, dynamic> bookingJson({
         : DateTime.now().toUtc().add(Duration(seconds: holdSecondsLeft)).toIso8601String(),
     'hold_seconds_left': holdSecondsLeft,
     'hold_expired': holdExpired,
+    'trip_verified': tripVerified,
+    'completion_on_hold': completionOnHold,
   };
 }
 
@@ -672,6 +676,10 @@ class FakeBackend {
   /// Makes every weather request fail, as when the server cannot be reached or does not answer in time.
   bool weatherFails = false;
 
+  /// The `status` and `retryable` of every weather answer, for the assessments the server could not make.
+  String weatherStatus = 'ASSESSED';
+  bool weatherRetryable = false;
+
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
     if (path.startsWith('/trips')) {
@@ -684,6 +692,10 @@ class FakeBackend {
         if (weatherFails ||
             (weatherRecommendationFails && request.url.queryParameters['recommendation'] != 'false')) {
           return jsonResponse({'detail': 'Service temporarily unavailable'}, 503);
+        }
+        if (weatherStatus != 'ASSESSED') {
+          return jsonResponse(
+              weatherJson(request.url.queryParameters, status: weatherStatus, retryable: weatherRetryable));
         }
       }
       if (segments.length == 3 && segments[2] == 'availability') {
@@ -830,6 +842,10 @@ class FakeBackend {
         ..['can_edit_passengers'] = false
         ..['can_pay'] = false;
       payment['status'] = payment['status'] == 'held' ? 'refunded' : 'cancelled';
+    }
+    // Mirrors app/escrow.py: a trip whose owner or boat is suspended cannot be confirmed.
+    if (segments.length == 3 && segments[2] == 'confirm-completion' && booking['completion_on_hold'] == true) {
+      return jsonResponse({'detail': tripSuspendedDetail}, 409);
     }
     if (segments.length == 3 && segments[2] == 'pay' && payHoldExpired) {
       _expire(booking);

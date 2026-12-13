@@ -63,7 +63,7 @@ The app contains no business rules of its own that the server does not check aga
 
 - **Browse and trip details** (Issues #4 and #8): trips from `GET /trips` with search, filters (marina, trip type, booking type, price, capacity) and a responsive grid; trip details with operator, rating average, amenities, the marina's map link and a share button. A shared link (`/#/trips/<id>`) opens that trip.
 - **Accounts** (Issue #5): sign-up and sign-in with Firebase Authentication. Sign-up creates the profile through `POST /me` as a customer or a boat owner; the administrator role is never offered in the app.
-- **Booking, passengers and simulated payment** (Issues #8, #9 and #11): customers choose a date and party size, confirm the booking, enter every passenger's details and then make a **simulated payment** (every payment area is labelled "DEMO · SIMULATION"; no card or money is involved). While a booking is unpaid, the payment card counts down the time left to pay (MM:SS, red under two minutes) from the server's `hold_seconds_left`, measuring the time since with a `Stopwatch` instead of the device clock, so a wrong device clock or reopening the screen does not change it; the booking is reloaded when the app comes back to the foreground and when the time runs out. Payment is then disabled and the app explains that the seats were released, with a way back to the trips; the server still decides. They can cancel before departure, confirm completion after the trip, or report a problem.
+- **Booking, passengers and simulated payment** (Issues #8, #9 and #11): customers choose a date and party size, confirm the booking, enter every passenger's details and then make a **simulated payment** (every payment area is labelled "DEMO · SIMULATION"; no card or money is involved). While a booking is unpaid, the payment card counts down the time left to pay (MM:SS, red under two minutes) from the server's `hold_seconds_left`, measuring the time since with a `Stopwatch` instead of the device clock, so a wrong device clock or reopening the screen does not change it; the booking is reloaded when the app comes back to the foreground and when the time runs out. Payment is then disabled and the app explains that the seats were released, with a way back to the trips; the server still decides. An upcoming booking whose trip no longer meets the verification requirements shows a warning above the details, with the existing cancellation (full refund of a held payment); a trip that is under review, or whose owner or boat is, says that it cannot be confirmed yet and the payment stays held. They can cancel before departure, confirm completion after the trip, or report a problem.
 - **Ratings** (Issue #12): 1–5 stars for a completed booking, once.
 - **Notifications** (Issue #13): a bell with the unread count and a list of booking notifications, loaded from the server when shown; there are no push notifications.
 - **Weather** (Issue #10): the trip page shows the hourly forecast for the chosen date, the AI risk level and, loaded afterwards, the AI recommendation, with the source attribution. See [docs/ai-evaluation.md](../docs/ai-evaluation.md) for what the assessment can and cannot claim.
@@ -88,6 +88,16 @@ assets/images/    # Trip photos (sources in docs/image-sources.md)
 ```
 
 To add or change text, edit `lib/l10n/app_en.arb` and `lib/l10n/app_ar.arb`, then run `flutter gen-l10n` (also run automatically by `flutter pub get`).
+
+When the ARB files have changed since the last build, `flutter build web` can delete the generated `lib/l10n/app_localizations*.dart` files, which are checked in. Run `flutter gen-l10n` after the build, and check `git status` before committing:
+
+```powershell
+flutter build web
+flutter gen-l10n
+git status --short lib/l10n
+```
+
+No generated file should be listed as deleted (` D`).
 
 ## Dependencies
 

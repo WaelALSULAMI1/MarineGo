@@ -70,7 +70,9 @@ class _OwnerManifestScreenState extends State<OwnerManifestScreen> {
         return;
       }
       final changed = error is ApiException && error.statusCode == 409;
-      messenger.showSnackBar(SnackBar(content: Text(changed ? l10n.escrowStateChanged : l10n.escrowActionFailed)));
+      final onHold = error is ApiException && error.detail == tripSuspendedDetail;
+      final message = onHold ? l10n.completionOnHold : (changed ? l10n.escrowStateChanged : l10n.escrowActionFailed);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
       if (changed) {
         await _load();
       }

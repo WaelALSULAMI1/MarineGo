@@ -103,6 +103,17 @@ VISIBLE_TO_CUSTOMERS = (
 )
 
 
+# Listing `l`, its owner or its boat is suspended by an administrator. While it is, a trip that took place cannot be
+# confirmed and its simulated payment stays held (app/escrow.py). Expired or revoked documents do not count here: a
+# document can expire after the trip, and that must not hold back a trip that was eligible when it took place. Nor do
+# draft and archived listings, whose past trips can still be completed.
+TRIP_SUSPENDED = """(
+    l.status = 'suspended'
+    OR EXISTS (SELECT 1 FROM boat_owners so WHERE so.owner_id = l.owner_id AND so.suspended_at IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM boats sb WHERE sb.boat_id = l.boat_id AND sb.suspended_at IS NOT NULL)
+)"""
+
+
 def lock_listings(
     connection: psycopg.Connection, column: Literal["owner_id", "boat_id", "captain_id"], value: int
 ) -> None:

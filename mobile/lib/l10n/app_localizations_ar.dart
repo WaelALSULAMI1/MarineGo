@@ -2376,6 +2376,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get tripNotVerifiedWarning =>
+      'لم تعد هذه الرحلة مستوفية لمتطلبات التحقق في MarineGo، وقد لا تُنفَّذ كما حُجزت. يمكنك إلغاؤها أدناه، ويُسترد أي مبلغ محتجز كاملًا.';
+
+  @override
+  String get completionOnHold =>
+      'هذه الرحلة موقوفة قيد مراجعة MarineGo، لذا لا يمكن تأكيدها الآن، ويبقى المبلغ المحاكى محتجزًا.';
+
+  @override
   String get holdExpiredMessage =>
       'انتهى وقت الدفع لهذا الحجز، فأُلغي وأصبحت مقاعده متاحة لغيرك. يمكنك حجز الرحلة مرة أخرى.';
 

@@ -4040,6 +4040,18 @@ abstract class AppLocalizations {
   /// **'Time left to pay: {time}'**
   String holdTimeLeft(String time);
 
+  /// No description provided for @tripNotVerifiedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip no longer meets MarineGo\'s verification requirements, so it may not take place as booked. You can cancel it below; a held payment is refunded in full.'**
+  String get tripNotVerifiedWarning;
+
+  /// No description provided for @completionOnHold.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip is on hold under MarineGo review, so it cannot be confirmed now. The simulated payment stays held.'**
+  String get completionOnHold;
+
   /// No description provided for @holdExpiredMessage.
   ///
   /// In en, this message translates to:
