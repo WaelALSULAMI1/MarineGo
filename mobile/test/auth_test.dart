@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:marinego/models/user_profile.dart';
 import 'package:marinego/screens/account_screen.dart';
+import 'package:marinego/screens/auth_forms.dart';
 import 'package:marinego/screens/home_screen.dart';
 import 'package:marinego/services/auth_controller.dart';
 import 'package:marinego/services/auth_service.dart';
+import 'package:marinego/services/demo_accounts.dart';
 import 'package:marinego/widgets/language_button.dart';
 import 'package:marinego/widgets/trip_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -249,6 +251,21 @@ void main() {
       expect(find.text('Sara Test'), findsOneWidget);
     });
 
+    testWidgets('a network failure while asking Firebase for a token keeps the session, and can be retried',
+        (tester) async {
+      final auth = FakeAuthService(signedIn: true)..idTokenFailure = AuthFailure.network;
+      await pumpApp(tester, apiClient: FakeBackend(profile: profileJson()).client, authService: auth);
+      await openAccount(tester);
+      expect(find.text(arabic.profileLoadFailed), findsOneWidget);
+      expect(find.text(arabic.sessionExpiredNotice), findsNothing);
+      expect(find.text(arabic.signInTitle), findsNothing);
+
+      auth.idTokenFailure = null;
+      await tapText(tester, arabic.retry);
+
+      expect(find.text('Sara Test'), findsOneWidget);
+    });
+
     testWidgets('without Firebase configuration sign-in is unavailable but browsing works', (tester) async {
       await pumpApp(tester, authConfigured: false);
 
@@ -395,6 +412,78 @@ void main() {
       await tester.tap(find.byTooltip(arabic.hidePassword));
       await tester.pump();
       expect(obscured(), isTrue);
+    });
+  });
+
+  group('quick demo sign-in', () {
+    const accounts = [
+      DemoAccount(UserRole.customer, 'customer@example.com', 'Customer2026'),
+      DemoAccount(UserRole.boatOwner, 'owner@example.com', 'Owner2026'),
+      DemoAccount(UserRole.administrator, '', ''), // not filled in locally
+    ];
+
+    Future<AuthController> pumpForm(WidgetTester tester, FakeAuthService service, FakeBackend backend,
+        {Locale locale = const Locale('ar')}) async {
+      final auth = AuthController(authService: service, apiClient: backend.client);
+      await tester.pumpWidget(localizedTestApp(
+        locale: locale,
+        ListenableBuilder(
+          listenable: auth,
+          builder: (context, _) => SignInForm(auth: auth, onCreateAccount: () {}, quickAccounts: accounts),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      return auth;
+    }
+
+    testWidgets('is off unless it was configured for this build', (tester) async {
+      await pumpApp(tester, apiClient: FakeBackend().client);
+      await openAccount(tester);
+
+      expect(demoAccounts, isEmpty);
+      expect(find.text(arabic.demoSignInTitle), findsNothing);
+    });
+
+    testWidgets('offers the configured accounts and signs in only when one is chosen', (tester) async {
+      final service = FakeAuthService();
+      await pumpForm(tester, service, FakeBackend(), locale: const Locale('en'));
+
+      expect(find.text(english.demoSignInTitle), findsOneWidget);
+      expect(find.text(english.roleCustomer), findsOneWidget);
+      expect(find.text(english.roleBoatOwner), findsOneWidget);
+      expect(find.text(english.roleAdministrator), findsNothing);
+      expect(service.signInAttempts, isEmpty);
+    });
+
+    testWidgets('signs in through Firebase, takes the role from the server, and allows switching', (tester) async {
+      final service = FakeAuthService(accounts: {for (final account in accounts) account.email: account.password});
+      // The server decides the role, whatever the button said.
+      final backend = FakeBackend(profile: profileJson());
+      final auth = await pumpForm(tester, service, backend);
+
+      await tapText(tester, arabic.roleBoatOwner);
+      expect(service.signInAttempts, [('owner@example.com', 'Owner2026')]);
+      expect(auth.profile!.role, UserRole.customer);
+
+      await auth.signOut();
+      await tester.pumpAndSettle();
+      await tapText(tester, arabic.roleCustomer);
+      expect(service.signInAttempts.last, ('customer@example.com', 'Customer2026'));
+      expect(auth.status, SessionStatus.signedIn);
+    });
+
+    testWidgets('shows the usual error, and repeated taps send one request', (tester) async {
+      final service = FakeAuthService()..pending = Completer<void>();
+      await pumpForm(tester, service, FakeBackend());
+
+      await tester.tap(find.text(arabic.roleCustomer));
+      await tester.pump();
+      await tester.tap(find.text(arabic.roleBoatOwner), warnIfMissed: false);
+      service.pending!.complete();
+      await tester.pumpAndSettle();
+
+      expect(service.signInAttempts, hasLength(1));
+      expect(find.text(arabic.authErrorInvalidCredentials), findsOneWidget);
     });
   });
 
@@ -883,6 +972,11 @@ void main() {
       await openAccount(tester);
 
       expect(find.text(arabic.sectionLoadFailed), findsOneWidget);
+
+      backend.profile = profileJson(role: 'boat_owner', emailVerified: true);
+      await tapText(tester, arabic.retry);
+      expect(find.text(arabic.sectionLoadFailed), findsNothing);
+      expect(find.text(arabic.listingsPublished), findsOneWidget);
     });
   });
 }

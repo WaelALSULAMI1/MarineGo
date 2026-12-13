@@ -4,7 +4,7 @@
 
 ## Project status
 
-CPIT498 planning and system design are completed. The CPIT499 features (Issues #1–#13) are implemented: trip search and booking, passenger details, boat owner verification and listings, administrator review, a simulated payment-protection flow, ratings, in-app notifications and an AI weather assessment. Issue #14 (testing and bug fixing) is in progress.
+CPIT498 planning and system design are completed. The CPIT499 features (Issues #1–#13) are implemented: trip search and booking, passenger details, boat owner verification and listings, administrator review, a simulated payment-protection flow, ratings, in-app notifications and an AI weather assessment. Issue #14 (testing, bug fixing and demo preparation) is in progress.
 
 ## Stack
 

@@ -32,6 +32,21 @@ def test_other_origins_are_not_allowed(client: TestClient, origin: str) -> None:
     assert ALLOW_ORIGIN not in response.headers
 
 
+def test_an_internal_error_can_be_read_by_the_app() -> None:
+    """Without the CORS header the browser hides the 500, and the app would report a lost connection instead."""
+    application = create_app()
+
+    @application.get("/failure")
+    def failure() -> None:
+        raise RuntimeError("internal detail")
+
+    with TestClient(application, raise_server_exceptions=False) as test_client:
+        response = test_client.get("/failure", headers={"Origin": "http://localhost:5000"})
+
+    assert (response.status_code, response.json()) == (500, {"detail": "Internal server error"})
+    assert response.headers[ALLOW_ORIGIN] == "http://localhost:5000"
+
+
 def test_preflight_allows_authenticated_post(client: TestClient) -> None:
     response = client.options(
         "/me",

@@ -11,6 +11,7 @@ service-account*.json
 google-services.json
 GoogleService-Info.plist
 firebase_config.json
+demo_accounts.json
 .firebase/
 
 # Python

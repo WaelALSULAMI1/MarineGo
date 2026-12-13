@@ -57,6 +57,12 @@ ThemeData buildAppTheme() {
       foregroundColor: Colors.white,
       centerTitle: false,
     ),
+    // Tabs sit on the navy app bar, where the default (navy) label could not be read.
+    tabBarTheme: const TabBarThemeData(
+      labelColor: Colors.white,
+      unselectedLabelColor: Colors.white70,
+      indicatorColor: AppColors.cyan,
+    ),
     cardTheme: CardThemeData(
       color: Colors.white,
       elevation: 0,

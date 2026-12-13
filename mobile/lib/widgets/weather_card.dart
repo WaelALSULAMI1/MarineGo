@@ -315,7 +315,14 @@ class _Metric extends StatelessWidget {
               Icon(icon, size: 20, color: AppColors.ocean),
               const SizedBox(height: AppSpacing.xs),
               Text(label, style: textTheme.bodySmall?.copyWith(color: AppColors.muted)),
-              Text(value, style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: AppColors.ink)),
+              // One line at any width: a wrapped unit would break inside "km/h".
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: AppColors.ink),
+                ),
+              ),
             ],
           ),
         ),

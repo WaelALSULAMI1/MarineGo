@@ -63,6 +63,13 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  Future<TripFilterOptions> _reloadOptions() {
+    setState(() {
+      _options = _loadOptions();
+    });
+    return _options;
+  }
+
   void _reload() {
     setState(() {
       _trips = _loadTrips(_filters);
@@ -97,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
       useSafeArea: true,
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 640),
-      builder: (context) => FilterSheet(filters: _filters, options: _options),
+      builder: (context) => FilterSheet(filters: _filters, options: _options, onReload: _reloadOptions),
     );
     if (chosen != null) {
       _apply(chosen);
@@ -233,7 +240,6 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ConnectionStatusCard(apiClient: widget.apiClient),
-                const SizedBox(height: AppSpacing.md),
                 FutureBuilder<TripFilterOptions>(
                   future: _options,
                   builder: (context, snapshot) => _CategoryFilter(
@@ -499,10 +505,13 @@ class _ActiveFilters extends StatelessWidget {
 
 /// Marina, booking type, price range and minimum passengers. Returns the chosen filters, or null if dismissed.
 class FilterSheet extends StatefulWidget {
-  const FilterSheet({super.key, required this.filters, required this.options});
+  const FilterSheet({super.key, required this.filters, required this.options, required this.onReload});
 
   final TripFilters filters;
   final Future<TripFilterOptions> options;
+
+  /// Requests the options again after a failure.
+  final Future<TripFilterOptions> Function() onReload;
 
   @override
   State<FilterSheet> createState() => _FilterSheetState();
@@ -510,22 +519,34 @@ class FilterSheet extends StatefulWidget {
 
 class _FilterSheetState extends State<FilterSheet> {
   late TripFilters _draft = widget.filters;
+  late Future<TripFilterOptions> _options = widget.options;
 
   static const _capacitySteps = [2, 4, 6, 10, 20];
+
+  void _reloadOptions() {
+    setState(() {
+      _options = widget.onReload();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
     return FutureBuilder<TripFilterOptions>(
-      future: widget.options,
+      future: _options,
       builder: (context, snapshot) {
         final options = snapshot.data;
         final Widget body;
         if (snapshot.connectionState != ConnectionState.done) {
           body = StatusMessage.loading(message: l10n.loadingTrips);
         } else if (options == null) {
-          body = StatusMessage(icon: Icons.cloud_off_outlined, title: l10n.filterOptionsFailed);
+          body = StatusMessage(
+            icon: Icons.cloud_off_outlined,
+            title: l10n.filterOptionsFailed,
+            actionLabel: l10n.retry,
+            onAction: _reloadOptions,
+          );
         } else {
           body = _fields(options, l10n);
         }
