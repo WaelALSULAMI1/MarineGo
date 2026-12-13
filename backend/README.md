@@ -40,6 +40,17 @@ The weather risk comes from the local AI service. Start it in a separate termina
 <ml-venv>\Scripts\python ..\ml\marine_ai_service.py --adapter <path-to>\adapters\qlora-v2
 ```
 
+**Antivirus that scans HTTPS.** If every signed-in request returns `503` while `GET /trips` works, the backend probably cannot download Google's token-signing keys. Antivirus software such as Avast can replace the certificates of HTTPS sites with its own; Windows trusts that certificate, but Python's `requests`, which Firebase uses, trusts only its own list. The weather client is not affected, because it uses the Windows list. Certificate checking must stay on. Instead, give this process Python's list plus the one antivirus root that Windows already trusts (from `backend`; `*.pem` is ignored by Git):
+
+```powershell
+# Check first: the fingerprint must be the one of the antivirus program's own root certificate.
+Get-ChildItem Cert:\LocalMachine\Root | Where-Object Subject -like '*Avast Web/Mail Shield Root*' | Format-List Subject, Thumbprint
+.\.venv\Scripts\python.exe -c "import certifi,ssl,pathlib; a=[d for d,e,t in ssl.enum_certificates('ROOT') if b'Avast Web/Mail Shield Root' in d]; pathlib.Path('local-ca.pem').write_text(pathlib.Path(certifi.where()).read_text(encoding='utf-8')+ssl.DER_cert_to_PEM_cert(a[0]),encoding='utf-8')"
+$env:REQUESTS_CA_BUNDLE = "$PWD\local-ca.pem"   # in every new window, before starting the backend
+```
+
+Create the file again if the antivirus program is reinstalled. Without such a program, none of this is needed.
+
 | Endpoint | Purpose | Success |
 |---|---|---|
 | `GET /health` | Service is running | `200 {"status": "ok"}` |
