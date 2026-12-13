@@ -58,6 +58,21 @@ class AuthController extends ChangeNotifier {
   bool get sessionExpired => _sessionExpired;
   bool get canResendVerificationEmail => _canResendVerificationEmail;
 
+  /// Completes once it is known whether a saved session exists and, if so, whose profile it is.
+  Future<void> sessionRestored() {
+    final restored = Completer<void>();
+    void check() {
+      if (_status != SessionStatus.loading) {
+        removeListener(check);
+        restored.complete();
+      }
+    }
+
+    addListener(check);
+    check();
+    return restored.future;
+  }
+
   Future<void> _onSignedInChanged(bool signedIn) async {
     _firebaseSignedIn = signedIn;
     if (!signedIn) {
@@ -90,8 +105,14 @@ class AuthController extends ChangeNotifier {
         default:
           _setStatus(SessionStatus.profileUnavailable);
       }
-    } on AuthException {
-      await _expireSession();
+    } on AuthException catch (error) {
+      switch (error.failure) {
+        // Firebase could not be asked for a token just now. The saved session is still valid, so it can be retried.
+        case AuthFailure.network || AuthFailure.tooManyAttempts || AuthFailure.unavailable:
+          _setStatus(SessionStatus.profileUnavailable);
+        default:
+          await _expireSession();
+      }
     }
   }
 
@@ -159,9 +180,9 @@ class AuthController extends ChangeNotifier {
     });
   }
 
-  Future<OwnerSummary> ownerSummary() async => _apiClient.fetchOwnerSummary(await _service.idToken());
+  Future<OwnerSummary> ownerSummary() => authorized((api, idToken) => api.fetchOwnerSummary(idToken));
 
-  Future<AdminSummary> adminSummary() async => _apiClient.fetchAdminSummary(await _service.idToken());
+  Future<AdminSummary> adminSummary() => authorized((api, idToken) => api.fetchAdminSummary(idToken));
 
   /// Runs a request for the signed-in user with a current ID token, for example the owner listing calls.
   /// If Firebase or the server no longer accepts the session, the user is signed out with a notice.

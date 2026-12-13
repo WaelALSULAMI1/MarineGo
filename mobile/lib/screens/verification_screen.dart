@@ -85,10 +85,11 @@ class _VerificationScreenState extends State<VerificationScreen> with ActionRunn
   @override
   Future<void> reload() async {
     try {
+      // They run together; after the first failure, which is shown, the others are not awaited.
       final summary = widget.auth.ownerSummary();
-      final documents = widget.auth.authorized((api, idToken) => api.fetchOwnerDocuments(idToken));
-      final boats = widget.auth.authorized((api, idToken) => api.fetchBoats(idToken));
-      final captains = widget.auth.authorized((api, idToken) => api.fetchCaptains(idToken));
+      final documents = widget.auth.authorized((api, idToken) => api.fetchOwnerDocuments(idToken))..ignore();
+      final boats = widget.auth.authorized((api, idToken) => api.fetchBoats(idToken))..ignore();
+      final captains = widget.auth.authorized((api, idToken) => api.fetchCaptains(idToken))..ignore();
       final data = _Data(await summary, await documents, await boats, await captains);
       if (mounted) {
         setState(() {

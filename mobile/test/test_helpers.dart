@@ -843,7 +843,8 @@ class FakeBackend {
         ..['can_pay'] = false;
       payment['status'] = payment['status'] == 'held' ? 'refunded' : 'cancelled';
     }
-    // Mirrors app/escrow.py: a trip whose owner or boat is suspended cannot be confirmed.
+    // Mirrors app/escrow.py: a trip whose listing, owner or boat is suspended cannot be
+    // confirmed.
     if (segments.length == 3 && segments[2] == 'confirm-completion' && booking['completion_on_hold'] == true) {
       return jsonResponse({'detail': tripSuspendedDetail}, 409);
     }

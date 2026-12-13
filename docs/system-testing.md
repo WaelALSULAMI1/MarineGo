@@ -12,6 +12,7 @@ done by hand.
 | API integration tests | FastAPI endpoints with signed Firebase-style tokens against a migrated PostgreSQL schema; races between independent database connections | pytest (`backend/tests`) |
 | Flutter widget tests | Screens and widgets against a fake backend that mirrors the API's rules | `flutter test` (`mobile/test`) |
 | API-level system tests | The running backend over HTTP, PostgreSQL, the Firebase Auth Emulator, the local AI service and live Open-Meteo forecasts | Scripts kept outside the repository, run on 2026-12-12 |
+| Browser walkthrough | The real Flutter web app in headless Chrome, with the API, PostgreSQL and the Firebase Auth Emulator | A script outside the repository, with screenshots checked one by one, run on 2026-12-13 |
 | GUI testing | The Flutter app in a browser, by a person | Manual checklist (below) |
 
 ## Automated tests
@@ -20,9 +21,9 @@ Results of the last full runs, on 2026-12-13, on branch `feature/issue-14-testin
 
 | Suite | Result |
 |---|---|
-| Backend (pytest, real PostgreSQL) | 932 passed, 2 skipped |
+| Backend (pytest, real PostgreSQL) | 933 passed, 2 skipped |
 | Firebase Auth Emulator tests (the 2 skipped above) | 2 passed |
-| Flutter (`flutter test`) | 413 passed |
+| Flutter (`flutter test`) | 431 passed |
 | `flutter analyze` | 2 info notices in generated localization code, no warnings or errors |
 | `flutter build web` | Succeeded. It deleted the three generated localization files, because the ARB files had changed; `flutter gen-l10n` restored them unchanged (see [mobile/README.md](../mobile/README.md)) |
 
@@ -82,9 +83,30 @@ the boat would be unstable or the trip not safe. It was not run against the live
 forms only, so other unsupported wordings, wrong causes and grammar errors can still appear; it does not guarantee a
 correct recommendation.
 
+## Browser walkthrough
+
+A debug web build ran in headless Chrome against the running backend, a throwaway database schema and emulator accounts, in Arabic at 390 × 844 and English at 1366 × 800. The AI service was not running.
+
+| Checked | Result |
+|---|---|
+| Start-up | Navy splash from the first frame to the trips screen, no white flash; a reload restored the session |
+| Quick demo sign-in | Customer, boat owner and administrator signed in through Firebase (emulator) with the role from PostgreSQL; signing out and switching worked |
+| Booking | Trip, confirmation, passenger details, countdown and simulated payment, through to "held by MarineGo" |
+| Server stopped while saving passengers | Clear message, typed details kept; saving again after the restart worked |
+| Server stopped while browsing, opening a shared link or starting the app | An error with a retry that worked afterwards; the user was not signed out |
+| AI service not running | Forecast shown, "assessment unavailable" with a retry |
+| Owner and administrator dashboards, listing form, verification, filters, notifications | Displayed correctly after the fixes below |
+
+It found four visible defects that the widget tests had not, all fixed: the selected tab of the listing form was navy on navy; a bookable trip said that its times were samples and not bookable; Arabic dates used different digits from the numbers beside them; and the wind unit broke across two lines on a phone.
+
+A release build made with the demo accounts file contained none of its values (searched with marker credentials).
+
 ## Not executed
 
-- **GUI testing: pending.** No browser automation was available, so the checklist below has not been completed.
+- **GUI testing by a person: pending.** The browser walkthrough above was scripted and does not replace the checklist
+  below.
+- Android and Windows builds: neither toolchain is installed on the development machine, so their icons and launch
+  screens have only been checked as files.
 - Sign-in with the real Firebase project (to avoid creating real accounts), an expired sign-in token (emulator tokens
   skip the expiry check; unit tests with signed tokens cover it), an Open-Meteo network failure (covered by adapter
   unit tests) and Android devices.
@@ -93,6 +115,9 @@ correct recommendation.
 
 In Arabic and English, and at a narrow phone width:
 
+- [ ] The browser tab shows the sailboat icon; the splash screen leads to the trips without a white flash.
+- [ ] With `demo_accounts.json`, each of the three quick sign-in buttons opens the right account and role; without it, the
+      buttons are absent.
 - [ ] Sign up as a customer and as a boat owner; the owner uploads documents and registers a boat and captain.
 - [ ] The administrator approves them, rejects a renewal with a note, and suspends and restores a boat.
 - [ ] The owner publishes a trip; the customer finds it with the filters and opens it.

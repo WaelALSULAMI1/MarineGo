@@ -215,7 +215,7 @@ The trips endpoints are read-only and return no personal data: no owner names, e
 
 Interactive API docs are served at `http://127.0.0.1:8000/docs` and the OpenAPI specification at `/openapi.json`.
 
-Errors are always JSON with a `detail` message. Validation errors (`422`) also list each invalid `field` and `message`, without repeating the submitted values. Routers whose endpoints accept input pass `responses=VALIDATION_ERROR_RESPONSES` from `app/errors.py`, so OpenAPI documents this format instead of FastAPI's default. Unexpected errors return `500 {"detail": "Internal server error"}`; the traceback appears only in the server log.
+Errors are always JSON with a `detail` message and never contain a stack trace, SQL or configuration values: an unhandled error is `500 "Internal server error"`, and an unreachable database `503 "Service temporarily unavailable"`. CORS headers are added outside the error handling, so a browser can read these answers too. Validation errors (`422`) also list each invalid `field` and `message`, without repeating the submitted values. Routers whose endpoints accept input pass `responses=VALIDATION_ERROR_RESPONSES` from `app/errors.py`, so OpenAPI documents this format instead of FastAPI's default. Unexpected errors return `500 {"detail": "Internal server error"}`; the traceback appears only in the server log.
 
 CORS allows `GET`, `POST`, `PUT` and `DELETE` requests (with the `Authorization`, `Content-Type` and `X-Document-Name` headers) from `http://localhost` and `http://127.0.0.1` on any port, so the Flutter web app can call the API during local development. Other origins are rejected. Production origins must be configured explicitly when the app is deployed.
 

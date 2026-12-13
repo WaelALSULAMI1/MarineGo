@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The MarineGo sailboat (Icons.sailing, as in the app header), used by the launcher icon and the launch screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/brand_cyan"
+        android:pathData="M51.86 57.27V32.25L34.39 57.27H51.86ZM73.61 57.27C73.61 42.05 59.41 30 55.12 30C55.12 30 57.27 36.54 57.27 44.2C57.27 51.86 55.12 57.27 55.12 57.27H73.61ZM75.75 60.54H32.25C32.86 63.91 34.7 66.77 37.25 68.71C38.68 68.09 39.91 67.07 40.93 65.95C42.56 67.79 44.81 69.22 47.46 69.22C50.12 69.22 52.37 67.79 54 65.95C55.63 67.79 57.88 69.22 60.54 69.22C63.19 69.22 65.44 67.79 67.07 65.95C68.09 67.07 69.32 68.09 70.75 68.71C73.3 66.77 75.14 63.91 75.75 60.54ZM75.75 78V73.61H73.61C71.36 73.61 69.11 72.89 67.07 71.46C63.09 74.22 57.98 74.22 54 71.46C50.02 74.22 44.91 74.22 40.93 71.46C38.99 72.89 36.64 73.61 34.39 73.61H32.25V78H34.39C36.64 78 38.89 77.39 40.93 76.37C45.01 78.51 49.91 78.51 54 76.37C58.09 78.51 62.99 78.51 67.07 76.37C69.11 77.39 71.36 78 73.61 78H75.75Z" />
+</vector>

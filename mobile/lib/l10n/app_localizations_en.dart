@@ -313,14 +313,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverChecking => 'Checking server connection...';
 
   @override
-  String get serverConnected => 'Server connected';
-
-  @override
-  String get serverUnavailable => 'Server unavailable';
-
-  @override
-  String get serverUnavailableHint =>
-      'Make sure the backend is running, then try again.';
+  String get serverUnavailable =>
+      'Unable to connect to the service. Please try again in a moment.';
 
   @override
   String get retry => 'Retry';
@@ -342,6 +336,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signInTitle => 'Sign in to MarineGo';
+
+  @override
+  String get demoSignInTitle => 'Quick demo sign-in';
 
   @override
   String get createAccount => 'Create account';

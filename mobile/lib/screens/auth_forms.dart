@@ -5,16 +5,25 @@ import '../l10n/auth_messages.dart';
 import '../models/user_profile.dart';
 import '../services/auth_controller.dart';
 import '../services/auth_service.dart';
+import '../services/demo_accounts.dart';
 import '../services/validators.dart';
 import '../theme/app_theme.dart';
 import '../widgets/admin_ui.dart';
 import '../widgets/auth_fields.dart';
 
 class SignInForm extends StatefulWidget {
-  const SignInForm({super.key, required this.auth, required this.onCreateAccount});
+  const SignInForm({
+    super.key,
+    required this.auth,
+    required this.onCreateAccount,
+    this.quickAccounts = demoAccounts,
+  });
 
   final AuthController auth;
   final VoidCallback onCreateAccount;
+
+  /// Accounts offered as one-tap sign-in; empty except in a local demonstration.
+  final List<DemoAccount> quickAccounts;
 
   @override
   State<SignInForm> createState() => _SignInFormState();
@@ -42,7 +51,16 @@ class _SignInFormState extends State<SignInForm> {
     if (widget.auth.isBusy || !_formKey.currentState!.validate()) {
       return;
     }
-    final failure = await widget.auth.signIn(_email.text, _password.text);
+    await _signIn(_email.text, _password.text);
+  }
+
+  Future<void> _signInAs(DemoAccount account) async {
+    setState(() => _failure = null);
+    await _signIn(account.email, account.password);
+  }
+
+  Future<void> _signIn(String email, String password) async {
+    final failure = await widget.auth.signIn(email, password);
     if (mounted && failure != null) {
       setState(() {
         _failure = failure;
@@ -58,6 +76,7 @@ class _SignInFormState extends State<SignInForm> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final busy = widget.auth.isBusy;
+    final quickAccounts = widget.quickAccounts.where((account) => account.isConfigured);
     return Form(
       key: _formKey,
       child: AutofillGroup(
@@ -77,6 +96,20 @@ class _SignInFormState extends State<SignInForm> {
             if (_failure != null) FormErrorText(message: authFailureText(_failure!, l10n)),
             SubmitButton(label: l10n.signIn, busy: busy, onPressed: _submit),
             TextButton(onPressed: busy ? null : widget.onCreateAccount, child: Text(l10n.noAccountPrompt)),
+            if (quickAccounts.isNotEmpty) ...[
+              const Divider(),
+              Text(l10n.demoSignInTitle, style: Theme.of(context).textTheme.titleSmall),
+              for (final account in quickAccounts)
+                OutlinedButton.icon(
+                  onPressed: busy ? null : () => _signInAs(account),
+                  icon: Icon(switch (account.role) {
+                    UserRole.customer => Icons.person_outline,
+                    UserRole.boatOwner => Icons.directions_boat_outlined,
+                    UserRole.administrator => Icons.fact_check_outlined,
+                  }),
+                  label: Text(roleLabel(account.role, l10n)),
+                ),
+            ],
           ],
         ),
       ),

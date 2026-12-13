@@ -560,23 +560,11 @@ abstract class AppLocalizations {
   /// **'Checking server connection...'**
   String get serverChecking;
 
-  /// No description provided for @serverConnected.
-  ///
-  /// In en, this message translates to:
-  /// **'Server connected'**
-  String get serverConnected;
-
   /// No description provided for @serverUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Server unavailable'**
+  /// **'Unable to connect to the service. Please try again in a moment.'**
   String get serverUnavailable;
-
-  /// No description provided for @serverUnavailableHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Make sure the backend is running, then try again.'**
-  String get serverUnavailableHint;
 
   /// No description provided for @retry.
   ///
@@ -619,6 +607,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in to MarineGo'**
   String get signInTitle;
+
+  /// No description provided for @demoSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick demo sign-in'**
+  String get demoSignInTitle;
 
   /// No description provided for @createAccount.
   ///

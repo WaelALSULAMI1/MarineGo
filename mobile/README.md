@@ -21,7 +21,7 @@ flutter run -d chrome --web-port=5000
 
 Always use the same port. The browser keeps the Firebase sign-in session per origin (host and port), so a run on a random port looks like a different website and the user appears signed out.
 
-The app calls `GET /health` on the backend and shows whether it is reachable. The backend address defaults to `http://localhost:8000` and can be changed at build time:
+The app calls `GET /health` on the backend when it opens and tells the user, with a retry, only if it cannot be reached; a debug build writes the address and the result to the console. The backend address defaults to `http://localhost:8000` and can be changed at build time:
 
 ```powershell
 flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
@@ -50,12 +50,42 @@ flutter run -d chrome --dart-define-from-file=firebase_config.json
 
 These client values identify the project but are not secret; access is controlled by Firebase Authentication and by the backend. Do not put service account keys or passwords in this file.
 
+### Quick demo sign-in (local demonstrations only)
+
+The sign-in screen can offer one-tap sign-in as a customer, a boat owner and an administrator, using accounts that already exist in the Firebase project and PostgreSQL. It is the normal email and password sign-in with the fields filled in: Firebase checks the password, and the role comes from the server, not from the button. Nobody is signed in until a button is tapped.
+
+1. Copy `demo_accounts.example.json` to `demo_accounts.json` (ignored by Git) and fill in the email and password of one account per role. An account left empty is not offered.
+2. Check that Git ignores the file: `git check-ignore demo_accounts.json` must print its name.
+3. Run the app with both files:
+
+```powershell
+flutter run -d chrome --web-hostname=localhost --web-port=5000 --dart-define-from-file=firebase_config.json --dart-define-from-file=demo_accounts.json
+```
+
+To turn it off, leave out the second file or set `DEMO_SIGN_IN` to `"false"`; without it the app has no quick sign-in. To switch accounts, open **Account**, sign out and choose another one.
+
+**Never publish a debug build made with this file.** A debug build contains the passwords, and hiding the buttons would not protect them. Release and profile builds cannot contain them: the list is a compile-time constant that is empty outside debug mode (`lib/services/demo_accounts.dart`), so the compiler drops the values even if the file is passed by mistake. Do not upload the output of `flutter build web --debug` or `flutter run` anywhere.
+
+## Preparing a demonstration
+
+1. Start PostgreSQL, the backend ([backend/README.md](../backend/README.md)) and, for the risk level and recommendation, the AI service. Without the AI service the trip page still shows the forecast and says that the assessment is unavailable.
+2. Have an internet connection: Firebase, Open-Meteo and, on the web, the app's Arabic font and rendering engine are loaded from it.
+3. Run the app with quick demo sign-in (above), and open every account once beforehand. Use the same port each time.
+4. Check that the customer has no booking you do not want to show, and that the owner has a published trip. Departures can be booked from tomorrow on; an unpaid booking is released after 10 minutes.
+5. The first load of a debug build downloads a large file and can take a while, longer if antivirus software scans it. Load the page before the audience arrives.
+
 ## Test
 
 ```powershell
 flutter analyze
 flutter test
 ```
+
+## Start-up, icons and errors
+
+- **Splash screen** (`lib/screens/splash_screen.dart`, started by `startApp` in `lib/main.dart`): the MarineGo sailboat on navy while Firebase starts and a saved session is restored, then the trips screen with the user already signed in or not. It adds no delay of its own. If Firebase does not answer in 15 seconds or the profile in 6, the app opens anyway. On the web, `web/index.html` shows the same layout while the app downloads; on Android, the launch screen uses the same mark and colour.
+- **App icon**: the sailboat of the app header (`Icons.sailing`, from Google's Material Icons, Apache License 2.0) in cyan `#00B4D8` on navy `#0A1628`. Files: `web/favicon.png` and `web/icons/`, `android/app/src/main/res/mipmap-*` with a vector for adaptive icons, and `windows/runner/resources/app_icon.ico`. They were made once from the font's own outline; no icon package is used.
+- **Errors**: `ApiClient` turns every failure into an `ApiException` with the status and the server's `detail`, or no status when the server could not be reached in time. The functions in `lib/l10n/*_messages.dart` turn it into Arabic or English text; the raw error is never shown. A `401` or an expired Firebase session signs the user out with a notice. A network failure, a server error or a busy Firebase does not: the session is kept and can be retried.
 
 ## What is implemented
 

@@ -319,13 +319,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get serverChecking => 'جارٍ التحقق من الاتصال بالخادم...';
 
   @override
-  String get serverConnected => 'الخادم متصل';
-
-  @override
-  String get serverUnavailable => 'تعذّر الاتصال بالخادم';
-
-  @override
-  String get serverUnavailableHint => 'تأكد من تشغيل الخادم ثم أعد المحاولة.';
+  String get serverUnavailable =>
+      'تعذر الاتصال بالخدمة. يرجى المحاولة مرة أخرى بعد قليل.';
 
   @override
   String get retry => 'إعادة المحاولة';
@@ -347,6 +342,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get signInTitle => 'سجّل الدخول إلى MarineGo';
+
+  @override
+  String get demoSignInTitle => 'دخول سريع للعرض التجريبي';
 
   @override
   String get createAccount => 'إنشاء حساب';
