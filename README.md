@@ -8,7 +8,7 @@ CPIT498 planning and system design are completed. The CPIT499 features (Issues #
 
 ## Stack
 
-- **Frontend:** Flutter (Dart), mobile-first; developed and tested for Android and the web (Windows platform files are also included)
+- **Frontend:** Flutter (Dart), mobile-first; developed for the web and Android, and tested on the web in Chrome (Android and Windows platform files are included, but no Android or Windows build has been tested)
 - **Backend:** Python + FastAPI (changed from the CPIT498 Node.js plan; see [docs/decisions/backend-framework.md](docs/decisions/backend-framework.md))
 - **Database:** PostgreSQL
 - **Authentication:** Firebase Authentication (email and password)

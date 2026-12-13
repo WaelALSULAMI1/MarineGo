@@ -66,13 +66,35 @@ To turn it off, leave out the second file or set `DEMO_SIGN_IN` to `"false"`; wi
 
 **Never publish a debug build made with this file.** A debug build contains the passwords, and hiding the buttons would not protect them. Release and profile builds cannot contain them: the list is a compile-time constant that is empty outside debug mode (`lib/services/demo_accounts.dart`), so the compiler drops the values even if the file is passed by mistake. Do not upload the output of `flutter build web --debug` or `flutter run` anywhere.
 
-## Preparing a demonstration
+## Running a demonstration
 
-1. Start PostgreSQL, the backend ([backend/README.md](../backend/README.md)) and, for the risk level and recommendation, the AI service. Without the AI service the trip page still shows the forecast and says that the assessment is unavailable.
-2. Have an internet connection: Firebase, Open-Meteo and, on the web, the app's Arabic font and rendering engine are loaded from it.
-3. Run the app with quick demo sign-in (above), and open every account once beforehand. Use the same port each time.
-4. Check that the customer has no booking you do not want to show, and that the owner has a published trip. Departures can be booked from tomorrow on; an unpaid booking is released after 10 minutes.
-5. The first load of a debug build downloads a large file and can take a while, longer if antivirus software scans it. Load the page before the audience arrives.
+Start in this order, each in its own PowerShell window, and keep the windows open. An internet connection is needed for Firebase, Open-Meteo and, on the web, the Arabic font and rendering engine.
+
+1. **PostgreSQL**: normally already running as a Windows service.
+2. **AI service** (about 25 seconds until `ready`): the command is in [backend/README.md](../backend/README.md#run).
+3. **Backend**, from `backend`. If sign-in returns `503`, see the antivirus note in [backend/README.md](../backend/README.md#run):
+
+   ```powershell
+   $env:REQUESTS_CA_BUNDLE = "$PWD\local-ca.pem"   # only with antivirus HTTPS scanning
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+   ```
+
+   `http://127.0.0.1:8000/health/db` must answer `connected`.
+4. **App**, from `mobile`, with the quick demo sign-in command above. The first load of a debug build can take a while, longer when antivirus software scans it, so load the page before the audience arrives.
+
+The AI service, the backend and the app listen on this computer only. To change role, open **Account**, sign out and choose another button.
+
+| Role | What to show |
+|---|---|
+| Customer | Filters, a trip with its weather risk and recommendation; book it, watch the 10-minute countdown, add passengers (`DEMO…` IDs), make the simulated payment; cancel for a refund; notifications; after the trip's end, confirm it and rate it |
+| Boat owner | My Verification, boats and captains, listings, the passenger list; after the trip's end, **Confirm trip completed** (before the customer does) |
+| Administrator | Requests, a document preview, approving or rejecting with a note, suspending and restoring a trip |
+
+Completion and rating need a trip that has really ended: pay for a booking of the next day's trip beforehand, and confirm it once its return time has passed. Cancel a booking you no longer need; an unpaid one is released after 10 minutes.
+
+**If something stops:** the app keeps the user signed in and offers **Retry**. Start the stopped window's command again, then retry. Without the AI service, the trip page still shows the forecast and says that the assessment is unavailable.
+
+**Stopping:** press `q` in the app's window and `Ctrl+C` in the backend's and AI service's. PostgreSQL can keep running.
 
 ## Test
 
