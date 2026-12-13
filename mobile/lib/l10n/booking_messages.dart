@@ -15,6 +15,14 @@ const unavailableDetails = {
 };
 const notBookableDetail = 'This trip cannot be booked';
 
+/// Server `detail` (backend/app/escrow.py) when an unpaid booking's time to pay has run out.
+const holdExpiredDetail = 'The time to pay for this booking has run out and its seats were released';
+
+/// Server `detail` (backend/app/escrow.py) when a trip cannot be confirmed because it, its owner or its
+/// boat is suspended.
+const tripSuspendedDetail =
+    'This trip is on hold under MarineGo review, so it cannot be confirmed now; the simulated payment stays held';
+
 String sar(num amount, AppLocalizations l10n) => l10n.priceSar(formatPrice(amount, l10n.localeName));
 
 /// "Friday, 4 December 2026" in the app language, for a calendar date.

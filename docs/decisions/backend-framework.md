@@ -29,3 +29,7 @@ Implement the backend in Python 3.12 with FastAPI.
 
 - Backend code, setup and tests follow Python tooling (`venv`, `pip`, `pytest`) instead of `npm`.
 - Report chapters that name Node.js should refer to this decision in the CPIT499 documentation.
+
+## Later change
+
+Weather recommendations were first planned as rules written in Python. Since Issue #10 the risk level and the recommendation come from a local AI service (`ml/marine_ai_service.py`), and the backend only calls it; see [ai-evaluation.md](../ai-evaluation.md). Python still serves both the API and the AI service.

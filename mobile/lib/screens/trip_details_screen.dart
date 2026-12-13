@@ -297,7 +297,7 @@ class _TripFactsCard extends StatelessWidget {
               ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              l10n.scheduleNote,
+              trip.isShowcase ? l10n.scheduleNote : l10n.saudiTimeNote,
               style: textTheme.bodySmall?.copyWith(color: AppColors.muted),
             ),
           ],
@@ -314,7 +314,7 @@ int? sharedTripId(String route) {
 }
 
 /// Opens a shared trip link. The trip is loaded like any trip customers browse (`GET /trips/{id}`), so a link
-/// to an unpublished, suspended or unknown trip shows that it is not available.
+/// to an unpublished, suspended or unknown trip shows that it is not available; any other failure can be retried.
 class SharedTripScreen extends StatefulWidget {
   const SharedTripScreen({
     super.key,
@@ -334,7 +334,13 @@ class SharedTripScreen extends StatefulWidget {
 }
 
 class _SharedTripScreenState extends State<SharedTripScreen> {
-  late final Future<TripDetails> _trip = widget.apiClient.fetchTrip(widget.tripId);
+  late Future<TripDetails> _trip = widget.apiClient.fetchTrip(widget.tripId);
+
+  void _reload() {
+    setState(() {
+      _trip = widget.apiClient.fetchTrip(widget.tripId);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -350,9 +356,21 @@ class _SharedTripScreenState extends State<SharedTripScreen> {
             )
           : Scaffold(
               appBar: AppBar(actions: [LanguageButton(onPressed: widget.onToggleLanguage)]),
-              body: snapshot.hasError
-                  ? StatusMessage(icon: Icons.link_off, title: l10n.sharedTripUnavailable)
-                  : StatusMessage.loading(message: l10n.loadingTrips),
+              body: CenteredContent(
+                child: switch (snapshot.error) {
+                  _ when snapshot.connectionState != ConnectionState.done =>
+                    StatusMessage.loading(message: l10n.loadingTrips),
+                  ApiException(statusCode: 404) =>
+                    StatusMessage(icon: Icons.link_off, title: l10n.sharedTripUnavailable),
+                  _ => StatusMessage(
+                      icon: Icons.cloud_off_outlined,
+                      title: l10n.tripLoadFailed,
+                      message: l10n.tripsLoadFailedHint,
+                      actionLabel: l10n.retry,
+                      onAction: _reload,
+                    ),
+                },
+              ),
             ),
     );
   }

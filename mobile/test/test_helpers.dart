@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:marinego/app.dart';
 import 'package:marinego/l10n/app_localizations.dart';
+import 'package:marinego/l10n/booking_messages.dart' show holdExpiredDetail, tripSuspendedDetail;
 import 'package:marinego/services/api_client.dart';
 import 'package:marinego/services/auth_controller.dart';
 import 'package:marinego/services/auth_service.dart';
@@ -463,6 +464,10 @@ Map<String, dynamic> bookingJson({
   bool canDispute = false,
   bool ownerConfirmed = false,
   bool disputed = false,
+  int? holdSecondsLeft,
+  bool holdExpired = false,
+  bool tripVerified = true,
+  bool completionOnHold = false,
 }) {
   final charter = bookingType == 'full_charter';
   final total = charter ? '1200.00' : '${150 * seatCount}.00';
@@ -497,6 +502,13 @@ Map<String, dynamic> bookingJson({
     'can_pay': canPay,
     'can_confirm_completion': canConfirmCompletion,
     'can_dispute': canDispute,
+    'hold_expires_at': holdSecondsLeft == null
+        ? null
+        : DateTime.now().toUtc().add(Duration(seconds: holdSecondsLeft)).toIso8601String(),
+    'hold_seconds_left': holdSecondsLeft,
+    'hold_expired': holdExpired,
+    'trip_verified': tripVerified,
+    'completion_on_hold': completionOnHold,
   };
 }
 
@@ -592,6 +604,38 @@ class FakeBackend {
 
   /// Saves the next booking, then fails as if the response was lost on the way back.
   bool loseNextBookingResponse = false;
+
+  /// `POST /bookings/{id}/pay` answers that the time to pay has run out, as the server does when its clock is ahead
+  /// of the device's.
+  bool payHoldExpired = false;
+
+  /// Mirrors app/bookings.py: an unpaid booking whose hold has run out is shown as cancelled by expiry.
+  static void _expire(Map<String, dynamic> booking) {
+    booking
+      ..['status'] = 'cancelled'
+      ..['cancelled_at'] = booking['hold_expires_at']
+      ..['hold_expires_at'] = null
+      ..['hold_seconds_left'] = null
+      ..['hold_expired'] = true
+      ..['can_cancel'] = false
+      ..['can_edit_passengers'] = false
+      ..['can_pay'] = false;
+    (booking['payment'] as Map<String, dynamic>)['status'] = 'cancelled';
+  }
+
+  /// Mirrors app/bookings.py: the seconds left are counted again for every answer.
+  static void _expireIfDue(Map<String, dynamic> booking) {
+    final expiresAt = booking['hold_expires_at'] as String?;
+    if (booking['status'] != 'pending' || expiresAt == null) {
+      return;
+    }
+    final left = DateTime.parse(expiresAt).difference(DateTime.now());
+    if (left <= Duration.zero) {
+      _expire(booking);
+    } else {
+      booking['hold_seconds_left'] = (left.inMilliseconds + 999) ~/ 1000;
+    }
+  }
   var _nextBookingId = 500;
   int? profileStatus;
 
@@ -632,6 +676,10 @@ class FakeBackend {
   /// Makes every weather request fail, as when the server cannot be reached or does not answer in time.
   bool weatherFails = false;
 
+  /// The `status` and `retryable` of every weather answer, for the assessments the server could not make.
+  String weatherStatus = 'ASSESSED';
+  bool weatherRetryable = false;
+
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
     if (path.startsWith('/trips')) {
@@ -644,6 +692,10 @@ class FakeBackend {
         if (weatherFails ||
             (weatherRecommendationFails && request.url.queryParameters['recommendation'] != 'false')) {
           return jsonResponse({'detail': 'Service temporarily unavailable'}, 503);
+        }
+        if (weatherStatus != 'ASSESSED') {
+          return jsonResponse(
+              weatherJson(request.url.queryParameters, status: weatherStatus, retryable: weatherRetryable));
         }
       }
       if (segments.length == 3 && segments[2] == 'availability') {
@@ -758,6 +810,7 @@ class FakeBackend {
   http.Response _bookingRoutes(http.Request request) {
     final segments = request.url.pathSegments;
     bookingRequests.add('${request.method} ${request.url.path}');
+    bookings.forEach(_expireIfDue);
     if (segments.length == 1 && request.method == 'GET') {
       if (bookingsStatus != null) {
         return jsonResponse({'detail': 'error'}, bookingsStatus!);
@@ -789,6 +842,15 @@ class FakeBackend {
         ..['can_edit_passengers'] = false
         ..['can_pay'] = false;
       payment['status'] = payment['status'] == 'held' ? 'refunded' : 'cancelled';
+    }
+    // Mirrors app/escrow.py: a trip whose listing, owner or boat is suspended cannot be
+    // confirmed.
+    if (segments.length == 3 && segments[2] == 'confirm-completion' && booking['completion_on_hold'] == true) {
+      return jsonResponse({'detail': tripSuspendedDetail}, 409);
+    }
+    if (segments.length == 3 && segments[2] == 'pay' && payHoldExpired) {
+      _expire(booking);
+      return jsonResponse({'detail': holdExpiredDetail}, 409);
     }
     // Mirrors backend/app/escrow.py: each action is allowed only when the server said so.
     if (segments.length == 3 && const ['pay', 'confirm-completion', 'dispute'].contains(segments[2])) {

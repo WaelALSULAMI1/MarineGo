@@ -69,7 +69,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> with SingleTicker
 
   Future<(List<Boat>, List<Captain>)> _loadFleet() async {
     final boats = widget.auth.authorized((api, idToken) => api.fetchBoats(idToken));
-    final captains = widget.auth.authorized((api, idToken) => api.fetchCaptains(idToken));
+    final captains = widget.auth.authorized((api, idToken) => api.fetchCaptains(idToken))..ignore();
     return (await boats, await captains);
   }
 
@@ -114,8 +114,14 @@ class _ListingFormScreenState extends State<ListingFormScreen> with SingleTicker
       ),
     );
     if (mounted) {
-      setState(() => _fleet = _loadFleet());
+      _reloadFleet();
     }
+  }
+
+  void _reloadFleet() {
+    setState(() {
+      _fleet = _loadFleet();
+    });
   }
 
   /// Saves the listing as a draft and, with [publish], publishes it. A refused publish keeps the owner here,
@@ -432,7 +438,7 @@ class _ListingFormScreenState extends State<ListingFormScreen> with SingleTicker
             children: [
               Expanded(child: FormErrorText(message: l10n.fleetLoadFailed)),
               TextButton(
-                onPressed: _busy ? null : () => setState(() => _fleet = _loadFleet()),
+                onPressed: _busy ? null : _reloadFleet,
                 child: Text(l10n.retry),
               ),
             ],

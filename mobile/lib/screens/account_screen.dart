@@ -363,8 +363,14 @@ class _OwnerSectionState extends State<_OwnerSection> {
       ),
     );
     if (mounted) {
-      setState(() => _summary = widget.auth.ownerSummary());
+      _reload();
     }
+  }
+
+  void _reload() {
+    setState(() {
+      _summary = widget.auth.ownerSummary();
+    });
   }
 
   @override
@@ -373,6 +379,7 @@ class _OwnerSectionState extends State<_OwnerSection> {
     return _SummaryCard<OwnerSummary>(
       title: l10n.ownerAreaTitle,
       future: _summary,
+      onRetry: _reload,
       action: FilledButton.icon(
         onPressed: _openDashboard,
         icon: const Icon(Icons.dashboard_outlined),
@@ -408,8 +415,14 @@ class _AdminSectionState extends State<_AdminSection> {
       ),
     );
     if (mounted) {
-      setState(() => _summary = widget.auth.adminSummary());
+      _reload();
     }
+  }
+
+  void _reload() {
+    setState(() {
+      _summary = widget.auth.adminSummary();
+    });
   }
 
   @override
@@ -418,6 +431,7 @@ class _AdminSectionState extends State<_AdminSection> {
     return _SummaryCard<AdminSummary>(
       title: l10n.adminAreaTitle,
       future: _summary,
+      onRetry: _reload,
       action: FilledButton.icon(
         onPressed: _openDashboard,
         icon: const Icon(Icons.fact_check_outlined),
@@ -436,13 +450,19 @@ class _AdminSectionState extends State<_AdminSection> {
 }
 
 class _SummaryCard<T> extends StatelessWidget {
-  const _SummaryCard({required this.title, required this.future, required this.builder, this.footer, this.action});
+  const _SummaryCard({
+    required this.title,
+    required this.future,
+    required this.onRetry,
+    required this.builder,
+    required this.action,
+  });
 
   final String title;
   final Future<T> future;
+  final VoidCallback onRetry;
   final List<Widget> Function(T data) builder;
-  final String? footer;
-  final Widget? action;
+  final Widget action;
 
   @override
   Widget build(BuildContext context) {
@@ -460,17 +480,16 @@ class _SummaryCard<T> extends StatelessWidget {
               if (snapshot.connectionState != ConnectionState.done)
                 const Center(child: CircularProgressIndicator())
               else if (snapshot.hasError)
-                Text(l10n.sectionLoadFailed, style: const TextStyle(color: AppColors.error))
+                Row(
+                  children: [
+                    Expanded(child: FormErrorText(message: l10n.sectionLoadFailed)),
+                    TextButton(onPressed: onRetry, child: Text(l10n.retry)),
+                  ],
+                )
               else
                 ...builder(snapshot.requireData),
-              if (footer != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                Text(footer!, style: const TextStyle(color: AppColors.muted)),
-              ],
-              if (action != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                action!,
-              ],
+              const SizedBox(height: AppSpacing.md),
+              action,
             ],
           ),
         ),

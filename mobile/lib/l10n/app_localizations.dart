@@ -560,23 +560,11 @@ abstract class AppLocalizations {
   /// **'Checking server connection...'**
   String get serverChecking;
 
-  /// No description provided for @serverConnected.
-  ///
-  /// In en, this message translates to:
-  /// **'Server connected'**
-  String get serverConnected;
-
   /// No description provided for @serverUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Server unavailable'**
+  /// **'Unable to connect to the service. Please try again in a moment.'**
   String get serverUnavailable;
-
-  /// No description provided for @serverUnavailableHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Make sure the backend is running, then try again.'**
-  String get serverUnavailableHint;
 
   /// No description provided for @retry.
   ///
@@ -619,6 +607,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in to MarineGo'**
   String get signInTitle;
+
+  /// No description provided for @demoSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick demo sign-in'**
+  String get demoSignInTitle;
 
   /// No description provided for @createAccount.
   ///
@@ -1501,6 +1495,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This action is not available for the listing\'s current status. The listing has been refreshed.'**
   String get listingActionConflict;
+
+  /// No description provided for @listingBookedChange.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip has upcoming bookings, so its times, booking type, trip type, marina, boat and captain cannot change, amenities can only be added, and its capacity cannot be lower than the seats already booked.'**
+  String get listingBookedChange;
 
   /// No description provided for @listingHasBookings.
   ///
@@ -2389,12 +2389,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We could not reach MarineGo. Try again: if the booking was already saved, you will not be booked twice.'**
   String get bookingNetworkError;
-
-  /// No description provided for @departureNoLongerAvailable.
-  ///
-  /// In en, this message translates to:
-  /// **'This departure is no longer available'**
-  String get departureNoLongerAvailable;
 
   /// No description provided for @chooseAnotherDate.
   ///
@@ -3299,8 +3293,14 @@ abstract class AppLocalizations {
   /// No description provided for @fleetInUse.
   ///
   /// In en, this message translates to:
-  /// **'A published trip uses it. Unpublish or archive that trip first.'**
+  /// **'A published trip or an upcoming booking uses it. Unpublish the trip, or wait until its bookings are over.'**
   String get fleetInUse;
+
+  /// No description provided for @fleetCapacityBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'The capacity cannot be lower than the seats already booked on an upcoming trip with this boat.'**
+  String get fleetCapacityBooked;
 
   /// No description provided for @fleetLoadFailed.
   ///
@@ -4027,6 +4027,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pay now (simulation)'**
   String get payNow;
+
+  /// No description provided for @holdTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Time left to pay: {time}'**
+  String holdTimeLeft(String time);
+
+  /// No description provided for @tripNotVerifiedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip no longer meets MarineGo\'s verification requirements, so it may not take place as booked. You can cancel it below; a held payment is refunded in full.'**
+  String get tripNotVerifiedWarning;
+
+  /// No description provided for @completionOnHold.
+  ///
+  /// In en, this message translates to:
+  /// **'This trip is on hold under MarineGo review, so it cannot be confirmed now. The simulated payment stays held.'**
+  String get completionOnHold;
+
+  /// No description provided for @holdExpiredMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The time to pay for this booking has run out, so it was cancelled and its seats were released. You can book the trip again.'**
+  String get holdExpiredMessage;
 
   /// No description provided for @payConfirmTitle.
   ///

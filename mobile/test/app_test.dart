@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:marinego/screens/home_screen.dart';
@@ -156,6 +158,25 @@ void main() {
   });
 
   group('browse filters', () {
+    testWidgets('filters that could not be loaded can be retried from the sheet', (tester) async {
+      var failing = true;
+      await pumpApp(tester, apiClient: ApiClient(
+        baseUrl: testBaseUrl,
+        httpClient: MockClient((request) async => failing && request.url.path == '/trips/filters'
+            ? jsonResponse({'detail': 'Service temporarily unavailable'}, 503)
+            : tripRoutes(request)),
+      ));
+      await tester.tap(find.text(arabic.filtersButton));
+      await tester.pumpAndSettle();
+      expect(find.text(arabic.filterOptionsFailed), findsOneWidget);
+
+      failing = false;
+      await tester.tap(find.text(arabic.retry));
+      await tester.pumpAndSettle();
+      expect(find.text(arabic.filterOptionsFailed), findsNothing);
+      expect(find.text(arabic.filterMarina), findsOneWidget);
+    });
+
     testWidgets('offers category chips only for loaded trip types', (tester) async {
       await pumpApp(tester);
 
@@ -228,6 +249,15 @@ void main() {
       expect(find.text('لا تُظهر التوقعات ما يدعو للقلق.'), findsOneWidget);
     });
 
+    testWidgets('only showcase trips say that their schedule is a sample', (tester) async {
+      await pumpApp(tester, apiClient: FakeBackend(trips: [bookableTripJson()]).client);
+      await tester.tap(find.byType(TripCard));
+      await tester.pumpAndSettle();
+
+      expect(find.text(arabic.scheduleNote), findsNothing);
+      expect(find.text(arabic.saudiTimeNote), findsOneWidget);
+    });
+
     testWidgets('non-showcase trips have no showcase marking', (tester) async {
       await pumpApp(tester, apiClient: fakeApiClient(trips: [tripJson(isShowcase: false)]));
 
@@ -254,10 +284,50 @@ void main() {
   });
 
   group('server connection', () {
-    testWidgets('shows connected when /health responds', (tester) async {
+    testWidgets('a reachable server is not mentioned, and its address is never shown', (tester) async {
       await pumpApp(tester);
 
-      expect(find.text(arabic.serverConnected), findsOneWidget);
+      expect(find.byType(Card).evaluate().length, sampleTrips.length); // only the trips, no status card
+      expect(find.textContaining(testBaseUrl), findsNothing);
     });
+
+    for (final language in ['ar', 'en']) {
+      testWidgets('an unreachable server can be retried until it answers ($language)', (tester) async {
+        var up = false;
+        Completer<void>? gate;
+        await pumpApp(tester, apiClient: ApiClient(
+          baseUrl: testBaseUrl,
+          httpClient: MockClient((request) async {
+            if (request.url.path == '/health') {
+              await gate?.future;
+            }
+            return tripRoutes(request, healthStatus: up ? 200 : 503);
+          }),
+        ));
+        if (language == 'en') {
+          await tester.tap(find.byType(LanguageButton));
+          await tester.pumpAndSettle();
+        }
+        final l10n = language == 'ar' ? arabic : english;
+        expect(find.text(l10n.serverUnavailable), findsOneWidget);
+        expect(find.textContaining(testBaseUrl), findsNothing);
+
+        await tester.tap(find.text(l10n.retry));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.serverUnavailable), findsOneWidget); // still down
+
+        up = true;
+        gate = Completer<void>();
+        await tester.tap(find.text(l10n.retry));
+        await tester.pump();
+        expect(find.text(l10n.serverChecking), findsOneWidget);
+        expect(find.text(l10n.retry), findsNothing); // no second request meanwhile
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.serverChecking), findsNothing);
+        expect(find.text(l10n.serverUnavailable), findsNothing);
+      });
+    }
   });
 }

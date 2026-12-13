@@ -149,7 +149,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         title: Text(l10n.notificationsTitle),
         actions: [
           if (inbox != null && inbox.unreadCount > 0)
-            TextButton(onPressed: _markAllRead, child: Text(l10n.markAllRead)),
+            TextButton(
+              onPressed: _markAllRead,
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              child: Text(l10n.markAllRead),
+            ),
           LanguageButton(onPressed: widget.onToggleLanguage),
         ],
       ),

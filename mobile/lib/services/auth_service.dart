@@ -40,7 +40,11 @@ AuthFailure authFailureFromCode(String code) {
     'user-disabled' => AuthFailure.accountDisabled,
     'too-many-requests' => AuthFailure.tooManyAttempts,
     'network-request-failed' => AuthFailure.network,
-    'user-token-expired' || 'requires-recent-login' || 'no-current-user' => AuthFailure.sessionExpired,
+    'user-token-expired' ||
+    'invalid-user-token' ||
+    'requires-recent-login' ||
+    'no-current-user' =>
+      AuthFailure.sessionExpired,
     _ => AuthFailure.unavailable,
   };
 }

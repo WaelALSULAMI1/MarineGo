@@ -8,9 +8,12 @@ Lifecycle (stored in `payment_protections`, migration 0012):
     pending ──cancelled──▶ cancelled (nothing was held, so nothing is refunded)
     held ──cancelled before departure──▶ refunded (in full)
 
-- Paying holds the payment and confirms the booking together; it needs every passenger's details first.
-- Release needs both confirmations, after the trip's scheduled end, and no dispute. The owner confirms first; the
-  customer's confirmation then releases the payment and completes the booking. The owner can never release it.
+- Paying holds the payment and confirms the booking together; it needs every passenger's details first, within the
+  booking's hold time (`app.bookings.hold_expired`). An unpaid booking whose hold has run out is cancelled.
+- Release needs both confirmations, after the trip's scheduled end, no dispute, and a listing, owner and boat that
+  are not suspended by an administrator while the confirmations are given (the payment then stays held until they
+  are restored). The owner confirms first; the customer's confirmation then releases the payment and completes the
+  booking. The owner can never release it.
 - A customer who disputes the trip instead keeps the payment held for review. Nothing is released or refunded
   automatically, whether or not anyone responds.
 
@@ -38,6 +41,8 @@ Refusal = Literal[
     "trip_not_ended",
     "awaiting_owner",
     "already_confirmed",
+    "hold_expired",
+    "trip_suspended",
 ]
 REFUSALS: dict[Refusal, str] = {
     "no_payment": "This booking has no simulated payment",
@@ -50,6 +55,9 @@ REFUSALS: dict[Refusal, str] = {
     "trip_not_ended": "The trip can be confirmed as completed only after its scheduled end",
     "awaiting_owner": "The boat owner has not confirmed the trip yet",
     "already_confirmed": "You already confirmed that this trip took place",
+    "hold_expired": "The time to pay for this booking has run out and its seats were released",
+    "trip_suspended": "This trip is on hold under MarineGo review, so it cannot be confirmed now; the simulated "
+    "payment stays held",
 }
 DISPUTE_REASON_MAX_LENGTH = 500
 CANCELLATION_REASON_MAX_LENGTH = 200
@@ -137,22 +145,29 @@ def pay_refusal(
     return None
 
 
-def owner_confirm_refusal(escrow: Escrow | None, booking_status: str, now: datetime) -> Refusal | None:
-    """What every completion step needs: a confirmed booking with a held payment, no dispute, and a trip that has
-    ended. The customer's confirmation and a dispute add their own condition to it."""
+def owner_confirm_refusal(
+    escrow: Escrow | None, booking_status: str, now: datetime, trip_suspended: bool = False
+) -> Refusal | None:
+    """What every completion step needs: a confirmed booking with a held payment, no dispute, a trip that has ended
+    and, for the confirmations, a listing, owner and boat that are not suspended (`trip_suspended`). The
+    customer's confirmation and a dispute add their own condition to it; a dispute stays possible meanwhile."""
     if escrow is None:
         return "no_payment"
     if booking_status != "confirmed" or escrow.status != "held":
         return "not_held"
     if escrow.disputed_at is not None:
         return "disputed"
+    if trip_suspended:
+        return "trip_suspended"
     if escrow.trip_ends_at is None or now < escrow.trip_ends_at:
         return "trip_not_ended"
     return None
 
 
-def customer_confirm_refusal(escrow: Escrow | None, booking_status: str, now: datetime) -> Refusal | None:
-    refusal = owner_confirm_refusal(escrow, booking_status, now)
+def customer_confirm_refusal(
+    escrow: Escrow | None, booking_status: str, now: datetime, trip_suspended: bool = False
+) -> Refusal | None:
+    refusal = owner_confirm_refusal(escrow, booking_status, now, trip_suspended)
     if refusal is None and escrow is not None and escrow.owner_confirmed_at is None:
         return "awaiting_owner"
     return refusal

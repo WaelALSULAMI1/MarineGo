@@ -313,14 +313,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverChecking => 'Checking server connection...';
 
   @override
-  String get serverConnected => 'Server connected';
-
-  @override
-  String get serverUnavailable => 'Server unavailable';
-
-  @override
-  String get serverUnavailableHint =>
-      'Make sure the backend is running, then try again.';
+  String get serverUnavailable =>
+      'Unable to connect to the service. Please try again in a moment.';
 
   @override
   String get retry => 'Retry';
@@ -342,6 +336,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signInTitle => 'Sign in to MarineGo';
+
+  @override
+  String get demoSignInTitle => 'Quick demo sign-in';
 
   @override
   String get createAccount => 'Create account';
@@ -848,6 +845,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get listingActionConflict =>
       'This action is not available for the listing\'s current status. The listing has been refreshed.';
+
+  @override
+  String get listingBookedChange =>
+      'This trip has upcoming bookings, so its times, booking type, trip type, marina, boat and captain cannot change, amenities can only be added, and its capacity cannot be lower than the seats already booked.';
 
   @override
   String get listingHasBookings =>
@@ -1378,10 +1379,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bookingNetworkError =>
       'We could not reach MarineGo. Try again: if the booking was already saved, you will not be booked twice.';
-
-  @override
-  String get departureNoLongerAvailable =>
-      'This departure is no longer available';
 
   @override
   String get chooseAnotherDate => 'Choose another date';
@@ -1921,7 +1918,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fleetInUse =>
-      'A published trip uses it. Unpublish or archive that trip first.';
+      'A published trip or an upcoming booking uses it. Unpublish the trip, or wait until its bookings are over.';
+
+  @override
+  String get fleetCapacityBooked =>
+      'The capacity cannot be lower than the seats already booked on an upcoming trip with this boat.';
 
   @override
   String get fleetLoadFailed => 'Your boats and captains could not be loaded.';
@@ -2366,6 +2367,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payNow => 'Pay now (simulation)';
+
+  @override
+  String holdTimeLeft(String time) {
+    return 'Time left to pay: $time';
+  }
+
+  @override
+  String get tripNotVerifiedWarning =>
+      'This trip no longer meets MarineGo\'s verification requirements, so it may not take place as booked. You can cancel it below; a held payment is refunded in full.';
+
+  @override
+  String get completionOnHold =>
+      'This trip is on hold under MarineGo review, so it cannot be confirmed now. The simulated payment stays held.';
+
+  @override
+  String get holdExpiredMessage =>
+      'The time to pay for this booking has run out, so it was cancelled and its seats were released. You can book the trip again.';
 
   @override
   String get payConfirmTitle => 'Simulated payment';
