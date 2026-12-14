@@ -1,5 +1,6 @@
 // Issue #11: the simulated payment protection (escrow) screens, for the customer and the boat owner.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:marinego/l10n/booking_messages.dart';
 import 'package:marinego/models/booking.dart';
 import 'package:marinego/screens/booking_details_screen.dart';
 import 'package:marinego/widgets/booking_widgets.dart';
@@ -29,16 +30,15 @@ void main() {
   });
 
   group('customer', () {
-    testWidgets('a pending booking shows the demo payment and pays only after confirming', (tester) async {
+    testWidgets('a pending booking pays only after confirming that no real payment is processed', (tester) async {
       final backend = await openBooking(tester, [bookingJson(passengersSubmitted: 2, canPay: true)]);
 
       expect(find.byType(SimulatedPaymentCard), findsOneWidget);
-      expect(find.text(arabic.demoSimulation), findsOneWidget);
       expect(find.text(arabic.paymentStatusPending), findsOneWidget);
-      expect(find.text(arabic.paymentPendingHint), findsOneWidget);
 
       await tap(tester, button(arabic.payNow));
       expect(find.text(arabic.payConfirmTitle), findsOneWidget);
+      expect(find.text(arabic.payConfirmBody(sar(300, arabic))), findsOneWidget);
       await tap(tester, find.text(arabic.cancel));
       expect(backend.bookingRequests.where((request) => request.endsWith('/pay')), isEmpty);
 
@@ -138,12 +138,12 @@ void main() {
       expect(button(arabic.payNow), findsNothing);
     });
 
-    testWidgets('the payment is labelled as a simulation in English too', (tester) async {
+    testWidgets('the payment and its disclosure are shown in English too', (tester) async {
       await openBooking(tester, [bookingJson(passengersSubmitted: 2, canPay: true)], inEnglish: true);
 
-      expect(find.text(english.demoSimulation), findsOneWidget);
-      expect(find.text(english.payNow), findsOneWidget);
       expect(find.text(english.paymentAmountLabel('SAR 300')), findsOneWidget);
+      await tap(tester, button(english.payNow));
+      expect(find.textContaining('No real payment is processed.'), findsOneWidget);
     });
   });
 
@@ -158,13 +158,11 @@ void main() {
       return manifest;
     }
 
-    testWidgets('the list explains the escrow and offers no way to release a payment', (tester) async {
+    testWidgets('the list shows each payment state and offers no way to release a payment', (tester) async {
       final backend = await openOwnerListing(tester);
       backend.manifests[1] = manifestJson();
       await tap(tester, find.text(arabic.viewPassengerList));
 
-      expect(find.text(arabic.ownerEscrowNote), findsOneWidget);
-      expect(find.text(arabic.demoSimulation), findsNWidgets(3));
       expect(find.text(arabic.paymentStatusPending), findsOneWidget);
       expect(find.text(arabic.paymentStatusHeld), findsOneWidget);
       expect(find.textContaining('SAR'), findsNothing);  // The owner never sees the amount.

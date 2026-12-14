@@ -211,7 +211,6 @@ class _OwnerListingScreenState extends State<OwnerListingScreen> {
           children: [
             ListingStatusBadge(status: listing.status),
             TripBadge(label: listing.category.label(l10n)),
-            if (listing.isShowcase) TripBadge(label: l10n.showcaseBadge, color: AppColors.gold),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),

@@ -134,8 +134,6 @@ class _BookingConfirmScreenState extends State<BookingConfirmScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  InfoNote(message: l10n.bookingNoPaymentNote, icon: Icons.shield_outlined),
                   const SizedBox(height: AppSpacing.lg),
                   if (failure != null) ...[
                     FormErrorText(message: failure.message),

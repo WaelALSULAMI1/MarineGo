@@ -186,10 +186,6 @@ class _OwnerManifestScreenState extends State<OwnerManifestScreen> {
           title: manifest.title,
           subtitle: l10n.manifestIntro,
         ),
-        const SizedBox(height: AppSpacing.md),
-        const Align(alignment: AlignmentDirectional.centerStart, child: DemoBadge()),
-        const SizedBox(height: AppSpacing.sm),
-        InfoNote(message: l10n.ownerEscrowNote, icon: Icons.shield_outlined),
         const SizedBox(height: AppSpacing.lg),
         if (manifest.departures.isEmpty)
           StatusMessage(
@@ -393,11 +389,7 @@ class _BookingPayment extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.xs,
-            children: [PaymentStatusPill(status: payment.status), const DemoBadge()],
-          ),
+          Align(alignment: AlignmentDirectional.centerStart, child: PaymentStatusPill(status: payment.status)),
           if (note != null) ...[
             const SizedBox(height: AppSpacing.sm),
             InfoNote(message: note, icon: Icons.lock_outline, color: AppColors.gold),

@@ -161,7 +161,7 @@ String listingFailureText(Object error, AppLocalizations l10n) {
     401 => l10n.sessionExpiredNotice,
     403 => l10n.ownerOnlyHint,
     404 => l10n.listingNotFound,
-    409 when error.detail == showcaseReadOnlyDetail => l10n.showcaseReadOnly,
+    409 when error.detail == showcaseReadOnlyDetail => l10n.listingReadOnly,
     409 when error.detail == hasBookingsDetail => l10n.listingHasBookings,
     409 when error.detail == notPublishableDetail => l10n.listingIncompleteNotice,
     409 when error.detail == bookedChangeDetail => l10n.listingBookedChange,
