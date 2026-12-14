@@ -495,7 +495,7 @@ void main() {
       await openDashboard(tester);
       await openListing(tester, 'رحلة غروب عائلية');
 
-      expect(find.text(arabic.showcaseBadge), findsOneWidget);
+      expect(find.text(arabic.viewPassengerList), findsNothing);
       for (final label in [arabic.actionArchive, arabic.actionEdit, arabic.actionPublish, arabic.actionDelete]) {
         expect(find.text(label), findsNothing, reason: label);
       }

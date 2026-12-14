@@ -307,12 +307,6 @@ class _PassengerDetailsScreenState extends State<PassengerDetailsScreen> {
         if (!data.canEdit)
           ..._readOnly(data, l10n)
         else ...[
-          InfoNote(
-            message: l10n.demoIdNotice,
-            icon: Icons.badge_outlined,
-            color: AppColors.gold,
-          ),
-          const SizedBox(height: AppSpacing.lg),
           SectionHeader(
             icon: shared ? Icons.event_seat_outlined : Icons.groups_outlined,
             title: shared
@@ -506,7 +500,7 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// Name and demo ID of one passenger. Both are required once either is filled in.
+/// Name and ID number of one passenger. Both are required once either is filled in.
 class _PassengerForm extends StatelessWidget {
   const _PassengerForm({
     super.key,
@@ -592,8 +586,8 @@ class _PassengerForm extends StatelessWidget {
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9 ]'))],
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
-              labelText: l10n.demoIdLabel,
-              hintText: l10n.demoIdHint,
+              labelText: l10n.passengerIdLabel,
+              hintText: l10n.passengerIdHint,
               hintTextDirection: TextDirection.ltr,
               prefixIcon: const Icon(Icons.badge_outlined),
               counterText: '',

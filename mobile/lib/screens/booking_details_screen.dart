@@ -476,7 +476,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> with Widget
 }
 
 /// The booking's simulated payment protection: its state, what it means for the customer, and the action the
-/// server allows now (pay, confirm the trip or report a problem). Always labelled as a demo.
+/// server allows now (pay, confirm the trip or report a problem).
 class SimulatedPaymentCard extends StatelessWidget {
   const SimulatedPaymentCard({
     super.key,
@@ -503,8 +503,8 @@ class SimulatedPaymentCard extends StatelessWidget {
   final VoidCallback? onHoldExpired;
   final VoidCallback? onBrowseTrips;
 
-  String _explanation(SimulatedPayment payment, AppLocalizations l10n) => switch (payment.status) {
-        PaymentStatus.pending => l10n.paymentPendingHint,
+  String? _explanation(SimulatedPayment payment, AppLocalizations l10n) => switch (payment.status) {
+        PaymentStatus.pending => null,
         PaymentStatus.held when payment.disputed => l10n.paymentDisputedHint,
         PaymentStatus.held when payment.ownerConfirmed => l10n.paymentOwnerConfirmedHint,
         PaymentStatus.held when booking.canDispute => l10n.paymentAwaitingOwnerHint,
@@ -520,6 +520,7 @@ class SimulatedPaymentCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final payment = booking.payment!;
     final (_, color) = paymentStatusStyle(payment.status);
+    final explanation = _explanation(payment, l10n);
     final tripEnds = payment.tripEndsAt;
     final waitingForTripEnd = payment.status == PaymentStatus.held && !payment.disputed && !booking.canDispute;
     return AdminSurface(
@@ -534,7 +535,6 @@ class SimulatedPaymentCard extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const DemoBadge(),
               PaymentStatusPill(status: payment.status),
               if (payment.amountSar != null)
                 Text(
@@ -543,11 +543,10 @@ class SimulatedPaymentCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md - 4),
-          InfoNote(
-            message: _explanation(payment, l10n),
-            color: color,
-          ),
+          if (explanation != null) ...[
+            const SizedBox(height: AppSpacing.md - 4),
+            InfoNote(message: explanation, color: color),
+          ],
           if (payment.status == PaymentStatus.pending && !booking.passengersComplete && booking.canEditPassengers) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(l10n.paymentNeedsPassengers, style: textTheme.bodyMedium?.copyWith(color: AppColors.muted)),

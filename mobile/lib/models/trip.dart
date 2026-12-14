@@ -84,7 +84,6 @@ class Trip {
         endTime = _parseTime(json['end_time'] as String),
         durationMinutes = json['duration_minutes'] as int,
         coverImage = json['cover_image'] as String?,
-        isShowcase = json['is_showcase'] as bool,
         isBookable = json['is_bookable'] as bool? ?? false;
 
   final int id;
@@ -99,7 +98,6 @@ class Trip {
   final TimeOfDay endTime;
   final int durationMinutes;
   final String? coverImage;
-  final bool isShowcase;
 
   /// Decided by the server: showcase trips and listings without a booking type are never bookable.
   final bool isBookable;

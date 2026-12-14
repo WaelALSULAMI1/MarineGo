@@ -59,9 +59,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get noTripsAvailableHint => 'ستظهر الرحلات هنا بعد اعتمادها.';
 
   @override
-  String get showcaseBadge => 'عرض توضيحي';
-
-  @override
   String tripsFound(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -159,10 +156,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get operatorLabel => 'المشغّل';
-
-  @override
-  String get scheduleNote =>
-      'مواعيد نموذجية بتوقيت السعودية (UTC+3)، وليست مواعيد متاحة للحجز.';
 
   @override
   String get aboutTrip => 'عن الرحلة';
@@ -438,11 +431,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profileLoadFailed => 'تعذّر تحميل ملفك الشخصي';
 
   @override
-  String get authNotConfigured => 'تسجيل الدخول غير متاح في هذا الإصدار';
+  String get authNotConfigured => 'تسجيل الدخول غير متاح';
 
   @override
-  String get authNotConfiguredHint =>
-      'لم يُفعَّل تسجيل الدخول في هذه النسخة. يمكنك مواصلة تصفح الرحلات.';
+  String get authNotConfiguredHint => 'لا يزال بإمكانك تصفح الرحلات.';
 
   @override
   String get sessionExpiredNotice =>
@@ -651,8 +643,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا يستطيع العملاء رؤية هذه الرحلة أو حجزها حتى يُوثَّق حسابك وقاربك وقبطانك من جديد. تبقى الحجوزات الحالية.';
 
   @override
-  String get showcaseReadOnly =>
-      'الإعلانات التوضيحية محتوى للعرض فقط ولا يمكن تعديلها.';
+  String get listingReadOnly => 'لا يمكن تعديل هذا الإعلان.';
 
   @override
   String lastUpdated(String date) {
@@ -761,10 +752,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get scheduleHelper =>
       'الموعد اليومي المعتاد بتوقيت السعودية (UTC+3) مع العودة في اليوم نفسه. يُختار تاريخ الرحلة عند الحجز.';
-
-  @override
-  String get coverPhotoNote =>
-      'هذه صور توضيحية عامة ولا تُظهر قاربك. ستُضاف إمكانية رفع صورك الخاصة لاحقًا.';
 
   @override
   String get noCoverPhoto => 'بدون صورة';
@@ -1355,10 +1342,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get saudiTimeNote => 'جميع الأوقات بتوقيت السعودية.';
 
   @override
-  String get availabilityRecheckNote =>
-      'يُتحقق من المقاعد مرة أخرى عند تأكيد الحجز.';
-
-  @override
   String get confirmBookingTitle => 'مراجعة الحجز';
 
   @override
@@ -1366,10 +1349,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get bookingSubmitting => 'جارٍ الحجز…';
-
-  @override
-  String get bookingNoPaymentNote =>
-      'لن يُخصم أي مبلغ الآن. ستُحجز مقاعدك كحجز قيد الانتظار، وبعد إضافة بيانات الركاب تدفع دفعًا تجريبيًا (محاكاة) يحتجزه MarineGo حتى تكتمل الرحلة.';
 
   @override
   String get bookingFailed => 'تعذّر إتمام الحجز.';
@@ -1385,7 +1364,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get bookingCreatedTitle => 'تم استلام حجزك';
 
   @override
-  String get bookingCreatedBody => 'تم حجز مقاعدك، ولم يُخصم أي مبلغ.';
+  String get bookingCreatedBody => 'تم حجز مقاعدك.';
 
   @override
   String get bookingDetailsTitle => 'تفاصيل الحجز';
@@ -1409,11 +1388,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get bookingStatusPendingHint =>
-      'مقاعدك محجوزة. أضف بيانات جميع الركاب ثم أكمل الدفع التجريبي لتأكيد الحجز، ولم يُخصم أي مبلغ.';
+      'أضف بيانات جميع الركاب ثم ادفع لتأكيد حجزك.';
 
   @override
-  String get bookingStatusConfirmedHint =>
-      'حجزك مؤكد، والمبلغ التجريبي محتجَز.';
+  String get bookingStatusConfirmedHint => 'حجزك مؤكد، والمبلغ محتجَز.';
 
   @override
   String get bookingStatusCancelledHint =>
@@ -1430,7 +1408,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get confirmCancelBody =>
-      'ستُتاح مقاعدك لعملاء آخرين ويُسترد أي مبلغ تجريبي محتجَز كاملًا، ولا يمكن التراجع عن ذلك.';
+      'ستُتاح مقاعدك لعملاء آخرين ويُسترد أي مبلغ محتجَز كاملًا، ولا يمكن التراجع عن ذلك.';
 
   @override
   String get keepBooking => 'الإبقاء على الحجز';
@@ -1569,22 +1547,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get passengerNameLabel => 'الاسم الكامل';
 
   @override
-  String get demoIdLabel => 'رقم الهوية (تجريبي)';
+  String get passengerIdLabel => 'رقم الهوية';
 
   @override
-  String get demoIdHint => 'مثال: DEMO482913';
-
-  @override
-  String get demoIdNotice =>
-      'هذه نسخة تجريبية: استخدم رقمًا وهميًا يبدأ بـ DEMO، ولا تُدخل رقم هوية أو إقامة أو جواز سفر حقيقيًا.';
+  String get passengerIdHint => 'مثال: DEMO482913';
 
   @override
   String get passengerPrivacyNote =>
       'لا يطّلع على هذه البيانات إلا أنت وصاحب القارب، ويرى صاحب القارب الأسماء وآخر 4 خانات فقط من رقم الهوية.';
 
   @override
-  String get errorDemoIdNumber =>
-      'استخدم رقمًا تجريبيًا: DEMO متبوعًا بحروف أو أرقام';
+  String get errorPassengerIdInvalid => 'استخدم DEMO متبوعًا بحروف أو أرقام';
 
   @override
   String get errorDuplicateIdNumber => 'يجب أن يكون لكل راكب رقم هوية مختلف';
@@ -2300,9 +2273,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get demoSimulation => 'عرض تجريبي · محاكاة';
-
-  @override
   String get paymentProtectionTitle => 'حماية الدفع';
 
   @override
@@ -2326,15 +2296,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paymentStatusCancelled => 'لم يُخصم شيء';
 
   @override
-  String get paymentPendingHint =>
-      'محاكاة: لا يُخصم أي مبلغ. بعد إضافة بيانات جميع الركاب، ادفع لتأكيد حجزك. يحتجز MarineGo المبلغ حينها ولا يُحوَّل إلى صاحب القارب.';
-
-  @override
   String get paymentNeedsPassengers => 'أضف بيانات جميع الركاب قبل الدفع.';
 
   @override
   String get paymentHeldHint =>
-      'يحتجز MarineGo مبلغك التجريبي، ولا يحصل عليه صاحب القارب الآن: يُحوَّل إليه فقط بعد الرحلة، عندما يؤكد صاحب القارب ثم تؤكد أنت أنها تمت. وإذا أُلغيت الرحلة قبل موعد انطلاقها يُسترد إليك المبلغ كاملًا.';
+      'يحتجز MarineGo المبلغ ويحوّله إلى صاحب القارب بعد أن تؤكدا كلاكما إتمام الرحلة. وإذا أُلغيت الرحلة قبل موعد انطلاقها يُسترد إليك المبلغ كاملًا.';
 
   @override
   String paymentAfterTripHint(String time) {
@@ -2351,22 +2317,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get paymentDisputedHint =>
-      'أبلغتَ عن مشكلة في هذه الرحلة. يبقى المبلغ التجريبي محتجَزًا للمراجعة، فلا يُحوَّل ولا يُسترد تلقائيًا.';
+      'أبلغتَ عن مشكلة في هذه الرحلة. يبقى المبلغ محتجَزًا للمراجعة، فلا يُحوَّل ولا يُسترد تلقائيًا.';
 
   @override
   String get paymentReleasedHint =>
-      'حُوِّل المبلغ إلى صاحب القارب بعد أن أكدتما كلاكما إتمام الرحلة (محاكاة).';
+      'حُوِّل المبلغ إلى صاحب القارب بعد أن أكدتما كلاكما إتمام الرحلة.';
 
   @override
   String get paymentRefundedHint =>
-      'أُلغي الحجز قبل موعد الانطلاق، فاسترددت المبلغ التجريبي كاملًا.';
+      'أُلغي الحجز قبل موعد الانطلاق، فاسترددت المبلغ كاملًا.';
 
   @override
   String get paymentCancelledHint =>
       'أُلغي الحجز قبل الدفع، فلم يُحتجز أي مبلغ ولم يُسترد شيء.';
 
   @override
-  String get payNow => 'ادفع الآن (محاكاة)';
+  String get payNow => 'ادفع الآن';
 
   @override
   String holdTimeLeft(String time) {
@@ -2379,25 +2345,25 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get completionOnHold =>
-      'هذه الرحلة موقوفة قيد مراجعة MarineGo، لذا لا يمكن تأكيدها الآن، ويبقى المبلغ المحاكى محتجزًا.';
+      'هذه الرحلة موقوفة قيد مراجعة MarineGo، لذا لا يمكن تأكيدها الآن، ويبقى المبلغ محتجزًا.';
 
   @override
   String get holdExpiredMessage =>
       'انتهى وقت الدفع لهذا الحجز، فأُلغي وأصبحت مقاعده متاحة لغيرك. يمكنك حجز الرحلة مرة أخرى.';
 
   @override
-  String get payConfirmTitle => 'دفع تجريبي';
+  String get payConfirmTitle => 'تأكيد الدفع';
 
   @override
   String payConfirmBody(String amount) {
-    return 'هذا عرض تجريبي: لا تُستخدم أي بطاقة ولا يُخصم أي مبلغ. سيُسجَّل $amount محتجَزًا لدى MarineGo حتى تكتمل الرحلة.';
+    return 'لا تتم أي عملية دفع حقيقية. سيُسجَّل $amount محتجَزًا لدى MarineGo حتى تكتمل الرحلة.';
   }
 
   @override
   String get payConfirm => 'احتجاز المبلغ';
 
   @override
-  String get paymentHeldMessage => 'احتُجز المبلغ (محاكاة)، وتأكد حجزك.';
+  String get paymentHeldMessage => 'احتُجز المبلغ، وتأكد حجزك.';
 
   @override
   String get confirmTripCompleted => 'تأكيد أن الرحلة تمت';
@@ -2407,14 +2373,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get confirmTripBody =>
-      'سيُحوَّل المبلغ التجريبي إلى صاحب القارب، ولا يمكن التراجع عن ذلك.';
+      'سيُحوَّل المبلغ إلى صاحب القارب، ولا يمكن التراجع عن ذلك.';
 
   @override
   String get confirmAndRelease => 'تأكيد وتحويل المبلغ';
 
   @override
   String get paymentReleasedMessage =>
-      'شكرًا لك. حُوِّل المبلغ التجريبي إلى صاحب القارب.';
+      'شكرًا لك. حُوِّل المبلغ إلى صاحب القارب.';
 
   @override
   String get reportProblem => 'الإبلاغ عن مشكلة';
@@ -2443,10 +2409,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get escrowStateChanged =>
       'تغيّر هذا الحجز في هذه الأثناء، وتظهر حالته الحالية.';
-
-  @override
-  String get ownerEscrowNote =>
-      'محاكاة: يحتجز MarineGo مدفوعات العملاء ولا تُحوَّل إليك مباشرة. بعد انتهاء الرحلة أكّد أنها تمت، ولا يُحوَّل المبلغ إلا عندما يؤكد العميل أيضًا، ولا يمكنك تحويله بنفسك. إلغاء حجز مدفوع يعيد المبلغ إلى العميل كاملًا.';
 
   @override
   String get ownerAwaitingCustomer =>

@@ -57,7 +57,7 @@ Future<void> fill(WidgetTester tester, int index, {String? name, String? id}) as
     await tester.enterText(field(arabic.passengerNameLabel, index), name);
   }
   if (id != null) {
-    await tester.enterText(field(arabic.demoIdLabel, index), id);
+    await tester.enterText(field(arabic.passengerIdLabel, index), id);
   }
   await tester.pump();
 }
@@ -207,7 +207,6 @@ void main() {
       expect(find.text(arabic.passengerNumber(1)), findsOneWidget);
       expect(find.text(arabic.passengerNumber(2)), findsOneWidget);
       expect(find.text(arabic.addPassenger), findsNothing);
-      expect(find.text(arabic.demoIdNotice), findsOneWidget);
       expect(find.text(arabic.passengersProgress(0, 2)), findsOneWidget);
 
       await fill(tester, 0, name: '  سارة   التجريبية ', id: 'demo 4829');
@@ -247,7 +246,7 @@ void main() {
 
       await fill(tester, 0, id: '1012345678');
       await savePassengers(tester);
-      expect(find.text(arabic.errorDemoIdNumber), findsOneWidget);
+      expect(find.text(arabic.errorPassengerIdInvalid), findsOneWidget);
 
       await fill(tester, 1, name: '12345', id: 'DEMO1');
       await savePassengers(tester);
@@ -535,7 +534,7 @@ void main() {
           await tap(tester, find.text(l10n.addPassenger));
           await tap(tester, find.text(l10n.addPassenger));
           await tester.enterText(find.widgetWithText(TextFormField, l10n.passengerNameLabel).first, 'Abdulrahman Mohammed Demo');
-          await tester.enterText(find.widgetWithText(TextFormField, l10n.demoIdLabel).first, 'DEMO1234567890123456');
+          await tester.enterText(find.widgetWithText(TextFormField, l10n.passengerIdLabel).first, 'DEMO1234567890123456');
           await tap(tester, find.text(l10n.savePassengers));
           expect(tester.takeException(), isNull);
           expect(backend.passengerLists[900], hasLength(1));
@@ -571,7 +570,7 @@ void main() {
       expect(nameIcon.center.dx, greaterThan(nameField.center.dx), reason: 'Arabic starts on the right');
       // The demo ID itself is always typed left to right.
       final idField = tester.widget<TextField>(
-        find.descendant(of: field(arabic.demoIdLabel, 0), matching: find.byType(TextField)),
+        find.descendant(of: field(arabic.passengerIdLabel, 0), matching: find.byType(TextField)),
       );
       expect(idField.textDirection, TextDirection.ltr);
     });

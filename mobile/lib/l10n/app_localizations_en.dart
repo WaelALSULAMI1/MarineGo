@@ -61,9 +61,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Trips will appear here once they are approved.';
 
   @override
-  String get showcaseBadge => 'Showcase';
-
-  @override
   String tripsFound(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -152,10 +149,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get operatorLabel => 'Operator';
-
-  @override
-  String get scheduleNote =>
-      'Typical schedule in Saudi Arabia time (UTC+3). Not live availability.';
 
   @override
   String get aboutTrip => 'About this trip';
@@ -433,11 +426,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileLoadFailed => 'Could not load your profile';
 
   @override
-  String get authNotConfigured => 'Sign-in is not available in this version';
+  String get authNotConfigured => 'Sign-in is not available';
 
   @override
-  String get authNotConfiguredHint =>
-      'Sign-in has not been set up for this build. You can still browse trips.';
+  String get authNotConfiguredHint => 'You can still browse trips.';
 
   @override
   String get sessionExpiredNotice =>
@@ -645,8 +637,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Customers cannot see or book this trip until your account, boat and captain are verified again. Existing bookings are kept.';
 
   @override
-  String get showcaseReadOnly =>
-      'Showcase listings are demonstration content and cannot be changed.';
+  String get listingReadOnly => 'This listing cannot be changed.';
 
   @override
   String lastUpdated(String date) {
@@ -756,10 +747,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get scheduleHelper =>
       'Usual daily schedule in Saudi Arabia time (UTC+3), returning the same day. The trip date is chosen when booking.';
-
-  @override
-  String get coverPhotoNote =>
-      'These are illustrative stock photos and do not show your boat. Uploading your own photos will be added later.';
 
   @override
   String get noCoverPhoto => 'No photo';
@@ -1357,10 +1344,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saudiTimeNote => 'All times are Saudi Arabia time.';
 
   @override
-  String get availabilityRecheckNote =>
-      'Seats are checked again when you confirm.';
-
-  @override
   String get confirmBookingTitle => 'Review your booking';
 
   @override
@@ -1368,10 +1351,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookingSubmitting => 'Booking…';
-
-  @override
-  String get bookingNoPaymentNote =>
-      'No payment is taken now. Your seats are held as a pending booking. After adding the passengers\' details you make a simulated payment (demo), which MarineGo holds until the trip is completed.';
 
   @override
   String get bookingFailed => 'Could not complete the booking.';
@@ -1387,8 +1366,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bookingCreatedTitle => 'Booking received';
 
   @override
-  String get bookingCreatedBody =>
-      'Your seats are reserved. No payment has been taken.';
+  String get bookingCreatedBody => 'Your seats are reserved.';
 
   @override
   String get bookingDetailsTitle => 'Booking details';
@@ -1412,11 +1390,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookingStatusPendingHint =>
-      'Your seats are reserved. Add every passenger\'s details, then make the simulated payment to confirm. Nothing has been charged.';
+      'Add every passenger\'s details, then pay to confirm your booking.';
 
   @override
   String get bookingStatusConfirmedHint =>
-      'Your booking is confirmed and its simulated payment is held.';
+      'Your booking is confirmed and its payment is held.';
 
   @override
   String get bookingStatusCancelledHint =>
@@ -1433,7 +1411,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get confirmCancelBody =>
-      'Your seats will be released for other customers and a held simulated payment is refunded in full. This cannot be undone.';
+      'Your seats will be released for other customers and a held payment is refunded in full. This cannot be undone.';
 
   @override
   String get keepBooking => 'Keep booking';
@@ -1566,22 +1544,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passengerNameLabel => 'Full name';
 
   @override
-  String get demoIdLabel => 'ID number (demo)';
+  String get passengerIdLabel => 'ID number';
 
   @override
-  String get demoIdHint => 'e.g. DEMO482913';
-
-  @override
-  String get demoIdNotice =>
-      'This is a demo: use a made-up ID that starts with DEMO. Never enter a real ID, iqama or passport number.';
+  String get passengerIdHint => 'e.g. DEMO482913';
 
   @override
   String get passengerPrivacyNote =>
       'Only you and the boat operator can see these details. The operator sees each name and only the last 4 characters of the ID.';
 
   @override
-  String get errorDemoIdNumber =>
-      'Use a demo ID: DEMO followed by letters or numbers';
+  String get errorPassengerIdInvalid =>
+      'Use DEMO followed by letters or numbers';
 
   @override
   String get errorDuplicateIdNumber =>
@@ -2299,9 +2273,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get demoSimulation => 'DEMO · SIMULATION';
-
-  @override
   String get paymentProtectionTitle => 'Payment protection';
 
   @override
@@ -2325,16 +2296,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentStatusCancelled => 'Nothing charged';
 
   @override
-  String get paymentPendingHint =>
-      'Simulation: no money is charged. Once every passenger\'s details are added, pay to confirm your booking. The payment is then held by MarineGo, not passed to the boat owner.';
-
-  @override
   String get paymentNeedsPassengers =>
       'Add every passenger\'s details before paying.';
 
   @override
   String get paymentHeldHint =>
-      'Your simulated payment is held by MarineGo. The boat owner does not receive it now: it is released only after the trip, once the owner and then you confirm it took place. If the trip is cancelled before departure, it is refunded to you in full.';
+      'MarineGo holds the payment and releases it to the boat owner after you both confirm the trip took place. If the trip is cancelled before departure, it is refunded to you in full.';
 
   @override
   String paymentAfterTripHint(String time) {
@@ -2351,22 +2318,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get paymentDisputedHint =>
-      'You reported a problem with this trip. The simulated payment stays held for review: it is neither released nor refunded automatically.';
+      'You reported a problem with this trip. The payment stays held for review: it is neither released nor refunded automatically.';
 
   @override
   String get paymentReleasedHint =>
-      'Released to the boat owner after both of you confirmed the trip (simulation).';
+      'Released to the boat owner after both of you confirmed the trip.';
 
   @override
   String get paymentRefundedHint =>
-      'The booking was cancelled before departure, so the simulated payment was refunded to you in full.';
+      'The booking was cancelled before departure, so the payment was refunded to you in full.';
 
   @override
   String get paymentCancelledHint =>
       'The booking was cancelled before payment, so nothing was held or refunded.';
 
   @override
-  String get payNow => 'Pay now (simulation)';
+  String get payNow => 'Pay now';
 
   @override
   String holdTimeLeft(String time) {
@@ -2379,26 +2346,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get completionOnHold =>
-      'This trip is on hold under MarineGo review, so it cannot be confirmed now. The simulated payment stays held.';
+      'This trip is on hold under MarineGo review, so it cannot be confirmed now. The payment stays held.';
 
   @override
   String get holdExpiredMessage =>
       'The time to pay for this booking has run out, so it was cancelled and its seats were released. You can book the trip again.';
 
   @override
-  String get payConfirmTitle => 'Simulated payment';
+  String get payConfirmTitle => 'Confirm payment';
 
   @override
   String payConfirmBody(String amount) {
-    return 'This is a demo: no card is used and no money is charged. $amount will be marked as held by MarineGo until the trip is completed.';
+    return 'No real payment is processed. $amount will be marked as held by MarineGo until the trip is completed.';
   }
 
   @override
   String get payConfirm => 'Hold the payment';
 
   @override
-  String get paymentHeldMessage =>
-      'Payment held (simulation). Your booking is confirmed.';
+  String get paymentHeldMessage => 'Payment held. Your booking is confirmed.';
 
   @override
   String get confirmTripCompleted => 'Confirm the trip took place';
@@ -2408,14 +2374,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get confirmTripBody =>
-      'This releases the simulated payment to the boat owner. It cannot be undone.';
+      'This releases the payment to the boat owner. It cannot be undone.';
 
   @override
   String get confirmAndRelease => 'Confirm and release';
 
   @override
   String get paymentReleasedMessage =>
-      'Thank you. The simulated payment was released to the boat owner.';
+      'Thank you. The payment was released to the boat owner.';
 
   @override
   String get reportProblem => 'Report a problem';
@@ -2444,10 +2410,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get escrowStateChanged =>
       'This booking changed in the meantime. Its current state is shown.';
-
-  @override
-  String get ownerEscrowNote =>
-      'Simulation: customers\' payments are held by MarineGo, not paid to you. After a trip ends, confirm it took place; the payment is released only when the customer confirms too. You cannot release it yourself. Cancelling a paid booking refunds the customer in full.';
 
   @override
   String get ownerAwaitingCustomer =>
