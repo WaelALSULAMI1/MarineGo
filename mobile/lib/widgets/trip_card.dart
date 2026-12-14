@@ -36,15 +36,7 @@ class TripCard extends StatelessWidget {
                   PositionedDirectional(
                     top: AppSpacing.sm,
                     start: AppSpacing.sm,
-                    end: AppSpacing.sm,
-                    child: Row(
-                      children: [
-                        TripBadge(label: trip.category.label(l10n)),
-                        const Spacer(),
-                        if (trip.isShowcase)
-                          TripBadge(label: l10n.showcaseBadge, color: AppColors.gold),
-                      ],
-                    ),
+                    child: TripBadge(label: trip.category.label(l10n)),
                   ),
                 ],
               ),
@@ -91,16 +83,15 @@ class TripCard extends StatelessWidget {
 }
 
 class TripBadge extends StatelessWidget {
-  const TripBadge({super.key, required this.label, this.color = AppColors.navy});
+  const TripBadge({super.key, required this.label});
 
   final String label;
-  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.9),
+        color: AppColors.navy.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Padding(

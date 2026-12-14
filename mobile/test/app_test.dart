@@ -108,7 +108,6 @@ void main() {
 
       expect(find.byType(TripCard), findsNWidgets(sampleTrips.length));
       expect(find.text(arabic.tripsFound(sampleTrips.length)), findsOneWidget);
-      expect(find.text(arabic.showcaseBadge), findsNWidgets(sampleTrips.length));
     });
 
     testWidgets('shows a loading indicator until the response arrives', (tester) async {
@@ -219,7 +218,7 @@ void main() {
       expect(find.text('5:00 م'), findsOneWidget);
       expect(find.text('8:00 م'), findsOneWidget);
       expect(find.text('3 ساعات'), findsOneWidget);
-      expect(find.text(arabic.scheduleNote), findsOneWidget);
+      expect(find.text(arabic.saudiTimeNote), findsOneWidget);
       expect(find.text(arabic.openInGoogleMaps), findsOneWidget);
 
       await tester.tap(find.byType(BackButton));
@@ -237,7 +236,7 @@ void main() {
       expect(find.text('4 hours 30 minutes'), findsOneWidget);
     });
 
-    testWidgets('showcase trips are clearly marked and cannot be booked', (tester) async {
+    testWidgets('showcase trips cannot be booked', (tester) async {
       await pumpApp(tester);
       await openFirstTrip(tester);
 
@@ -247,23 +246,6 @@ void main() {
       expect(bookingButton.onPressed, isNull);
       expect(find.text(arabic.weatherTitle), findsOneWidget);
       expect(find.text('لا تُظهر التوقعات ما يدعو للقلق.'), findsOneWidget);
-    });
-
-    testWidgets('only showcase trips say that their schedule is a sample', (tester) async {
-      await pumpApp(tester, apiClient: FakeBackend(trips: [bookableTripJson()]).client);
-      await tester.tap(find.byType(TripCard));
-      await tester.pumpAndSettle();
-
-      expect(find.text(arabic.scheduleNote), findsNothing);
-      expect(find.text(arabic.saudiTimeNote), findsOneWidget);
-    });
-
-    testWidgets('non-showcase trips have no showcase marking', (tester) async {
-      await pumpApp(tester, apiClient: fakeApiClient(trips: [tripJson(isShowcase: false)]));
-
-      expect(find.text(arabic.showcaseBadge), findsNothing);
-      await openFirstTrip(tester);
-      expect(find.text(arabic.showcaseBadge), findsNothing);
     });
 
     testWidgets('shows an error with retry when details cannot be loaded', (tester) async {

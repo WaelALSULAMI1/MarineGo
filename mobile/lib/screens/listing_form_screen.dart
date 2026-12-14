@@ -664,7 +664,6 @@ class _ListingFormScreenState extends State<ListingFormScreen> with SingleTicker
     return _FormSection(
       title: l10n.sectionCoverPhoto,
       children: [
-        Text(l10n.coverPhotoNote, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.muted)),
         Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,

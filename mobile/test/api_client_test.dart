@@ -67,7 +67,7 @@ void main() {
       expect(sunset.endTime, const TimeOfDay(hour: 20, minute: 0));
       expect(sunset.durationMinutes, 180);
       expect(sunset.imageAsset, 'assets/images/leisure_sunset_sailboat.jpg');
-      expect(sunset.isShowcase, isTrue);
+      expect(sunset.isBookable, isFalse);
     });
 
     test('parses trip details from /trips/{id}', () async {

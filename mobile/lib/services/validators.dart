@@ -87,7 +87,6 @@ InputError? validatePasswordConfirmation(String password, String? confirmation) 
 /// Passenger ID numbers in this prototype are fictional: DEMO followed by 1 to 16 letters or digits, for example
 /// DEMO482913. Real national ID, iqama or passport numbers are refused here and by the server
 /// (backend/app/passengers.py).
-const demoIdPrefix = 'DEMO';
 const maxIdNumberLength = 20;
 final _demoId = RegExp(r'^DEMO[A-Z0-9]{1,16}$');
 
