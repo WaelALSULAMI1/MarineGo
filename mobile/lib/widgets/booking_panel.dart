@@ -312,12 +312,14 @@ class _BookingFormState extends State<_BookingForm> {
                 : Icon(signedIn ? Icons.arrow_forward : Icons.login),
             label: Text(signedIn ? l10n.continueBooking : l10n.signInToBook),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            signedIn ? l10n.availabilityRecheckNote : l10n.signInToBookHint,
-            textAlign: TextAlign.center,
-            style: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
-          ),
+          if (!signedIn) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              l10n.signInToBookHint,
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(color: AppColors.muted),
+            ),
+          ],
         ],
       ),
     );

@@ -194,12 +194,6 @@ abstract class AppLocalizations {
   /// **'Trips will appear here once they are approved.'**
   String get noTripsAvailableHint;
 
-  /// No description provided for @showcaseBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Showcase'**
-  String get showcaseBadge;
-
   /// No description provided for @tripsFound.
   ///
   /// In en, this message translates to:
@@ -301,12 +295,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Operator'**
   String get operatorLabel;
-
-  /// No description provided for @scheduleNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Typical schedule in Saudi Arabia time (UTC+3). Not live availability.'**
-  String get scheduleNote;
 
   /// No description provided for @aboutTrip.
   ///
@@ -785,13 +773,13 @@ abstract class AppLocalizations {
   /// No description provided for @authNotConfigured.
   ///
   /// In en, this message translates to:
-  /// **'Sign-in is not available in this version'**
+  /// **'Sign-in is not available'**
   String get authNotConfigured;
 
   /// No description provided for @authNotConfiguredHint.
   ///
   /// In en, this message translates to:
-  /// **'Sign-in has not been set up for this build. You can still browse trips.'**
+  /// **'You can still browse trips.'**
   String get authNotConfiguredHint;
 
   /// No description provided for @sessionExpiredNotice.
@@ -1130,11 +1118,11 @@ abstract class AppLocalizations {
   /// **'Customers cannot see or book this trip until your account, boat and captain are verified again. Existing bookings are kept.'**
   String get listingHiddenNotice;
 
-  /// No description provided for @showcaseReadOnly.
+  /// No description provided for @listingReadOnly.
   ///
   /// In en, this message translates to:
-  /// **'Showcase listings are demonstration content and cannot be changed.'**
-  String get showcaseReadOnly;
+  /// **'This listing cannot be changed.'**
+  String get listingReadOnly;
 
   /// No description provided for @lastUpdated.
   ///
@@ -1333,12 +1321,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Usual daily schedule in Saudi Arabia time (UTC+3), returning the same day. The trip date is chosen when booking.'**
   String get scheduleHelper;
-
-  /// No description provided for @coverPhotoNote.
-  ///
-  /// In en, this message translates to:
-  /// **'These are illustrative stock photos and do not show your boat. Uploading your own photos will be added later.'**
-  String get coverPhotoNote;
 
   /// No description provided for @noCoverPhoto.
   ///
@@ -2348,12 +2330,6 @@ abstract class AppLocalizations {
   /// **'All times are Saudi Arabia time.'**
   String get saudiTimeNote;
 
-  /// No description provided for @availabilityRecheckNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Seats are checked again when you confirm.'**
-  String get availabilityRecheckNote;
-
   /// No description provided for @confirmBookingTitle.
   ///
   /// In en, this message translates to:
@@ -2371,12 +2347,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Booking…'**
   String get bookingSubmitting;
-
-  /// No description provided for @bookingNoPaymentNote.
-  ///
-  /// In en, this message translates to:
-  /// **'No payment is taken now. Your seats are held as a pending booking. After adding the passengers\' details you make a simulated payment (demo), which MarineGo holds until the trip is completed.'**
-  String get bookingNoPaymentNote;
 
   /// No description provided for @bookingFailed.
   ///
@@ -2405,7 +2375,7 @@ abstract class AppLocalizations {
   /// No description provided for @bookingCreatedBody.
   ///
   /// In en, this message translates to:
-  /// **'Your seats are reserved. No payment has been taken.'**
+  /// **'Your seats are reserved.'**
   String get bookingCreatedBody;
 
   /// No description provided for @bookingDetailsTitle.
@@ -2447,13 +2417,13 @@ abstract class AppLocalizations {
   /// No description provided for @bookingStatusPendingHint.
   ///
   /// In en, this message translates to:
-  /// **'Your seats are reserved. Add every passenger\'s details, then make the simulated payment to confirm. Nothing has been charged.'**
+  /// **'Add every passenger\'s details, then pay to confirm your booking.'**
   String get bookingStatusPendingHint;
 
   /// No description provided for @bookingStatusConfirmedHint.
   ///
   /// In en, this message translates to:
-  /// **'Your booking is confirmed and its simulated payment is held.'**
+  /// **'Your booking is confirmed and its payment is held.'**
   String get bookingStatusConfirmedHint;
 
   /// No description provided for @bookingStatusCancelledHint.
@@ -2483,7 +2453,7 @@ abstract class AppLocalizations {
   /// No description provided for @confirmCancelBody.
   ///
   /// In en, this message translates to:
-  /// **'Your seats will be released for other customers and a held simulated payment is refunded in full. This cannot be undone.'**
+  /// **'Your seats will be released for other customers and a held payment is refunded in full. This cannot be undone.'**
   String get confirmCancelBody;
 
   /// No description provided for @keepBooking.
@@ -2672,23 +2642,17 @@ abstract class AppLocalizations {
   /// **'Full name'**
   String get passengerNameLabel;
 
-  /// No description provided for @demoIdLabel.
+  /// No description provided for @passengerIdLabel.
   ///
   /// In en, this message translates to:
-  /// **'ID number (demo)'**
-  String get demoIdLabel;
+  /// **'ID number'**
+  String get passengerIdLabel;
 
-  /// No description provided for @demoIdHint.
+  /// No description provided for @passengerIdHint.
   ///
   /// In en, this message translates to:
   /// **'e.g. DEMO482913'**
-  String get demoIdHint;
-
-  /// No description provided for @demoIdNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'This is a demo: use a made-up ID that starts with DEMO. Never enter a real ID, iqama or passport number.'**
-  String get demoIdNotice;
+  String get passengerIdHint;
 
   /// No description provided for @passengerPrivacyNote.
   ///
@@ -2696,11 +2660,11 @@ abstract class AppLocalizations {
   /// **'Only you and the boat operator can see these details. The operator sees each name and only the last 4 characters of the ID.'**
   String get passengerPrivacyNote;
 
-  /// No description provided for @errorDemoIdNumber.
+  /// No description provided for @errorPassengerIdInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Use a demo ID: DEMO followed by letters or numbers'**
-  String get errorDemoIdNumber;
+  /// **'Use DEMO followed by letters or numbers'**
+  String get errorPassengerIdInvalid;
 
   /// No description provided for @errorDuplicateIdNumber.
   ///
@@ -3914,12 +3878,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 waiting} other{{count} waiting}}'**
   String waitingCount(int count);
 
-  /// No description provided for @demoSimulation.
-  ///
-  /// In en, this message translates to:
-  /// **'DEMO · SIMULATION'**
-  String get demoSimulation;
-
   /// No description provided for @paymentProtectionTitle.
   ///
   /// In en, this message translates to:
@@ -3962,12 +3920,6 @@ abstract class AppLocalizations {
   /// **'Nothing charged'**
   String get paymentStatusCancelled;
 
-  /// No description provided for @paymentPendingHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Simulation: no money is charged. Once every passenger\'s details are added, pay to confirm your booking. The payment is then held by MarineGo, not passed to the boat owner.'**
-  String get paymentPendingHint;
-
   /// No description provided for @paymentNeedsPassengers.
   ///
   /// In en, this message translates to:
@@ -3977,7 +3929,7 @@ abstract class AppLocalizations {
   /// No description provided for @paymentHeldHint.
   ///
   /// In en, this message translates to:
-  /// **'Your simulated payment is held by MarineGo. The boat owner does not receive it now: it is released only after the trip, once the owner and then you confirm it took place. If the trip is cancelled before departure, it is refunded to you in full.'**
+  /// **'MarineGo holds the payment and releases it to the boat owner after you both confirm the trip took place. If the trip is cancelled before departure, it is refunded to you in full.'**
   String get paymentHeldHint;
 
   /// No description provided for @paymentAfterTripHint.
@@ -4001,19 +3953,19 @@ abstract class AppLocalizations {
   /// No description provided for @paymentDisputedHint.
   ///
   /// In en, this message translates to:
-  /// **'You reported a problem with this trip. The simulated payment stays held for review: it is neither released nor refunded automatically.'**
+  /// **'You reported a problem with this trip. The payment stays held for review: it is neither released nor refunded automatically.'**
   String get paymentDisputedHint;
 
   /// No description provided for @paymentReleasedHint.
   ///
   /// In en, this message translates to:
-  /// **'Released to the boat owner after both of you confirmed the trip (simulation).'**
+  /// **'Released to the boat owner after both of you confirmed the trip.'**
   String get paymentReleasedHint;
 
   /// No description provided for @paymentRefundedHint.
   ///
   /// In en, this message translates to:
-  /// **'The booking was cancelled before departure, so the simulated payment was refunded to you in full.'**
+  /// **'The booking was cancelled before departure, so the payment was refunded to you in full.'**
   String get paymentRefundedHint;
 
   /// No description provided for @paymentCancelledHint.
@@ -4025,7 +3977,7 @@ abstract class AppLocalizations {
   /// No description provided for @payNow.
   ///
   /// In en, this message translates to:
-  /// **'Pay now (simulation)'**
+  /// **'Pay now'**
   String get payNow;
 
   /// No description provided for @holdTimeLeft.
@@ -4043,7 +3995,7 @@ abstract class AppLocalizations {
   /// No description provided for @completionOnHold.
   ///
   /// In en, this message translates to:
-  /// **'This trip is on hold under MarineGo review, so it cannot be confirmed now. The simulated payment stays held.'**
+  /// **'This trip is on hold under MarineGo review, so it cannot be confirmed now. The payment stays held.'**
   String get completionOnHold;
 
   /// No description provided for @holdExpiredMessage.
@@ -4055,13 +4007,13 @@ abstract class AppLocalizations {
   /// No description provided for @payConfirmTitle.
   ///
   /// In en, this message translates to:
-  /// **'Simulated payment'**
+  /// **'Confirm payment'**
   String get payConfirmTitle;
 
   /// No description provided for @payConfirmBody.
   ///
   /// In en, this message translates to:
-  /// **'This is a demo: no card is used and no money is charged. {amount} will be marked as held by MarineGo until the trip is completed.'**
+  /// **'No real payment is processed. {amount} will be marked as held by MarineGo until the trip is completed.'**
   String payConfirmBody(String amount);
 
   /// No description provided for @payConfirm.
@@ -4073,7 +4025,7 @@ abstract class AppLocalizations {
   /// No description provided for @paymentHeldMessage.
   ///
   /// In en, this message translates to:
-  /// **'Payment held (simulation). Your booking is confirmed.'**
+  /// **'Payment held. Your booking is confirmed.'**
   String get paymentHeldMessage;
 
   /// No description provided for @confirmTripCompleted.
@@ -4091,7 +4043,7 @@ abstract class AppLocalizations {
   /// No description provided for @confirmTripBody.
   ///
   /// In en, this message translates to:
-  /// **'This releases the simulated payment to the boat owner. It cannot be undone.'**
+  /// **'This releases the payment to the boat owner. It cannot be undone.'**
   String get confirmTripBody;
 
   /// No description provided for @confirmAndRelease.
@@ -4103,7 +4055,7 @@ abstract class AppLocalizations {
   /// No description provided for @paymentReleasedMessage.
   ///
   /// In en, this message translates to:
-  /// **'Thank you. The simulated payment was released to the boat owner.'**
+  /// **'Thank you. The payment was released to the boat owner.'**
   String get paymentReleasedMessage;
 
   /// No description provided for @reportProblem.
@@ -4153,12 +4105,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This booking changed in the meantime. Its current state is shown.'**
   String get escrowStateChanged;
-
-  /// No description provided for @ownerEscrowNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Simulation: customers\' payments are held by MarineGo, not paid to you. After a trip ends, confirm it took place; the payment is released only when the customer confirms too. You cannot release it yourself. Cancelling a paid booking refunds the customer in full.'**
-  String get ownerEscrowNote;
 
   /// No description provided for @ownerAwaitingCustomer.
   ///

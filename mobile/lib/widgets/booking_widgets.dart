@@ -65,20 +65,6 @@ class PaymentStatusPill extends StatelessWidget {
   }
 }
 
-/// Marks every place a payment is shown: the escrow is a simulation and no real money is involved.
-class DemoBadge extends StatelessWidget {
-  const DemoBadge({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return StatusPill(
-      label: AppLocalizations.of(context).demoSimulation,
-      icon: Icons.science_outlined,
-      color: AppColors.error,
-    );
-  }
-}
-
 /// Asks before an action that cannot be undone. Returns true only when the person confirms.
 Future<bool> confirmAction(
   BuildContext context, {

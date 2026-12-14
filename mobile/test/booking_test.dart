@@ -445,7 +445,6 @@ void main() {
     testWidgets('a customer books, sees the confirmation and finds it in My bookings', (tester) async {
       final backend = await reachConfirmation(tester, seats: 2);
 
-      expect(find.text(arabic.bookingNoPaymentNote), findsOneWidget);
       expect(find.text(sar(300, arabic)), findsOneWidget);
       await tap(tester, find.text(arabic.confirmBookingButton));
 

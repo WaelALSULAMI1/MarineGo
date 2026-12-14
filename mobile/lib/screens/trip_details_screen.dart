@@ -135,13 +135,7 @@ class _TripDetailsContent extends StatelessWidget {
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: AppSpacing.sm,
-          children: [
-            TripBadge(label: trip.category.label(l10n)),
-            if (trip.isShowcase) TripBadge(label: l10n.showcaseBadge, color: AppColors.gold),
-          ],
-        ),
+        TripBadge(label: trip.category.label(l10n)),
         const SizedBox(height: AppSpacing.sm),
         Text(
           trip.title,
@@ -297,7 +291,7 @@ class _TripFactsCard extends StatelessWidget {
               ),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              trip.isShowcase ? l10n.scheduleNote : l10n.saudiTimeNote,
+              l10n.saudiTimeNote,
               style: textTheme.bodySmall?.copyWith(color: AppColors.muted),
             ),
           ],
