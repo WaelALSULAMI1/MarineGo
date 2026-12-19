@@ -1,5 +1,13 @@
 # MarineGo
 
+[![Release v1.0.0](https://img.shields.io/badge/Release-v1.0.0-007EC6?style=flat)](https://github.com/WaelALSULAMI1/MarineGo/releases/tag/v1.0.0)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)](backend/README.md)
+[![FastAPI 0.163.1](https://img.shields.io/badge/FastAPI-0.163.1-009688?style=flat&logo=fastapi&logoColor=white)](backend/requirements.txt)
+[![Flutter 3.50+](https://img.shields.io/badge/Flutter-3.50%2B-027DFD?style=flat&logo=flutter&logoColor=white)](mobile/README.md)
+[![PostgreSQL 16+](https://img.shields.io/badge/PostgreSQL-16%2B-4169E1?style=flat&logo=postgresql&logoColor=white)](database/README.md)
+[![Tests 1,366 Passed](https://img.shields.io/badge/Tests-1%2C366%20Passed-4C1?style=flat)](docs/system-testing.md)
+[![AI Qwen3-8B](https://img.shields.io/badge/AI-Qwen3--8B-7557C8?style=flat)](docs/ai-evaluation.md)
+
 **MarineGo** is a university graduation project (CPIT499) at King Abdulaziz University. It is a cross-platform platform for browsing and booking marine trips in Saudi Arabia.
 
 ## Project status
